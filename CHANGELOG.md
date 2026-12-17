@@ -1,5 +1,18 @@
 # Changelog
 
+## Alpha 3.0 — Creative Convergence
+
+- Preserve the current viewport position and keyboard focus during control redraws, including dropdown changes, randomization, and lock toggles. Section navigation remains intentionally scrollable.
+
+- Reorganize the editor into seven collapsible creative areas. Keep historical era directly adjacent to patriotism, and group the related cultural and faction controls. Place font roles, surrealism interpretation, social canvas presets, and output/export settings beside their corresponding original panels. Add section jump navigation and persist open panels across changes.
+
+- Add 212 descriptive catalog entries spanning movements, media, techniques, genre, culture, anime and glyph interpretation, with custom influences and independent controls.
+- Add aesthetic, structural, conceptual, typographic and narrative surrealism; fantasy and science-fiction influences; historical-era guidance; individual font roles.
+- Add beginner/expert interface modes, starter presets, experimental model-targeted export, compact language, modular prompts, legacy export, reference contracts and pre-flight guidance.
+- Add social media canvas presets, custom ratios, multi-platform exports, browser-local named configs, JSON round trips, shareable links and migration from Alpha 2f.
+- Preserve existing Alpha 2f master and always-active identity, body-local root, pose, visibility and equipment-contact rules.
+- Add dependency-free smoke test. Full graphical and cross-model generation validation pending.
+
 ## Alpha 2f — contextual help update
 
 - Add accessible info buttons for all 44 generation settings, with explanatory tooltips on hover, keyboard focus and tap.
@@ -29,3 +42,4 @@
 - Add a quick-start guide and roadmap for later tested modules.
 
 Character Genesis is deliberately excluded from this release.
+
