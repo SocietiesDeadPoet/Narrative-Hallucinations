@@ -76,6 +76,11 @@ extendCatalog('Anime and comics','Animation and sequential art',[
 ]);
 extendCatalog('Art movements','Dark Romanticism and Gothic traditions',[
  ['Dark Romanticism','use the sublime, moral ambiguity and an uneasy attachment between a figure and its surroundings'],
+ ['Apocalyptic Romanticism','shape vast skies, monumental scale and turbulent light around a human response to catastrophe'],
+ ['Infernal Gothic','weave ember light, deep vertical shadows and weathered tracery into the composition'],
+ ['Gothic Horror','suggest a hidden threat through obstructed views, decaying surfaces and narrow pools of light'],
+ ['Religious Horror','draw unease from ritual, devotion and the relationship between sacred symbols and the scene'],
+ ['Classical Macabre','balance solemn figure studies, measured drapery, vanitas motifs and sculptural light'],
  ['Dark Baroque','carve turbulent deep space with dramatic light, sweeping drapery and pools of umber shadow'],
  ['Gothic sublime','contrast fragile figures against immense ruins, shifting weather and distant light'],
  ['Gothic revival portraiture','frame individual character studies with carved tracery and jewel-toned period details'],
@@ -85,6 +90,7 @@ extendCatalog('Art movements','Dark Romanticism and Gothic traditions',[
  ['Sacred symbolism','translate story-relevant religious motifs into gesture, light and material while respecting the specified tradition']
 ]);
 extendCatalog('Fantasy','Dark fantasy traditions',[
+ ['Grimdark Fantasy','build a harsh fantasy world through worn artifacts, fraught alliances and the cost of survival'],
  ['Grimdark','scarcity, battered materials and visible consequences of conflict'],
  ['Infernal fantasy','ember light, mineral forms and oppressive heat shape a coherent otherworld']
 ]);

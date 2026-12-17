@@ -16,22 +16,29 @@ const fontModes=['Automatic fusion','Individual font roles'];
 const fontRoles=['All properties','Displayed glyphs / fidelity','Structural geometry','Surface materials','Color palette','Cultural motifs','Symbolic meaning','Atmosphere','Organic shapes','Mechanical forms','Spatial perspective'];
 const catalog=new Map(NH_CATALOG_ROWS.map(r=>[r.id,r]));
 // These overrides are inactive by default. Locks protect individual controls from dice.
+const maskPlaces=['Scene derived','Worn','Held','Floating','In the setting','Reflected only'];
+const maskConditions=['Reference derived','Pristine','Weathered','Fractured','Cracked','Shattered','Melting','Repaired'];
 const directionFields={
  focus:['Focal clarity',70,'Keep the focal subject distinct using local contrast and edge definition. Density controls the amount of detail separately.'],
  paint:['Painterly texture',50,'Control visible brushwork, pigment buildup and broken edges without changing the subject or composition.'],
  polarity:['Tragedy / comedy balance',50,'Move from tragedy toward comedy. The percentages describe emotional emphasis.'],
- motif:['Mask choice',['Existing features only','Tragedy mask','Comedy mask','Paired masks','Split expression','No physical mask'],'Use existing facial features, masks, objects or a symbolic contrast.'],
- placement:['Placement',['Scene derived','Worn','Held','In the setting','Reflected only'],'Position the motif without duplicating the subject.'],
+ motif:['Mask choice',['Existing features only','Tragedy mask','Comedy mask','Paired masks','Random mask','Split expression','No physical mask'],'Use existing facial features, masks, objects or a symbolic contrast.'],
+ placement:['Placement',maskPlaces,'Position the motif without duplicating the subject.'],
  relation:['Relationship',['Scene derived','In harmony','In opposition','One conceals the other','One transforms into the other'],'Connect the two emotions through the action.'],
- condition:['Condition',['Reference derived','Pristine','Weathered','Fractured','Repaired'],'Treat surface condition separately from the emotional contrast.'],
+ condition:['Condition',maskConditions,'Treat surface condition separately from the emotional contrast.'],
  manifestation:['Manifestation',['Scene derived','Facial expression','Body language','Lighting and shadow','Environment','Typography','Reflection'],'Where the emotional contrast becomes visible.'],
- awareness:['Awareness',['Scene derived','Aware','Unaware','Resisting','Performing deliberately'],'How a subject responds to the contrast.'],
+ awareness:['Awareness',['Scene derived','Aware','Unaware','Interacting with the mask','Resisting','Performing deliberately'],'How a subject responds to the contrast.'],
+ secondPlace:['Comedy placement',maskPlaces,'With paired masks the first placement belongs to tragedy. Only one can be worn.'],
+ secondCondition:['Comedy condition',maskConditions,'Condition of the comedy mask only. Keep both materials independent.'],
+ treatment:['Treatment',['Scene derived','Literal','Psychological','Surreal'],'Choose a physical, emotional or impossible reading.'],
+ wearer:['Wearer emotion',['Scene derived','Matches the mask','Opposes the mask','Concealed by the mask'],'How the wearer actually feels, independent of the sculpted expression.'],
+ settingMood:['Environment mood',['Scene derived','Mourning','Celebration','Uneasy silence','Dread','Indifference','Relief','Awe','Anger'],'The mood of the surroundings can differ from the wearer and mask.'],
  contradiction:['Contradiction',['Scene derived','Inner and outer match','Smile conceals grief','Grief conceals delight','Ambiguous'],'Choose what lies beneath the visible performance.']
 };
 const dramaticKeys=Object.keys(directionFields).slice(2);
 const materialModes=['Follow reference','True mirror','Polished chrome','Polished metal','Brushed metal','Glazed ceramic','Glass','Wet surface','Matte'];
 function directionDefaults(){
- return {focusOn:false,paintOn:false,drama:false,material:materialModes[0],surface:'',reflected:'',light:'',locked:{},
+ return {focusOn:false,paintOn:false,drama:false,material:materialModes[0],surface:'',reflected:'',light:'',parts:[],facing:'Infer from scene',onlySubject:false,angleOn:false,patch:'',yaw:0,pitch:0,locked:{},
   ...Object.fromEntries(Object.entries(directionFields).map(([k,[,v]])=>[k,Array.isArray(v)?v[0]:v]))};
 }
 function restoreDirection(raw){
@@ -40,27 +47,58 @@ function restoreDirection(raw){
  for(const key of ['focusOn','paintOn','drama'])d[key]=raw[key]===true;
  for(const [key,[,options]] of Object.entries(directionFields)){
   if(Array.isArray(options))d[key]=choice(raw[key],options,d[key]);
-  else if(Number.isInteger(raw[key]))d[key]=Math.min(key==='polarity'?95:100,Math.max(5,raw[key]));
+  else if(Number.isInteger(raw[key]))d[key]=Math.min(100,Math.max(key==='polarity'?0:5,raw[key]));
   if(raw.locked?.[key]===true)d.locked[key]=true;
  }
+ if(d.motif==='Paired masks'&&d.placement==='Worn'&&d.secondPlace==='Worn')throw Error('Two masks cannot be worn on one face. Choose another placement.');
  d.material=raw.material==='Mirror chrome'?'True mirror':choice(raw.material,materialModes,d.material);
+ d.onlySubject=raw.onlySubject===true;
+ d.angleOn=raw.angleOn===true;
+ d.facing=choice(raw.facing,facingChoices,d.facing);
+ d.patch=textValue(raw.patch,100);
+ for(const key of ['yaw','pitch'])if(Number.isInteger(raw[key]))d[key]=Math.max(-80,Math.min(80,raw[key]));
+ if(Array.isArray(raw.parts))d.parts=raw.parts.filter(part=>part&&typeof part==='object').map(part=>({
+  surface:textValue(part.surface,300),light:textValue(part.light,300),material:choice(part.material,materialModes,materialModes[0])
+ }));
  for(const key of ['surface','reflected','light'])d[key]=textValue(raw[key],300);
  return d;
+}
+function eligibleDrama(d){
+ return dramaticKeys.filter(key=>{
+  if(key==='secondPlace'||key==='secondCondition')return d.motif==='Paired masks';
+  if(key==='placement'||key==='condition')return d.motif!=='No physical mask';
+  return true;
+ });
+}
+function directionChoices(d,key){
+ const list=directionFields[key][1];
+ if(key==='motif'&&d.placement==='Worn'&&d.secondPlace==='Worn'&&d.locked.placement&&d.locked.secondPlace)return list.filter(v=>v!=='Paired masks');
+ if(d.motif==='Paired masks'&&((key==='placement'&&d.secondPlace==='Worn')||(key==='secondPlace'&&d.placement==='Worn')))return list.filter(item=>item!=='Worn');
+ return list;
+}
+function rollDrama(){
+ rollDirection('motif');
+ for(const k of eligibleDrama(state.direction))if(k!=='motif')rollDirection(k);
 }
 function rollDirection(key){
  const d=state.direction,[,options]=directionFields[key];
  if(d.locked[key])return;
- if(Array.isArray(options))d[key]=pick(options.filter(v=>v!==d[key]));
- else d[key]=key==='polarity'?5+Math.floor(Math.random()*91):roll();
+ if(Array.isArray(options))d[key]=pick(directionChoices(d,key).filter(v=>v!==d[key]&&!(v==='Paired masks'&&d.placement==='Worn'&&d.secondPlace==='Worn')));
+ else d[key]=key==='polarity'?Math.floor(Math.random()*101):roll();
 }
 function directionRules(){
  const d=state.direction,rows=[];
  if(d.focusOn)rows.push('FOCAL CLARITY '+d.focus+'%: '+(d.focus>=70?'Separate the subject with sharp key edges, local contrast, controlled highlights and quieter depth planes.':d.focus>=35?'Keep clear visual hierarchy with moderate edge transitions across depth.':'Blend edges across planes and diffuse the contrast while retaining required details.')+' Keep the selected visual density and readable lettering.');
  if(d.paintOn)rows.push('PAINTERLY TEXTURE '+d.paint+'%: '+(d.paint>=70?'Visible directional brushwork, broken color, layered pigment and raised strokes model the forms.':d.paint>=35?'Interleave selective brush marks with smooth modeled transitions.':'Use smooth surfaces with fine traces of paint in transitions.')+' Respect the chosen medium, material response and letterforms.');
  if(d.drama){
-  const physical=!['No physical mask','Existing features only'].includes(d.motif);
-  const fields=dramaticKeys.slice(1).filter(k=>physical||!['placement','condition'].includes(k)||d.motif==='Existing features only');
-  rows.push('TRAGEDY / COMEDY: '+(100-d.polarity)+'% tragedy, '+d.polarity+'% comedy. '+fields.map(k=>directionFields[k][0]+': '+d[k]).join('. ')+'. Express both in one coherent scene. Balance governs emotion, mask choice governs objects. Keep required features, mask geometry and anatomy intact. Route incompatible cues through staging, gesture or light. A reflected motif must have a plausible source. Do not add actors, faces or lettering to illustrate the labels.');
+  const pair=d.motif==='Paired masks';
+  const values=eligibleDrama(d).filter(k=>k!=='polarity').map(k=>{
+   const name=pair&&['placement','condition'].includes(k)?'Tragedy '+k:directionFields[k][0];
+   return name+': '+d[k];
+  });
+  if(pair)values.push('Use one tragedy mask and one comedy mask. Never stack masks on a face. A held mask needs a visible supported grip.');
+  if(d.motif==='Random mask')values.push('Choose one of tragedy, comedy or the pair once and respect its physical placement. Only one mask may be worn per face.');
+  rows.push('TRAGEDY / COMEDY: '+(100-d.polarity)+'% tragedy, '+d.polarity+'% comedy. '+values.join('. ')+'. Balance governs the emotion independently of the physical design. Keep each sculpted expression and its material. Apply damage only to a mask with an explicitly selected damaged condition. Express hidden emotion through stance or gesture. Convey environmental mood separately. Keep required anatomy intact. Use a plausible source for reflections unless explicitly symbolic. Never render control labels.');
  }
  return rows;
 }
@@ -71,16 +109,23 @@ function directionControl(key){
  dice.disabled=locked;
  const lock=btn(locked?'🔒':'🔓',()=>{d.locked[key]=!locked;renderExpansion();update()},(locked?'Unlock ':'Lock ')+name);
  lock.setAttribute('aria-pressed',String(locked));
- const caption=labelInfo(name,hint,id);
+ const caption=labelInfo(d.motif==='Paired masks'&&['placement','condition'].includes(key)?'Tragedy '+key:name,hint,id);
  if(['focus','paint'].includes(key)){
   const tick=checkbox(id+'On',d[key+'On'],v=>{d[key+'On']=v;renderExpansion();update()});
   tick.setAttribute('aria-label','Enable '+name);wrap.append(el('div',{class:'nh-row'},[tick,caption]));
  }else wrap.append(caption);
- if(Array.isArray(options))tools.append(select(id,options,d[key],v=>{d[key]=v;update()}));
+ if(Array.isArray(options))tools.append(select(id,directionChoices(d,key),d[key],v=>{
+  d[key]=v;
+  if(['motif','placement','secondPlace'].includes(key)){
+   if(d.motif==='Paired masks'&&d.placement==='Worn'&&d.secondPlace==='Worn')d[d.locked.secondPlace?'placement':'secondPlace']='Held';
+   renderExpansion();
+  }
+  update();
+ }));
  else{
   const describe=()=>key==='polarity'?(100-d[key])+' / '+d[key]:d[key]+'%';
   const amount=el('output',{text:describe()});
-  const slider=range(id,d[key],5,key==='polarity'?95:100,v=>{d[key]=v;amount.textContent=describe();update()});
+  const slider=range(id,d[key],key==='polarity'?0:5,100,v=>{d[key]=v;amount.textContent=describe();update()});
   if(key!=='polarity'&&!d[key+'On'])slider.disabled=dice.disabled=true;
   tools.append(slider,amount);
  }
@@ -94,23 +139,95 @@ function dramaPanel(){
  const box=el('section',{id:'nhDrama'},[el('h2',{text:'Tragedy / Comedy'}),el('div',{class:'nh-row'},[
   checkbox('nhDramaOn',d.drama,v=>{d.drama=v;renderExpansion();update()}),labelInfo('Enable emotional contrast','Combine opposing emotions in a mask, a performance or the setting. Works with any character.','nhDramaOn')])]);
  if(d.drama){
-  box.append(el('div',{class:'nh-option-grid'},dramaticKeys.map(directionControl)),btn('Randomize unlocked choices',()=>{dramaticKeys.forEach(rollDirection);renderExpansion();update()}));
+  box.append(el('div',{class:'nh-option-grid'},eligibleDrama(d).map(directionControl)),btn('Randomize unlocked choices',()=>{rollDrama();renderExpansion();update()}));
  }else box.append(el('small',{text:'Use expressions, masks, reflections or the setting to show two emotions at once.'}));
  return box;
 }
-// In a generation prompt the camera may move. A repair keeps the source composition fixed.
+// An observer looking at one locally flat patch. +Z points from the patch to the
+// camera, +X to image right and +Y up. Reflect the incoming camera ray (0,0,-1).
+const facingChoices=['Infer from scene','Facing the mirror','Side toward the mirror','Back toward the mirror'];
+function mirrorRay(yaw,pitch){
+ const rad=Math.PI/180,a=yaw*rad,b=pitch*rad;
+ const x=Math.sin(a)*Math.cos(b),y=Math.sin(b),z=Math.cos(a)*Math.cos(b);
+ const rx=2*z*x,ry=2*z*y,rz=2*z*z-1;
+ return {azimuth:Math.round(Math.atan2(rx,rz)/rad),elevation:Math.round(Math.atan2(ry,Math.hypot(rx,rz))/rad)};
+}
+function rayLabel(d){
+ const ray=mirrorRay(d.yaw,d.pitch);
+ return (ray.azimuth?Math.abs(ray.azimuth)+'° '+(ray.azimuth>0?'right':'left'):'centered')+', '+
+  (ray.elevation?Math.abs(ray.elevation)+'° '+(ray.elevation>0?'up':'down'):'level')+' relative to the direction from this patch to the lens';
+}
+function geometryText(d){
+ const parts=['Trace each camera ray to the surface, reflect it about the local normal and use the first visible surface it reaches. Show the side facing the mirror, with its own perspective, depth and occlusion. Never paste the camera view or show details hidden behind an opaque object.'];
+ if(d.angleOn)parts.push('At '+(d.patch.trim()||'the chosen reference point')+' the reflected viewing ray points '+rayLabel(d)+'. Recalculate on adjacent curves. If the source falls outside that ray, show the actual surroundings there.');
+ if(d.facing===facingChoices[1])parts.push('The subject faces the mirror. Render its foreshortened front from the mirror side, even when the camera sees a profile.');
+ if(d.facing===facingChoices[2])parts.push('Show the flank facing the mirror and keep the far side occluded.');
+ if(d.facing===facingChoices[3])parts.push('Show the back of the subject. Respect occlusion of its face.');
+ if(d.onlySubject)parts.push('Any reflected face belongs exclusively to the requested scene subject. Where that face is hidden, show no face. Never show the wearer behind an opaque surface.');
+ return parts.join(' ');
+}
+function anglePanel(d){
+ const details=el('details',{class:'nh-observations',id:'nhOptics',open:d.angleOn},[el('summary',{text:'Mirror angle calculator'})]);
+ const result=el('output',{id:'nhRayResult',class:'nh-status'});
+ const guide=el('div',{class:'nh-option-grid'});
+ function refresh(){
+  result.textContent=d.angleOn?'Reflected view • '+rayLabel(d):'Use the scene geometry automatically.';
+  guide.hidden=!d.angleOn;
+ }
+ const on=checkbox('nhAngleOn',d.angleOn,v=>{d.angleOn=v;refresh();update()});
+ const spot=el('input',{type:'text',id:'nhPatch',maxLength:100,placeholder:'e.g. right cheek',value:d.patch,oninput:e=>{d.patch=e.target.value;update()}});
+ for(const [key,name] of [['yaw','Turn right (+) or left (−)'],['pitch','Tilt up (+) or down (−)']]){
+  const id='nhAngle_'+key,amount=el('output',{text:d[key]+'°'});
+  const input=range(id,d[key],-80,80,v=>{d[key]=v;amount.textContent=v+'°';refresh();update()});
+  guide.append(el('div',{class:'nh-direct'},[el('label',{htmlFor:id,text:name}),el('div',{class:'nh-row'},[input,amount])]));
+ }
+ details.append(el('p',{class:'nh-help',text:'Choose a single point on the mirror. Set the direction perpendicular to its surface, starting from a point facing the lens. This calculates a viewing direction for that point. It cannot reconstruct hidden scenery from an image.'}),
+  el('div',{class:'nh-row'},[on,el('label',{htmlFor:'nhAngleOn',text:'Use a measured angle'}),spot]),guide,result);
+ refresh();return details;
+}
+function materialExtras(d){
+ const box=el('div'),rows=el('div');
+ function draw(){
+  rows.replaceChildren();
+  d.parts.forEach((part,i)=>{
+   const line=el('div',{class:'nh-tile'});
+   const inputs=el('div',{class:'nh-option-grid'});
+   const finish=select('nhPartFinish'+i,materialModes,part.material,v=>{part.material=v;update()});
+   finish.setAttribute('aria-label','Extra finish '+(i+1));
+   for(const [key,label] of [['surface','Part'],['light','Appearance and direction']]){
+    const field=el('input',{type:'text',maxLength:300,value:part[key],placeholder:label,'aria-label':label+' '+(i+1),oninput:e=>{part[key]=e.target.value;update()}});
+    inputs.append(field);
+    if(key==='surface')inputs.append(finish);
+   }
+   inputs.append(btn('Remove part',()=>{d.parts.splice(i,1);draw();update()},'Remove part '+(i+1)));
+   line.append(inputs);rows.append(line);
+  });
+ }
+ draw();
+ box.append(rows,btn('Add another material',()=>{d.parts.push({surface:'',material:materialModes[0],light:''});draw();update();rows.lastElementChild.querySelector('input').focus()},'Assign another surface independently, such as a glass visor or a matte sleeve.'));
+ return box;
+}
+
 function surfaceDirection(repair=false){
- const d=state.direction;
+ const d=state.direction, parts=[];
+ const manual=d.onlySubject||d.angleOn||d.facing!==facingChoices[0];
+ const primary=manual||d.surface.trim()||d.light.trim()||d.reflected.trim()||d.material!==materialModes[0];
+ const extras=d.parts.filter(part=>part.surface.trim());
+ if(primary||(repair&&!extras.length))parts.push(partDirection(d,true));
+ for(const part of extras)parts.push(partDirection({...part,reflected:''},false));
+ return parts.join('\n');
+}
+function partDirection(d,primary){
  const object=d.surface.trim(),subject=d.reflected.trim(),light=d.light.trim();
  const mirror=d.material==='True mirror',follow=d.material===materialModes[0];
- if(!repair&&!object&&!subject&&!light&&follow)return '';
+
  const finish={
   'True mirror':'MATERIAL OVERRIDE: TRUE MIRROR. The selected surface is an opaque front-surface optical mirror shaped into the exact original form. This material replaces the reference finish on that surface only. Pure specular reflection, zero diffuse base, zero roughness, no gray fill, no brushed texture and no transparency. The entire visible surface is made of reflected light from the world around it.',
   'Polished chrome':'Use smooth decorative chromium plating with bright rolling highlights, soft dark bands and the solid appearance of polished metal.',
   'Polished metal':'Render the scene in polished metal with slight softening and the metal’s own tint.',
   'Brushed metal':'Stretch the reflected light along the grain. Keep the source broad and softened.',
   'Glazed ceramic':'Confine the reflection to the glossy glaze. Keep the underlying ceramic and paint visible.',
-  'Glass':'Preserve transparency, refracted depth and a fainter reflection on the glass interface.',
+  'Glass':'Preserve tint, transparency, refracted depth and a fainter reflection on the glass interface. Keep any transmitted view of the face behind a visor distinct from reflected faces.',
   'Wet surface':'Break up the reflected scene according to ripples, wetness and surface texture.',
   'Matte':'Use diffuse shading and remove any mirror image from this surface.'
  };
@@ -118,12 +235,15 @@ function surfaceDirection(repair=false){
   follow?'Use the reference finish and its original roughness.':finish[d.material]];
  if(light)parts.push('Orientation and light: '+light+'.');
  if(d.material!=='Matte'){
-  parts.push(subject?'Reflection source: '+subject+'.':'Choose a distinctive nearby subject already present in this scene.');
+  if(primary&&(mirror||follow||d.material==='Glass'||d.material==='Wet surface'||d.material==='Polished metal'||d.angleOn||d.onlySubject||d.facing!==facingChoices[0]))parts.push(geometryText(d));
+  else if(mirror)parts.push('Follow the local surface normal to the first visible object along each reflected ray. Respect occlusion and preserve the camera view.');
+  if(subject)parts.push('Reflection source: '+subject+'.');
+  else if(mirror||follow)parts.push('Use the actual surroundings within each reflected sightline.');
   if(mirror||follow){
    parts.push('On mirror finishes, map one continuous wide field of reflected surroundings across the full object. The image wraps the form from edge to edge. Retain the contrast, color and recognizable detail of the reflected world in every region.');
    if(/mask|visor|faceplate/i.test(object))parts.push('Carry this single environment across brow, temples, bridge, cheek planes and chin wherever mirrored. Never show the wearer through an opaque mask.');
   }
-  parts.push('Keep the image inside the reflective material. Interrupt it at openings, seams and opaque markings. Preserve the underlying contour. Never add a physical duplicate.');
+  parts.push('Keep the reflection inside the reflective material. Interrupt it at openings, seams and opaque markings. Preserve the underlying contour. Never add a physical duplicate.');
  }
  return parts.join(' ');
 }
@@ -133,11 +253,13 @@ function reflectionRepair(){
   'Material replacement in the attached artwork. Lock the original outline and dimensions of every part. Keep all boundaries, ridges, edges and apertures fixed. Replace the selected surface material only.',
   surfaceDirection(true)
  ];
- if(d.material!=='Matte'){
+ const surfaces=[...d.parts.filter(x=>x.surface.trim())];
+ if(!surfaces.length||d.surface.trim()||d.light.trim()||d.reflected.trim()||d.angleOn||d.onlySubject||d.facing!==facingChoices[0]||d.material!==materialModes[0])surfaces.push(d);
+ if(surfaces.some(x=>x.material!=='Matte')){
   lines.push('Replace any generic studio bands or stale reference reflections with the current scene. Trace the view from the camera across the actual surface normals. Preserve mirror reversal. Wrap reflected shapes tightly around convex edges, stretch them into narrow ribbons along ridges and change their direction abruptly at hard folds. No separate picture, engraving, decal, new relief, extra facial features or enlargement of the reflecting object.');
-  if(d.material==='True mirror'||d.material===materialModes[0])lines.push('Check each mirror region separately. Cover the strongest reflection mentally: the rest of the surface must still read unmistakably as a mirror.');
+  if(surfaces.some(x=>x.material==='True mirror'||x.material===materialModes[0]))lines.push('Check each mirror region separately. Cover the strongest reflection mentally: the rest of the surface must still read unmistakably as a mirror.');
  }
- lines.push('Keep all geometry, pose, identity, palette, aspect ratio, framing, lettering and artwork outside the selected surface unchanged. Return just the edited image.');
+ lines.push('Keep camera, head angle, face direction, expression, pose, silhouette, aperture edges, lighting, framing and lettering fixed. Never turn the head to show a reflection. When the requested view is blocked, retain the pose and show only visible fragments. Leave all unselected surfaces unchanged. Return just the edited image.');
  return lines.join('\n');
 }
 function materialSelection(){
@@ -150,9 +272,14 @@ function materialPanel(){
  const fields=el('div',{class:'nh-option-grid'});
  for(const [key,name,hint] of [['surface','Surface or object','Which part of the subject or scene?'],['light','Direction & light','Orientation, camera side and light source'],['reflected','Reflection subject','Which part of the current scene should appear?']]){
   const id='nhMat_'+key;
-  fields.append(el('div',{class:'nh-select-field'},[labelInfo(name,hint,id),el('input',{type:'text',maxLength:300,id,value:d[key],placeholder:hint,oninput:e=>{d[key]=e.target.value;update()}})]));
+  fields.append(el('div',{class:'nh-select-field'},[labelInfo(name,hint,id),el('input',{type:'text',maxLength:300,id,disabled:key==='reflected'&&d.material==='Matte',value:d[key],placeholder:hint,oninput:e=>{d[key]=e.target.value;update()}})]));
  }
- fields.append(labelSelect('nhMaterial','Surface finish','True mirror replaces the selected finish with an optical mirror. Polished chrome retains metal shading. Follow reference uses the original material.',materialModes,d.material,v=>{d.material=v;update()}));
+ fields.append(labelSelect('nhMaterial','Surface finish','True mirror replaces the selected finish with an optical mirror. Polished chrome retains metal shading. Follow reference uses the original material.',materialModes,d.material,v=>{d.material=v;$('nhSightline').hidden=v==='Matte';$('nhMat_reflected').disabled=v==='Matte';update()}));
+
+ const optical=el('div',{id:'nhSightline',hidden:d.material==='Matte'},[
+  labelSelect('nhFacing','Subject orientation at the mirror','The face or side visible to the reflecting surface can differ from the camera view.',facingChoices,d.facing,v=>{d.facing=v;update()}),
+  el('div',{class:'nh-row'},[checkbox('nhSubjectOnly',d.onlySubject,v=>{d.onlySubject=v;update()}),labelInfo('Only the intended face may appear in reflection','If no face is visible from the mirror, leave it out.','nhSubjectOnly')]),anglePanel(d)
+ ]);
  const note=el('small',{role:'status',id:'nhFixStatus'});
  const fix=btn('Copy reflection fix',async()=>{
   const text=reflectionRepair();
@@ -173,7 +300,7 @@ function materialPanel(){
  ]);
  return el('section',{id:'nhReflection'},[el('h2',{text:'Materials & dynamic reflections'}),
   el('p',{class:'nh-help',text:'Choose True mirror for a surface made entirely of reflections. Polished chrome gives a metallic shine. Name the object and optionally what it faces.'}),
-  fields,el('div',{class:'nh-row'},[fix,note]),repair]);
+  fields,optical,materialExtras(d),el('div',{class:'nh-row'},[fix,note]),repair]);
 
 }
 
@@ -368,6 +495,7 @@ function output(){
 function warnings(){
  const w=[];
  const d=state.direction;
+ if(d.parts.some(p=>!p.surface.trim()))w.push('Name each extra surface to include it in your prompt.');
  if(d.material==='Matte'&&d.reflected)w.push('Matte surfaces cannot show a clear reflection. Choose a polished finish or remove the reflection subject.');
  if(d.drama&&d.motif==='No physical mask'&&['Worn','Held'].includes(d.placement))w.push('The placement applies symbolically because physical masks are off.');
  if(isLegacy()&&creativeRules().length)w.push('Choose a 3.0 export to include creative, material and expression controls.');
@@ -423,7 +551,7 @@ function deleteNamed(){const name=$('nhSaved').value,c=savedConfigs();if(!Object
 async function shareConfig(){try{const url=new URL(location.href);url.hash='nh3='+encodeURIComponent(JSON.stringify(configuration()));await navigator.clipboard.writeText(url.href);configStatus('Share link copied. Anyone with the link can see the configuration, including exact text and typed descriptions. No reference images are included.')}catch{configStatus('Clipboard unavailable. Download and share JSON instead.')}}
 const presetRows={
  'Cinematic Epic Realism':{engine:'Narrative symbolic',balance:90,intensity:'Restrained',density:'Rich',position:80,world:75,tw:20,ct:10,distance:58,anime:'Off',noir:'Off',dystopia:'Off',patriot:'On',patriotCast:'Scene symbolism only',patriotDirection:'Cultural heritage',finish:[90,28],styles:[['Media and techniques/Cinematic photography',95],['Art movements/Photorealism',75],['Surrealism interpretation/Aesthetic',65],['Art movements/Symbolism',45]]},
- 'Infernal Romanticism':{engine:'Narrative symbolic',balance:70,intensity:'Strong',density:'Dense',position:90,anime:'Off',noir:'Off',dystopia:'Off',patriot:'Off',finish:[90,88],rollCamera:true,styles:[['Art movements/Dark Romanticism',95],['Art movements/Dark Baroque',78],['Fantasy/Grimdark',65],['Fantasy/Infernal fantasy',60],['Media and techniques/Oil painting',88],['Media and techniques/Chiaroscuro',95],['Art movements/Sacred symbolism',65]]},
+ 'Infernal Romanticism':{engine:'Narrative symbolic',balance:70,intensity:'Strong',density:'Dense',position:90,ratio:'2:3',cx:50,cy:50,anime:'Off',noir:'Off',dystopia:'Off',patriot:'Off',finish:[90,88],rollCamera:true,styles:[['Art movements/Dark Romanticism',95],['Art movements/Dark Baroque',78],['Fantasy/Grimdark Fantasy',65],['Fantasy/Infernal fantasy',60],['Media and techniques/Oil painting',88],['Media and techniques/Chiaroscuro',95],['Art movements/Sacred symbolism',65]]},
  'Symbolic atmospheric surrealism':{balance:5,intensity:'Strong',density:'Rich',styles:[['Surrealism interpretation/Aesthetic',95],['Surrealism interpretation/Narrative',65],['Surrealism interpretation/Conceptual',40],['Surrealism interpretation/Structural',10],['Typography interpretation/Glyph fidelity',80],['Art movements/Symbolism',70],['Art movements/Magical Realism',60]]},
  'Structural hallucination':{balance:5,intensity:'Extreme',density:'Rich',styles:[['Surrealism interpretation/Structural',95],['Surrealism interpretation/Conceptual',85],['Surrealism interpretation/Typographic',90],['Typography interpretation/Structural',95]]},
  'Creative convergence':{balance:65,intensity:'Strong',density:'Rich',styles:[['Surrealism interpretation/Aesthetic',85],['Surrealism interpretation/Structural',80],['Surrealism interpretation/Conceptual',90],['Surrealism interpretation/Typographic',85],['Fantasy/Cosmic Fantasy',80],['Science fiction/Space Opera',75],['Art movements/Symbolism',90],['Art movements/Art Nouveau',60]]},
@@ -451,6 +579,7 @@ function applyPreset(p){
   if(!d.locked.paint){d.paintOn=true;d.paint=data.finish[1]}
   state.faithful=state.continuity=true;
  }
+ if(data.ratio)state.formatPreset='Manual ratio';
  if(data.rollCamera)for(const key of ['azimuth','inclination','distance'])rand(key);
  for(const[id,v]of data.styles){const c=catalog.get(id);if(c)addInfluence(c,v)}
  render();
@@ -543,7 +672,7 @@ function renderFormat(openSet){
 // Keep each legacy panel's own event handlers and values while grouping it with the new modules.
 // Stable IDs keep old badges dismissed as new items are added. Bump the key for a fresh release.
 const releaseKey='nh.index.read.v1';
-const freshIds=new Set(['nhMaterial','nhPreset','nhStudies','nhGallery','nhFinish','nhDrama','nhReflection','nhImage','nhGenesis','nhIntent','nhScene','nhFaithful','nhContinuity','nhIdentity','nhPhoto','nhGroup0','nhGroup1','nhGroup4','nhGroup6','nhTransformStyle',...NH_NEW_STYLES]);
+const freshIds=new Set(['nhDramaOn','nhSubjectOnly','nhMaterial','nhPreset','nhStudies','nhGallery','nhFinish','nhDrama','nhReflection','nhImage','nhGenesis','nhIntent','nhScene','nhFaithful','nhContinuity','nhIdentity','nhPhoto','nhGroup0','nhGroup1','nhGroup4','nhGroup6','nhTransformStyle',...NH_NEW_STYLES]);
 function readIndexState(){
  try{
   const ids=JSON.parse(localStorage.getItem(releaseKey)||'[]');
@@ -870,7 +999,7 @@ function galleryPanel(){
 }
 
 function genesisPanel(){
- return el('section',{id:'nhGenesis'},[el('h2',{text:'Character Genesis'}),el('p',{text:'Copy a Genesis prompt into your AI. Attach any random images there to inspire one new character, or start from scratch with no images.'}),el('a',{href:'./genesis.html?v=3.0-genesis2',target:'_blank',rel:'noopener',style:'color:#efd39a;font-weight:650',text:'Open Character Genesis ↗'})]);
+ return el('section',{id:'nhGenesis'},[el('h2',{text:'Character Genesis'}),el('p',{text:'Copy a Genesis prompt into your AI. Attach any random images there to inspire one new character, or start from scratch with no images.'}),el('a',{href:'./genesis.html?v=3.0-genesis3',target:'_blank',rel:'noopener',style:'color:#efd39a;font-weight:650',text:'Open Character Genesis ↗'})]);
 }
 // Sample visible pixels at a bounded resolution. Transparent areas are excluded.
 function measureImage(bitmap){
@@ -1159,7 +1288,7 @@ $('all').onclick=()=>{
  const d=state.direction;
  if(d.focusOn)rollDirection('focus');
  if(d.paintOn)rollDirection('paint');
- if(d.drama)dramaticKeys.forEach(rollDirection);
+ if(d.drama)rollDrama();
  for(const d of defs)if(d[0]!=='ratio'||state.formatPreset==='Manual ratio')rand(d[0]);for(const g of Object.keys(state.groups))if(state.groups[g])groupRandom(g);if(vals.patriot==='On'&&!state.eraLocked&&state.era!==eras[0]){state.era=pick(eras.slice(2));state.eraMode=pick(interpretations);state.accuracy=roll()}if(!state.formatLocked&&state.formatPreset!=='Manual ratio'){state.formatPreset=pick(Object.keys(profiles));vals.ratio=profiles[state.formatPreset][0]}render()};
 $('lock').onclick=()=>{for(const k of Object.keys(directionFields))state.direction.locked[k]=true;for(let k in locks)locks[k]=true;state.influences.forEach(r=>r.locked=true);state.eraLocked=true;state.formatLocked=true;render()};
 $('unlock').onclick=()=>{state.direction.locked={};for(let k in locks)locks[k]=false;state.influences.forEach(r=>r.locked=false);state.eraLocked=false;state.formatLocked=false;render()};
@@ -1175,7 +1304,7 @@ $('copyblock').title='Copy the selection block and restore metadata';
 $('nhRatioNote').textContent='The aspect ratio in Composition and camera applies when Manual ratio is selected. A social media preset or custom ratio takes priority.';
 
 /* Search and browse the live settings without changing prompt state. */
-const navAliases={nhPreset:'infernal romanticism cinematic epic realism',nhStudies:'grok japan iran heritage echoes let freedom ring visual density test comparison',nhGallery:'community gallery generation archive pin settings match share import export',nhDrama:'tragedy comedy expressions mask symbolism emotional contrast',nhReflection:'chrome true mirror material direction reflection fix repair mask',nhGenesis:'create from anything character creation random images references blank scratch inspiration evolution',nhTransformStyle:'craft material medium complete artistic style transformation',v_noir:'black white monochrome grayscale selective colour sin city',v_color:'noir monochrome selective color colour',v_dystopia:'dystopian dark oppressive',v_patriot:'patriotic nationalism country homeland flag',v_wardrobe:'prohibition vintage 1920s 1930s clothing',v_anime:'animation manga',v_castScale:'squad battlefield ensemble team',v_textmode:'exact random wording title display text',v_world:'world to type type to world font',nhPlatform:'aspect ratio instagram social media output canvas',nhExport:'prompt length optimized compact full master',nhReferences:'character sheet reference identity'};
+const navAliases={nhPreset:'infernal romanticism cinematic epic realism',nhStudies:'grok japan iran heritage echoes let freedom ring visual density test comparison',nhGallery:'community gallery generation archive pin settings match share import export',nhDrama:'tragedy comedy expressions mask symbolism emotional contrast',nhReflection:'chrome true mirror material direction reflection fix repair mask angle calculator viewpoint',nhGenesis:'create from anything character creation random images references blank scratch inspiration evolution',nhTransformStyle:'craft material medium complete artistic style transformation',v_noir:'black white monochrome grayscale selective colour sin city',v_color:'noir monochrome selective color colour',v_dystopia:'dystopian dark oppressive',v_patriot:'patriotic nationalism country homeland flag',v_wardrobe:'prohibition vintage 1920s 1930s clothing',v_anime:'animation manga',v_castScale:'squad battlefield ensemble team',v_textmode:'exact random wording title display text',v_world:'world to type type to world font',nhPlatform:'aspect ratio instagram social media output canvas',nhExport:'prompt length optimized compact full master',nhReferences:'character sheet reference identity'};
 let navigationPopup=null;
 const navNormalize=value=>String(value||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 function navSectionId(section){

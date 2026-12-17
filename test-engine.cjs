@@ -33,7 +33,7 @@ const ctx=vm.createContext({document:doc,window:win,console,location:{hash:'',hr
 function run(src){return vm.runInContext(src,ctx)}
 run(source);
 run(fs.readFileSync('catalog.js','utf8'));
-let ext=fs.readFileSync('convergence.js','utf8').replace(/\}\)\(\);\s*$/, 'globalThis.test={studyConfig,densityVariant,output,configuration,restore,addInfluence,applyPreset,state:()=>state,activeInfluences,warnings,referenceContract,selectionExport,optimizedRules,optimizedSelection,revisedBlock,catalog,renderExpansion};})();');
+let ext=fs.readFileSync('convergence.js','utf8').replace(/\}\)\(\);\s*$/, 'globalThis.test={mirrorRay,reflectionRepair,studyConfig,densityVariant,output,configuration,restore,addInfluence,applyPreset,state:()=>state,activeInfluences,warnings,referenceContract,selectionExport,optimizedRules,optimizedSelection,revisedBlock,catalog,renderExpansion};})();');
 run(ext);
 const api=ctx.test;
 const get=id=>registry.get(id);
@@ -369,3 +369,37 @@ chromeCase.expansion.direction.material='Polished chrome';
 api.restore(chromeCase);
 assert.match(api.output(),/decorative chromium plating/);
 assert.doesNotMatch(api.output(),/MATERIAL OVERRIDE: TRUE MIRROR/);
+
+// Single-patch reflection directions are relative to the ray back to the lens.
+for(const [yaw,pitch,az,el] of [[0,0,0,0],[30,0,60,0],[0,-20,0,-40],[-60,0,-120,0],[30,30,79,49]]){
+ const ray=api.mirrorRay(yaw,pitch);
+ assert.equal(ray.azimuth,az);
+ assert.equal(ray.elevation,el);
+}
+run('reset();render()');
+const mixed=api.configuration(),dir=mixed.expansion.direction;
+Object.assign(dir,{surface:'clown mask',material:'True mirror',onlySubject:true,angleOn:true,patch:'left cheek',yaw:30,pitch:0,
+ facing:'Back toward the mirror',reflected:'the skull',drama:true,motif:'Paired masks',placement:'Worn',secondPlace:'Held',
+ condition:'Pristine',secondCondition:'Cracked',settingMood:'Mourning',wearer:'Opposes the mask',polarity:0,locked:{secondPlace:true},
+ parts:[{surface:'sleeves',material:'Matte',light:'yellow cloth'},{surface:'pauldron',material:'Brushed metal',light:'vertical grain'}]});
+api.restore(JSON.parse(JSON.stringify(mixed)));
+assert.equal(api.state().direction.locked.secondPlace,true);
+for(const text of [api.output(),api.reflectionRepair()]){
+ assert.match(text,/left cheek.*60° right/);
+ assert.match(text,/Show the back of the subject/);
+ assert.match(text,/exclusively to the requested scene subject/);
+ assert.match(text,/sleeves.*diffuse shading.*yellow cloth/);
+ assert.match(text,/pauldron.*along the grain/);
+}
+assert.match(api.output(),/100% tragedy, 0% comedy.*Tragedy placement: Worn.*Comedy placement: Held.*Comedy condition: Cracked.*Mourning/);
+Object.assign(dir,{drama:false,material:'Glass',surface:'tinted visor',parts:[],onlySubject:false,angleOn:false,facing:'Infer from scene'});
+api.restore(mixed);
+assert.match(api.output(),/transmitted view of the face/);
+assert.doesNotMatch(api.output(),/60° right|TRAGEDY \/ COMEDY:/);
+Object.assign(dir,{material:'True mirror',surface:'serpent scales',reflected:'stone arcade',yaw:-30,angleOn:true,patch:'tail tip'});
+api.restore(mixed);
+assert.match(api.reflectionRepair(),/serpent scales.*tail tip.*60° left.*stone arcade/);
+Object.assign(dir,{material:'Matte',surface:'entire figure'});
+api.restore(mixed);
+assert.doesNotMatch(api.reflectionRepair(),/stone arcade|60° left|studio bands/);
+console.log('PASS: optical angles, occlusion, separate materials, paired mask conditions, transparent visor and matte repair.');

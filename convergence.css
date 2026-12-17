@@ -128,3 +128,7 @@ main{padding-bottom:96px}
 @media(max-width:720px){#nhDrama .nh-option-grid,#nhFinish .nh-option-grid,#nhReflection .nh-option-grid,#nhGallery .nh-option-grid,#nhStudies .nh-option-grid{grid-template-columns:minmax(0,1fr)}}
 .nh-observations{margin:12px 0;padding:10px 12px;background:#161516;border-radius:7px}
 .nh-observations summary{color:#e6c793;cursor:pointer;font-size:14px}
+
+#nhOptics [hidden],#nhSightline[hidden]{display:none!important}
+#nhReflection input[type=text],#nhReflection select{min-width:0;max-width:100%;box-sizing:border-box}
+#nhRayResult{display:block;margin-top:.5rem;white-space:normal}
