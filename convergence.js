@@ -1,0 +1,364 @@
+/* Narrative Hallucinations 3.0 — browser-only extension of Alpha 2f.
+   No requests to AI providers, no account, no tracking, no external dependencies. */
+(()=>{
+'use strict';
+const VERSION='3.0';
+const original={render,update,block,reset,importSavedPrompt};
+const profiles={
+'Instagram portrait':['4:5','1080 × 1350'],'Instagram tall portrait':['3:4','1080 × 1440'],'Instagram square':['1:1','1080 × 1080'],'Instagram landscape':['1.91:1','1080 × 566'],'Instagram Story / Reel':['9:16','1080 × 1920'],'X landscape':['16:9','1600 × 900'],'X square':['1:1','1200 × 1200'],'X banner':['3:1','1500 × 500'],'Facebook landscape':['1.91:1','1200 × 628'],'Facebook Story':['9:16','1080 × 1920'],'TikTok':['9:16','1080 × 1920'],'YouTube thumbnail':['16:9','1280 × 720'],'YouTube Shorts':['9:16','1080 × 1920'],'YouTube banner':['16:9','2560 × 1440'],'Pinterest':['2:3','1000 × 1500'],'Threads portrait':['4:5','1080 × 1350'],'Album / single cover':['1:1','3000 × 3000']
+};
+const eras=['Unspecified (original Alpha behavior)','Independent RANDOM','Ancient warfare','Classical antiquity','Early medieval','Crusades-era medieval','Feudal Japan','Late medieval','Renaissance','Age of Sail','Colonial era','American Revolution','Napoleonic era','American Civil War','World War I','World War II','Korean War era','Vietnam War era','Cold War','Modern era','Near future','Far future','Alternate history'];
+const interpretations=['Historically grounded','Historical fantasy','Alternate history','Cross-era fusion'];
+const models=['Universal','GPT-Image / ChatGPT','Grok','Gemini','FLUX','Midjourney','Stable Diffusion','Ideogram'];
+const formats=['Full master','Model-adaptive','Modular','Selection only','JSON configuration','Legacy Alpha 2f'];
+const referenceModes=['Use supplied references if available','Existing identity (reference required if unknown)','Create original characters (no sheet required)','No character (environment / typography only)'];
+const fontModes=['Automatic fusion','Individual font roles'];
+const fontRoles=['All properties','Displayed glyphs / fidelity','Structural geometry','Surface materials','Color palette','Cultural motifs','Symbolic meaning','Atmosphere','Organic shapes','Mechanical forms','Spatial perspective'];
+const catalog=new Map(NH_CATALOG_ROWS.map(r=>[r.id,r]));
+const defaults=()=>({groups:Object.fromEntries(Object.keys(NH_CATALOG).map(g=>[g,false])),influences:[],ui:'Expert',language:'Expert',model:'Universal',format:'Full master',reference:referenceModes[0],fontMode:fontModes[0],fonts:[],era:eras[0],eraMode:interpretations[0],accuracy:85,eraLocked:false,formatPreset:'Manual ratio',ratioWidth:4,ratioHeight:5,formatLocked:true});
+let state=defaults();
+const clone=x=>JSON.parse(JSON.stringify(x));
+const clamp=x=>Math.max(0,Math.min(100,Math.round(Number(x)||0)));
+const choice=(x,options,fallback)=>options.includes(x)?x:fallback;
+const textValue=(x,n=300)=>typeof x==='string'?x.trim().slice(0,n):'';
+const roll=()=>5+Math.floor(Math.random()*96);
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const el=(tag,attrs={},children=[])=>{const n=document.createElement(tag);for(const[k,v]of Object.entries(attrs)){if(k==='text')n.textContent=v;else if(k==='class')n.className=v;else if(k.startsWith('on'))n[k]=v;else if(k in n)n[k]=v;else n.setAttribute(k,v)}n.append(...children);return n};
+const btn=(label,fn,title=label)=>el('button',{type:'button',text:label,onclick:fn,title});
+const info=(label,description)=>{const key='nh:'+label;FIELD_HELP[key]=description;return helpIcon(label,key)};
+const labelInfo=(name,desc,id)=>el('span',{class:'setting-label'},[el('label',{text:name,...(id?{htmlFor:id}:{})}),info(name,desc)]);
+const select=(id,options,value,fn)=>{let n=el('select',{id,onchange:e=>fn(e.target.value)});for(const o of options)n.append(el('option',{value:o,text:o}));n.value=value;return n};
+const labelSelect=(id,label,desc,options,value,fn)=>el('div',{class:'nh-select-field'},[labelInfo(label,desc,id),select(id,options,value,fn)]);
+const range=(id,value,min,max,fn)=>el('input',{id,type:'range',min,max,value,step:1,oninput:e=>fn(+e.target.value)});
+const checkbox=(id,checked,fn)=>el('input',{id,type:'checkbox',checked,onchange:e=>fn(e.target.checked)});
+const set=(k,v)=>{state[k]=v;update()};
+const activeInfluences=()=>state.influences.filter(r=>state.groups[r.group]&&r.enabled&&r.value>0);
+const groupCount=g=>activeInfluences().filter(r=>r.group===g).length;
+const currentRatio=()=>state.formatPreset==='Custom ratio'?state.ratioWidth+':'+state.ratioHeight:profiles[state.formatPreset]?.[0]||vals.ratio;
+const isLegacy=()=>state.format==='Legacy Alpha 2f';
+const selectedRatioOptions=[...new Set([...by.ratio[3],...Object.values(profiles).map(x=>x[0])])];
+by.ratio[3].splice(0,by.ratio[3].length,...selectedRatioOptions);
+const safeWeight=n=>n>=85?'dominant':n>=65?'strong':n>=40?'moderate':n>=15?'subtle':'trace';
+function addInfluence(row,strength=50){
+ if(!row||state.influences.some(r=>r.id===row.id))return;
+ state.groups[row.group]=true;
+ state.influences.push({...row,value:strength,enabled:true,locked:false});
+}
+function groupRandom(g){
+ if(!state.groups[g])state.groups[g]=true;
+ const rows=state.influences.filter(r=>r.group===g);
+ if(!rows.length){const pool=NH_CATALOG_ROWS.filter(r=>r.group===g);addInfluence(pick(pool),roll())}
+ else rows.forEach(r=>{if(!r.locked&&r.enabled)r.value=roll()});
+}
+function influenceLine(r){return r.name+' '+r.value+'% ('+safeWeight(r.value)+'): '+r.description}
+const CORE_LOCKS='Preserve each intended character once: identity, face, gender presentation, species, intrinsic anatomy and materials, proportions, limb and appendage counts, laterality, and distinguishing equipment. Repeated reference views are the same identity. Ignore reference filename, sheet layout and pose; generate a new suitable pose. Fix anatomical and mechanical attachment roots in body-local space. Each paired structure has its own left/right root; scapular structures attach at their actual shoulder-blade mounts, not the neck or same side. Body posture and parent motion determine attachment orientation; rigid mounts stay rigid, joints and flexible structures articulate within their limits. Wings, tails, limbs, prostheses and carried equipment remain attached and anatomically supported; retain visibility through camera/framing, never duplicated or relocated anatomy. Establish functional grips, support points, hand anatomy, wrist alignment and front/back orientation before composing; hands stay behind a held shield at its rear contact, never through the face. Keep projected items attached to their source without inventing hardware. Preserve natural occlusion and coherent contact. New art influences never override identity, anatomical roots, equipment integrity, explicit exact wording or strict noir color restrictions.';
+const ACCESS_LOCKS='Keep each character recognizable and present once. Keep their face, species, gender presentation, body materials, proportions, limbs and equipment. Make a new pose, not a copy of the reference pose. Fix the roots and count of every body part. Left and right paired structures stay on their own sides; shoulder-mounted appendages follow their real shoulder-blade attachments. Let posture and movement guide attached parts. Rigid mounts stay fixed; flexible or jointed parts move naturally. Show important anatomy by adjusting framing, not by adding, moving or duplicating body parts. Keep all grips, wrists, hands and equipment supports physically correct. A shield hand stays behind the shield, never through it. Projected equipment stays linked to its source. Preserve exact text and strict noir color rules. No style may change these rules.';
+function referenceContract(){
+ const lines=['Reference contract: Identify attachments by their visual content or explicit roles, never filenames. Character references establish identity, not pose or setting. A glyph specimen supplies type design, not exact wording unless specified. Multiple versions of one identity are not multiple people. References are optional when original identities are authorized.'];
+ if(state.reference===referenceModes[1])lines.push('If an intended existing identity is unknown, ask for its reference before generation.');
+ if(state.reference===referenceModes[2])lines.push('Create distinct original characters fit for the chosen narrative where no sheets exist; do not ask for missing character sheets. Preserve supplied identities if present.');
+ if(state.reference===referenceModes[3])lines.push('This is an environment/typography-only composition: no character is required. Ignore character pose, anchor, cast and interaction directives when no character is intended.');
+ if(state.model==='GPT-Image / ChatGPT')lines.push('Attach identity and glyph images in the same conversation and explicitly identify their roles; if refining, specify the single fault to repair and preserve other details.');
+ if(state.model==='Grok')lines.push('Attach reference images with or before the prompt, explicitly identify their roles, then request the image and refine specific faults without redesigning unrelated elements.');
+ if(['FLUX','Midjourney','Stable Diffusion','Ideogram'].includes(state.model))lines.push('Use the target interface’s available image-reference mechanism; this export does not assume a particular syntax or upload feature.');
+ return lines.join('\n')
+}
+function expansion(){
+ const lines=['ALPHA 3.0 — CREATIVE CONVERGENCE (explicit optional overrides; takes precedence over creative defaults of the 2f master)','Creative weights are independent qualitative influence strengths, not pixel quotas or calibrated model controls. 0 means no added influence; 100 means strongest emphasis. Do not resample explicit values. Blend active influences into one original coherent composition. Artistic movement, rendering medium, subject genre, cultural tradition, and physical surrealism are separate axes; never change an established character’s intrinsic anatomy just to match a style.'];
+ for(const g of Object.keys(NH_CATALOG)){const list=activeInfluences().filter(r=>r.group===g);if(!list.length)continue;
+ lines.push(g.toUpperCase()+': '+list.map(influenceLine).join('; ')+'.');
+ if(g===NH_SURREAL_GROUP)lines.push('The cinematic/surreal balance remains the overall creative balance. The selected interpretations determine how surrealism manifests, rather than automatically increasing structural impossibility.');
+ if(g===NH_TYPE_GROUP)lines.push('The reciprocal World-to-Type / Type-to-World controls still set directional authority; these settings select which properties are eligible for transfer. Preserve readable exact text and identity; no unwanted motifs from filenames.');
+ if(g==='Cultural fusion')lines.push('Blend selected cultures through material, setting, craft and original design coherently, not a collage of stereotypes. Specific cultures are not fictional allies or enemies by default. Avoid sacred or restricted motifs unless appropriate to explicit context.');
+ }
+ if(state.fontMode==='Individual font roles'&&state.fonts.length){lines.push('MULTIPLE GLYPH REFERENCES: '+state.fonts.map((f,i)=>'Glyph reference '+(i+1)+(f.label?' ('+f.label+')':'')+' → '+f.role).join('; ')+'. Assign sheets in supplied order or explicit role; keep each reference’s specified contribution distinct, integrate them coherently, and never require a missing optional sheet.')}
+ if(vals.patriot==='On'&&state.era!==eras[0]){
+ lines.push('HISTORICAL WARFARE ERA: '+state.era+'; interpretation: '+state.eraMode+'; historical accuracy target: '+state.accuracy+'% ('+safeWeight(state.accuracy)+'). Translate wardrobe, architecture, equipment appearance and faction symbols to the appropriate historical cultures and era, preserving identity-bearing materials and anatomical roots. Do not insert modern flags into an older era unless explicitly requested. Authorize distinct fictional era-appropriate participants where needed; no real-world hostility inferred from homelands. Depict fictional narrative scenes, not operational instructions.');
+ }
+ const profile=profiles[state.formatPreset];
+ lines.push('OUTPUT COMPOSITION: '+currentRatio()+(profile?' for '+state.formatPreset+' (design target '+profile[1]+')':'')+'. Adapt camera, placement, negative space, typography and lead visibility to this canvas rather than cropping an image intended for another format. Keep readable text and key details away from edges and likely interface overlays; actual supported dimensions vary by image model.');
+ return lines.join('\n')
+}
+function configuration(){
+ return {schema:'narrative-hallucinations',version:VERSION,values:clone(vals),locks:clone(locks),moods:clone(moodProfile()),expansion:clone(state)};
+}
+function metadata(){return 'NH_CONFIG_JSON: '+JSON.stringify(configuration())}
+function revisedBlock(){
+ const base=original.block();
+ return base.replace('ALPHA 2f — GENERATION-SPECIFIC SELECTION BLOCK','ALPHA 3.0 — GENERATION-SPECIFIC SELECTION BLOCK').replace(/^Aspect ratio: .*$/m,'Aspect ratio: '+currentRatio()).replace('All remaining variable parameters: RANDOM. Generate directly once essential inputs are present.',expansion()+'\nAll remaining variable parameters: RANDOM. Generate directly once essential inputs are present.')
+}
+function compactSelection(){
+ return revisedBlock().split('\n').filter(line=>!/^Mandatory anatomical integrity|^Universal body-local anchor|^Reference pose decoupling|^Equipment contact \/ grip integrity|^ALPHA 3.0 — GENERATION-SPECIFIC|^These settings are explicit|^All remaining variable parameters/.test(line)).join('\n')
+}
+function output(){
+ if(isLegacy())return original.block()+'\n\n'+MASTER;
+ if(state.format==='JSON configuration')return JSON.stringify(configuration(),null,2);
+ const locksText=state.language==='Accessible'?ACCESS_LOCKS:CORE_LOCKS;
+ const contract=referenceContract();
+ const selection=revisedBlock();
+ if(state.format==='Selection only')return selection;
+ const preamble='NARRATIVE HALLUCINATIONS — ALPHA 3.0 / CREATIVE CONVERGENCE\nCreate one original unified image. Generate directly when essential inputs are available. Do not print settings or analysis in the art.\n'+locksText+'\n'+contract;
+ if(state.format==='Full master'&&state.language==='Expert'){
+ return preamble+'\n\n'+selection+'\n\n'+MASTER
+ }
+ if(state.format==='Modular'){
+ return ['MODULE 1 — IDENTITY AND ANATOMY (always include)\n'+preamble,'MODULE 2 — CREATIVE SELECTION, STYLE, CAMERA AND TYPOGRAPHY\n'+compactSelection(),'MODULE 3 — FINAL CHECK\nConfirm recognizability, anatomical laterality, roots, equipment contact, readable exact wording, visible required participants, coherent composition and aspect ratio. Do not show control labels. Produce only the image when possible.'].join('\n\n')
+ }
+ // Model adapters are qualitative writing formats, not assertions about provider internals.
+ const adapter={
+  Universal:'Use the following structured creative direction.',
+  'GPT-Image / ChatGPT':'Follow the identity and anatomy rules first. Apply the concrete scene and visual priorities below; exact text must remain verbatim.',
+  Grok:'Follow this ordered specification: fixed identity and contact, reference roles, explicit creative direction, then final verification.',
+  Gemini:'Use the attached visual references according to their stated roles, then produce the coherent scene described below.',
+  FLUX:'Render the scene as a coherent visual description. Treat weights as qualitative emphasis, not literal token syntax.',
+  Midjourney:'Create a single cohesive visual composition; treat these descriptors as visual emphasis rather than unsupported command syntax.',
+  'Stable Diffusion':'Prioritize the positive visual description and fixed anatomy requirements; use the interface’s supported reference controls if available.',
+  Ideogram:'Prioritize legible exact display wording and integrated letterform design while following the scene and identity description.'
+ }[state.model];
+ let compact=compactSelection();
+ if(['FLUX','Midjourney','Stable Diffusion','Ideogram'].includes(state.model)){const rows=compact.split('\n');const visual=rows.filter(x=>/^(Surrealism engine|Cinematic \/ Surreal|Surreal intensity|Narrative situation|Setting family|Visual density|Character screen-space anchor|Typography screen-space anchor|Character-led|Camera |Pose \/ activity|Appendage articulation|Paired appendage coordination|Aspect ratio|World-to-Type|Character \/ World|Typography \/ World|Character \/ Typography|Character \/ Character|Action intensity|Cast scale):/.test(x));compact='Visual direction: '+visual.map(x=>x.replace(/: /, ' — ')).join('; ')+'.\n'+rows.filter(x=>!visual.includes(x)).join('\n')}
+ return preamble+'\n\n'+adapter+'\n'+compact+'\n\nFinal check: preserve identity, authentic attachment roots and counts, paired laterality, supported grips, correct clothing and exact text; keep all required fictional participants visible. Unite the scene; do not render control labels. Other unspecified choices may vary independently.'
+}
+function warnings(){
+ const w=[];
+ if(vals.patriot==='On'&&!countryProfile().length)w.push('Patriotism is on but no homeland is selected. Specify the country or the image model will be instructed to ask.');
+ if(state.reference!==referenceModes[3]&&(vals.distance<25||vals.cx<20||vals.cx>80||vals.cy<22||vals.cy>78)&&['Broadly extended','Elevated / lifted','Partially extended'].includes(vals.articulation))w.push('Close framing or an edge anchor may hide extended appendages. Consider moving the anchor inward or increasing camera distance.');
+ if(vals.density==='Dense'&&(vals.balance<=25||activeInfluences().length>7))w.push('Dense visuals plus many strong influences may compete. Try fewer or lower-weight influences if the output becomes cluttered.');
+ if(vals.noir==='On'&&activeInfluences().some(r=>/Chromatic|Fauvism|Pop Art|Psychedelic/.test(r.name)))w.push('Strict/selective noir color takes priority over color-rich artistic influences.');
+ if(state.formatPreset==='Custom ratio'&&(!Number.isInteger(state.ratioWidth)||!Number.isInteger(state.ratioHeight)||state.ratioWidth<1||state.ratioHeight<1))w.push('Choose positive integer custom ratio values.');
+ if(isLegacy()&&(activeInfluences().length||state.formatPreset!=='Manual ratio'||state.era!==eras[0]||state.fontMode!==fontModes[0]))w.push('Legacy Alpha 2f export deliberately omits 3.0 additions.');
+ if(state.format==='Full master'&&state.language==='Expert'&&state.model!=='Universal')w.push('Full master keeps the long Alpha 2f instructions. Choose Model-adaptive to use the shorter target-specific export.');
+ return w;
+}
+function normalizeConfig(raw){
+ if(!raw||raw.schema!=='narrative-hallucinations'||!['3.0','2f'].includes(raw.version)||!raw.values||typeof raw.values!=='object')throw Error('Unsupported configuration');
+ const nv={},nl={};
+ for(const [k,l,t,opts,def,locked] of defs){const x=raw.values[k];let value=clone(def);
+  if(t==='range'&&Number.isInteger(x)&&x>=opts[0]&&x<=opts[1])value=x;
+  if(t==='select'&&opts.includes(x))value=x;
+  if(k==='exact'&&Array.isArray(x)&&x.every(a=>typeof a==='string'))value=x.slice(0,50).map(s=>s.slice(0,10000));
+  if(k==='country'&&Array.isArray(x))value=x.slice(0,50).filter(a=>a&&typeof a.name==='string').map(a=>({name:textValue(a.name,180),association:textValue(a.association,120)}));
+  if((k==='country'||k==='exact')&&!value.length)value=clone(def);
+  nv[k]=value;nl[k]=typeof raw.locks?.[k]==='boolean'?raw.locks[k]:!!locked;
+ }
+ const ns=defaults(),e=raw.expansion||{};
+ for(const[g]of Object.entries(ns.groups))ns.groups[g]=e.groups?.[g]===true;
+ if(Array.isArray(e.influences)){const seen=new Set();for(const r of e.influences.slice(0,300)){
+  if(!r||!Object.hasOwn(ns.groups,r.group))continue;
+  let d=catalog.get(r.id);
+  if(!d&&typeof r.id==='string'&&r.id.startsWith('custom:')&&textValue(r.name)&&textValue(r.description))d={id:textValue(r.id,500),name:textValue(r.name,120),description:textValue(r.description,300),group:r.group,family:'Custom'};
+  if(!d||d.group!==r.group||seen.has(d.id))continue;seen.add(d.id);
+  ns.influences.push({...d,value:clamp(r.value),enabled:r.enabled!==false,locked:r.locked===true})
+ }}
+ ns.ui=choice(e.ui,['Beginner','Expert'],ns.ui);ns.language=choice(e.language,['Accessible','Expert'],ns.language);ns.model=choice(e.model,models,ns.model);ns.format=choice(e.format,formats,ns.format);ns.reference=choice(e.reference,referenceModes,ns.reference);ns.fontMode=choice(e.fontMode,fontModes,ns.fontMode);
+ if(Array.isArray(e.fonts))ns.fonts=e.fonts.slice(0,20).filter(f=>f&&fontRoles.includes(f.role)).map(f=>({label:textValue(f.label,120),role:f.role}));
+ ns.era=choice(e.era,eras,ns.era);ns.eraMode=choice(e.eraMode,interpretations,ns.eraMode);ns.accuracy=Number.isFinite(e.accuracy)?clamp(e.accuracy):85;ns.eraLocked=e.eraLocked===true;
+ ns.formatPreset=choice(e.formatPreset,['Manual ratio','Custom ratio',...Object.keys(profiles)],ns.formatPreset);ns.ratioWidth=Number.isInteger(e.ratioWidth)&&e.ratioWidth>=1&&e.ratioWidth<=100?e.ratioWidth:4;ns.ratioHeight=Number.isInteger(e.ratioHeight)&&e.ratioHeight>=1&&e.ratioHeight<=100?e.ratioHeight:5;ns.formatLocked=e.formatLocked!==false;
+ const moods=Object.create(null);for(const[k,v]of Object.entries(raw.moods||{}).slice(0,100)){if(k.trim()&&k.length<=100&&k!=='__custom__'&&!/[\x00-\x1f\x7f]/.test(k)&&Number.isInteger(v)&&v>=0&&v<=100)moods[k]=v}
+ return {nv,nl,ns,moods};
+}
+function restore(raw){
+ const {nv,nl,ns,moods}=normalizeConfig(raw);vals=nv;locks=nl;state=ns;loadMoods(moods);render();
+}
+function download(name,data,type='text/plain'){const url=URL.createObjectURL(new Blob([data],{type})),a=el('a',{href:url,download:name});a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+function configStatus(message){const n=$('nhConfigStatus');if(n)n.textContent=message}
+function savedConfigs(){try{const raw=JSON.parse(localStorage.getItem('nh3-configs')||'{}');return raw&&typeof raw==='object'&&!Array.isArray(raw)?raw:{}}catch{return {}}}
+function saveNamed(){const name=$('nhConfigName').value.trim();if(!name){configStatus('Enter a configuration name.');return}try{const c=Object.assign(Object.create(null),savedConfigs());if(Object.hasOwn(c,name)&&!confirm('Replace the saved configuration “'+name+'”?'))return;c[name]=configuration();localStorage.setItem('nh3-configs',JSON.stringify(c));renderExpansion();configStatus('Saved locally: '+name)}catch{configStatus('Browser storage unavailable. Download a JSON configuration instead.')}}
+function loadNamed(){const name=$('nhSaved').value,c=savedConfigs();if(!Object.hasOwn(c,name)){configStatus('Choose a saved configuration.');return}try{restore(c[name]);configStatus('Loaded: '+name)}catch(e){configStatus(e.message)}}
+function deleteNamed(){const name=$('nhSaved').value,c=savedConfigs();if(!Object.hasOwn(c,name))return;if(!confirm('Remove locally saved configuration “'+name+'”?'))return;try{delete c[name];localStorage.setItem('nh3-configs',JSON.stringify(c));renderExpansion();configStatus('Removed: '+name)}catch{configStatus('Could not remove local configuration.')}}
+async function shareConfig(){try{const url=new URL(location.href);url.hash='nh3='+encodeURIComponent(JSON.stringify(configuration()));await navigator.clipboard.writeText(url.href);configStatus('Share link copied. Anyone with the link can see the configuration, including exact text and typed descriptions. No reference images are included.')}catch{configStatus('Clipboard unavailable. Download and share JSON instead.')}}
+const presetRows={
+ 'Symbolic atmospheric surrealism':{balance:5,intensity:'Strong',density:'Rich',styles:[['Surrealism interpretation/Aesthetic',95],['Surrealism interpretation/Narrative',65],['Surrealism interpretation/Conceptual',40],['Surrealism interpretation/Structural',10],['Typography interpretation/Glyph fidelity',80],['Art movements/Symbolism',70],['Art movements/Magical Realism',60]]},
+ 'Structural hallucination':{balance:5,intensity:'Extreme',density:'Rich',styles:[['Surrealism interpretation/Structural',95],['Surrealism interpretation/Conceptual',85],['Surrealism interpretation/Typographic',90],['Typography interpretation/Structural',95]]},
+ 'Creative convergence':{balance:65,intensity:'Strong',density:'Rich',styles:[['Surrealism interpretation/Aesthetic',85],['Surrealism interpretation/Structural',80],['Surrealism interpretation/Conceptual',90],['Surrealism interpretation/Typographic',85],['Fantasy/Cosmic Fantasy',80],['Science fiction/Space Opera',75],['Art movements/Symbolism',90],['Art movements/Art Nouveau',60]]},
+ 'Cinematic fantasy':{balance:95,intensity:'Restrained',density:'Rich',styles:[['Fantasy/High Fantasy',90],['Media and techniques/Cinematic photography',85],['Media and techniques/Oil painting',40]]},
+ 'Conceptual abstraction':{balance:10,intensity:'Extreme',density:'Moderate',engine:'Conceptual experiment',styles:[['Surrealism interpretation/Conceptual',95],['Art movements/Geometric Abstraction',85]]},
+ 'Quiet reverent moment':{balance:80,intensity:'Restrained',density:'Moderate',story:'Quiet personal moment',action:5,styles:[['Surrealism interpretation/Aesthetic',50],['Art movements/Symbolism',60],['Media and techniques/Chiaroscuro',60]]},
+ 'High action ensemble':{balance:75,intensity:'Moderate',density:'Rich',story:'Large-scale clash',castScale:'Small squads (3–5 per faction)',action:85,styles:[['Media and techniques/Cinematic photography',80],['Anime and comics/Speed lines',60]]},
+ 'Dense dystopian heritage':{balance:75,intensity:'Moderate',density:'Dense',dystopia:'On',styles:[['Surrealism interpretation/Aesthetic',65],['Art movements/Art Deco',55]]},
+ 'Extreme surreal solo':{balance:5,intensity:'Extreme',density:'Rich',castScale:'Individual characters',styles:[['Surrealism interpretation/Structural',95],['Surrealism interpretation/Conceptual',85],['Surrealism interpretation/Typographic',85]]},
+ 'Anime-cinematic hybrid':{balance:80,intensity:'Moderate',density:'Rich',anime:'On',animeStrength:70,animeStyle:'Cinematic anime',styles:[['Anime and comics/Cel shading',75],['Media and techniques/Cinematic photography',60]]},
+ 'Happy little landscapes':{balance:90,intensity:'Restrained',density:'Moderate',styles:[['Media and techniques/Happy Little Landscapes',90],['Media and techniques/Oil painting',70]]},
+ 'Original Alpha 2f':null
+};
+function applyPreset(p){
+ if(!Object.hasOwn(presetRows,p))return;
+ const data=presetRows[p];
+ if(!data){state.influences=state.influences.filter(r=>r.locked);for(const g of Object.keys(state.groups))state.groups[g]=state.influences.some(r=>r.group===g);state.fontMode=fontModes[0];state.era=eras[0];state.formatPreset='Manual ratio';state.format='Legacy Alpha 2f';render();return}
+ // Presets are explicit choices. Preserve entered references, text, homelands and existing locks.
+ state.format=state.format==='Legacy Alpha 2f'?'Model-adaptive':state.format;
+ state.influences=state.influences.filter(r=>r.locked);for(const g of Object.keys(state.groups))state.groups[g]=state.influences.some(r=>r.group===g);
+ for(const[k,v]of Object.entries(data)){if(k!=='styles'&&by[k]&&((by[k][2]==='range')||by[k][3].includes(v)))vals[k]=v}
+ for(const[id,v]of data.styles){const c=catalog.get(id);if(c)addInfluence(c,v)}
+ render();
+}
+function renderInfluence(row){
+ const name=row.name, id='nhStyle'+state.influences.indexOf(row),box=el('div',{class:'nh-style'});
+ const tick=checkbox(id+'Enabled',row.enabled,n=>{row.enabled=n;update()});tick.setAttribute('aria-label','Enable '+name);
+ const label=labelInfo(name,row.description,id);
+ const out=el('output',{text:row.value+'%'});
+ const slider=range(id,row.value,0,100,v=>{row.value=v;out.textContent=v+'%';update()});
+ const dice=btn('🎲',()=>{if(!row.locked){row.value=roll();renderExpansion();update()}},'Randomize '+name+' intensity');dice.disabled=row.locked;
+ const lock=btn(row.locked?'🔒':'🔓',()=>{row.locked=!row.locked;renderExpansion();update()},(row.locked?'Unlock ':'Lock ')+name);
+ const remove=btn('Remove',()=>{state.influences=state.influences.filter(r=>r!==row);renderExpansion();update()},'Remove '+name);remove.className='nh-remove';
+ box.append(tick,label,slider,out,dice,lock,remove);return box
+}
+function renderGroup(g,openSet){
+ const id='nhGroup'+Object.keys(NH_CATALOG).indexOf(g),ct=el('span',{class:'nh-count',id:id+'Count',text:groupCount(g)?groupCount(g)+' active':state.groups[g]?'On':'Off'});
+ const det=el('details',{class:'nh-mod',id,open:openSet.has(id)},[el('summary',{},[document.createTextNode(g+' '),ct])]);
+ const description={
+ 'Art movements':'Art movements and related methods shape composition and visual design; multiple traditions can coexist.',
+ 'Media and techniques':'Choose the appearance of the medium and mark-making independently of the subject.',
+ 'Surrealism interpretation':'Choose what surrealism does: aesthetic, structural, conceptual, typographic or narrative. Independent weights do not replace the cinematic/surreal balance.',
+ Fantasy:'Independent fantastical world influence; it does not have to violate physical reality.',
+ 'Science fiction':'Speculative technologies, worlds and genres independent of fantasy and surrealism.',
+ 'Cultural fusion':'Blend cultural traditions intentionally. The module does not determine nationality or faction alignment.',
+ 'Anime and comics':'Demographic, thematic and visual influences supplement the existing anime toggle, without replacing identity.',
+ 'Typography interpretation':'Select properties that transfer between font references and the world; reciprocal direction remains controlled by the original sliders.'
+ }[g];
+ const enabled=checkbox(id+'Enabled',state.groups[g],checked=>{state.groups[g]=checked;update()});
+ const toggle=el('label',{},[enabled,document.createTextNode(' Enable module')]);
+ const groupRows=NH_CATALOG_ROWS.filter(r=>r.group===g);
+ const content=el('div',{class:'nh-content'},[
+ el('p',{class:'nh-help',text:description}),
+ el('div',{class:'nh-row'},[toggle,info(g,description),btn('Randomize unlocked',()=>{groupRandom(g);renderExpansion();update()},'Randomize selected unlocked influences, or add one random influence if empty'),btn('Add random style',()=>{const available=groupRows.filter(r=>!state.influences.some(s=>s.id===r.id));if(available.length)addInfluence(pick(available),roll());renderExpansion();update()},'Add one unselected catalog influence')])
+ ]);
+ const search=el('input',{type:'text',placeholder:'Search styles or subgenres…','aria-label':'Search '+g});
+ const list=el('select',{'aria-label':'Choose '+g+' influence'});
+ function populate(){const query=search.value.toLowerCase();list.replaceChildren();const rows=groupRows.filter(r=>[r.name,r.family,r.description].join(' ').toLowerCase().includes(query)&&!state.influences.some(s=>s.id===r.id));for(const family of [...new Set(rows.map(r=>r.family))]){let opt=el('optgroup',{label:family});for(const row of rows.filter(r=>r.family===family))opt.append(el('option',{value:row.id,text:row.name}));list.append(opt)}if(!rows.length)list.append(el('option',{value:'',text:'No matching unselected styles'}))}
+ search.oninput=populate;populate();
+ const add=btn('Add',()=>{if(list.value){addInfluence(catalog.get(list.value));renderExpansion();update()}},'Add selected influence with its own strength slider');
+ const custom=btn('Custom',()=>{const panel=$('custom'+id);panel.hidden=!panel.hidden},'Add an original custom influence');
+ content.append(el('div',{class:'nh-catalog'},[search,list,add,custom]));
+ const cname=el('input',{type:'text',placeholder:'Custom name','aria-label':'Custom influence name',maxLength:120});
+ const desc=el('input',{type:'text',placeholder:'Describe visual effect','aria-label':'Custom visual effect',maxLength:300});
+ const cpanel=el('div',{class:'nh-row',id:'custom'+id,hidden:true},[cname,desc,btn('Add custom',()=>{const name=cname.value.trim(),description=desc.value.trim();if(!name||!description){if(!name)cname.reportValidity();else desc.reportValidity();return}addInfluence({id:'custom:'+g+'/'+name.toLowerCase(),group:g,family:'Custom',name,description});renderExpansion();update()})]);desc.required=true;cname.required=true;content.append(cpanel);
+ for(const row of state.influences.filter(r=>r.group===g))content.append(renderInfluence(row));
+ if(g===NH_TYPE_GROUP)content.append(renderFontRoles());
+ det.append(content);return det
+}
+function renderFontRoles(){
+ const wrap=el('div',{class:'nh-fonts'});
+ wrap.append(el('h3',{text:'Multiple font references'}),labelSelect('nhFontMode','Font assignment','Automatic fusion blends compatible properties; individual roles assign each supplied font specimen by order or stated reference role.',fontModes,state.fontMode,v=>{state.fontMode=v;renderExpansion();update()}));
+ if(state.fontMode===fontModes[1]){
+ for(const[f,i]of state.fonts.map((f,i)=>[f,i])){
+ const role=select('nhFontRole'+i,fontRoles,f.role,v=>{f.role=v;update()});role.setAttribute('aria-label','Font '+(i+1)+' role');
+ wrap.append(el('div',{class:'nh-font'},[el('input',{type:'text',value:f.label,placeholder:'Glyph reference '+(i+1),'aria-label':'Optional label for font '+(i+1),maxLength:120,oninput:e=>{f.label=e.target.value;update()}}),role,btn('Remove',()=>{state.fonts.splice(i,1);renderExpansion();update()})]))
+ }
+ wrap.append(btn('Add font role',()=>{if(state.fonts.length<20){state.fonts.push({label:'',role:fontRoles[0]});renderExpansion();update()}}));
+ }return wrap
+}
+function renderEra(openSet){
+ const enabled=vals.patriot==='On';
+ const details=el('details',{class:'nh-mod nh-advanced',id:'nhEra',open:openSet.has('nhEra')},[el('summary',{text:'Patriotic artwork · historical warfare'})]);
+ const box=el('div',{class:'nh-content'},[el('p',{class:'nh-help',text:enabled?'Era influences visual design and fictional casting, not real alliances.':'Enable Patriotism in the original Patriotic artwork section to activate these selections.'})]);
+ const a=labelSelect('nhEraSelect','Warfare era','Select the period for fictional visual storytelling. Independent RANDOM leaves the choice to the model.',eras,state.era,v=>set('era',v));a.querySelector('select').disabled=!enabled;
+ const b=labelSelect('nhEraMode','Historical interpretation','Choose historical grounding, fantasy, alternate history or intentionally mixed eras.',interpretations,state.eraMode,v=>set('eraMode',v));b.querySelector('select').disabled=!enabled;
+ const out=el('output',{text:state.accuracy+'%'});
+ const r=range('nhAccuracy',state.accuracy,0,100,n=>{state.accuracy=n;out.textContent=n+'%';update()});r.disabled=!enabled;
+ const lock=btn(state.eraLocked?'🔒':'🔓',()=>{state.eraLocked=!state.eraLocked;renderExpansion();update()},'Lock or unlock historical era controls against randomization');lock.disabled=!enabled;
+ const dice=btn('🎲 Randomize era',()=>{if(!state.eraLocked){state.era=pick(eras.slice(2));state.eraMode=pick(interpretations);state.accuracy=roll();renderExpansion();update()}},'Randomize the unlocked era, interpretation and accuracy');dice.disabled=!enabled||state.eraLocked;
+ box.append(el('div',{class:'nh-option-grid'},[a,b]),el('div',{class:'nh-row'},[labelInfo('Historical accuracy','Qualitative historical accuracy target, not an accuracy guarantee.','nhAccuracy'),r,out,dice,lock]));
+ details.append(box);return details
+}
+function renderFormat(openSet){
+ const det=el('details',{class:'nh-mod',id:'nhOutputFormat',open:openSet.has('nhOutputFormat')},[el('summary',{text:'Social media & output composition'})]);
+ const c=el('div',{class:'nh-content'});
+ const s=labelSelect('nhPlatform','Canvas preset','Select practical target ratios and safe framing; actual model sizes and platform crops can vary. Manual ratio uses the legacy composition setting.',['Manual ratio','Custom ratio',...Object.keys(profiles)],state.formatPreset,v=>{state.formatPreset=v;if(profiles[v])vals.ratio=profiles[v][0];render()});
+ c.append(s);
+ if(state.formatPreset==='Custom ratio'){
+ const dim=(id,key,label)=>el('label',{},[label,el('input',{id,type:'number',min:1,max:100,value:state[key],onchange:e=>{state[key]=Math.min(100,Math.max(1,Math.round(+e.target.value)||1));e.target.value=state[key];update()}})]);
+ c.append(el('div',{class:'nh-option-grid'},[dim('nhWidth','ratioWidth','Ratio width (1–100)'),dim('nhHeight','ratioHeight','Ratio height (1–100)')]))
+ }
+ const p=profiles[state.formatPreset];if(p)c.append(el('p',{class:'nh-help',text:'Design target: '+p[0]+' · '+p[1]+'. Verify platform crops before publishing.'}));
+ const dice=btn('🎲 Randomize format',()=>{if(!state.formatLocked){state.formatPreset=pick(Object.keys(profiles));vals.ratio=profiles[state.formatPreset][0];render()}},'Choose a random platform canvas');
+ dice.disabled=state.formatLocked;
+ c.append(el('div',{class:'nh-row'},[dice,btn(state.formatLocked?'🔒':'🔓',()=>{state.formatLocked=!state.formatLocked;renderExpansion();update()},'Lock or unlock format')]),btn('Export selected format variants',()=>{const selected=[...document.querySelectorAll('.nh-platform-check:checked')].map(i=>i.value);if(!selected.length){configStatus('Select one or more format variants.');return}const old=state.formatPreset,oldRatio=vals.ratio,oldFormat=state.format;try{if(['JSON configuration','Legacy Alpha 2f'].includes(state.format))state.format='Model-adaptive';const files=selected.map(name=>{state.formatPreset=name;vals.ratio=profiles[name][0];return '=== '+name+' ===\n'+output()});download('Narrative_Hallucinations_3.0_Platform_Variants.txt',files.join('\n\n'));}finally{state.formatPreset=old;vals.ratio=oldRatio;state.format=oldFormat;update()}},'Download one prompt per checked platform in a single text file'));
+ const list=el('details',{},[el('summary',{text:'Multi-platform export choices'})]);
+ const opts=el('div',{class:'nh-option-grid'});for(const key of Object.keys(profiles)){opts.append(el('label',{},[el('span',{},[el('input',{class:'nh-platform-check',type:'checkbox',value:key}),document.createTextNode(key+' · '+profiles[key][0])])]))}list.append(opts);c.append(list);det.append(c);return det;
+}
+function renderExpansion(){
+ closeSettingHelp();const root=$('nhExpansion');if(!root)return;
+ const openSet=new Set([...root.querySelectorAll('details[open]')].map(d=>d.id));
+ root.replaceChildren();
+ document.body.classList.toggle('nh-beginner',state.ui==='Beginner');
+ const quick=el('section',{},[el('h2',{text:'Creative starting point'}),el('div',{class:'nh-option-grid'},[
+ labelSelect('nhMode','Interface','Beginner keeps core creative controls visible; Expert reveals every original control and new module.', ['Beginner','Expert'],state.ui,v=>{state.ui=v;render()}),
+ labelSelect('nhPreset','Starter preset','Apply a curated starting point. Changes listed creative settings and unlocked style rows; exact text and homeland entries remain.', ['Choose a preset…',...Object.keys(presetRows)],'Choose a preset…',v=>applyPreset(v)),
+ labelSelect('nhReferences','Reference intent','Explicitly choose whether references establish identity, original characters can be created, or the scene contains no characters.',referenceModes,state.reference,v=>set('reference',v))
+ ]),el('p',{class:'nh-help',text:'Choose a starting point, then adjust any creative influences. The app builds prompts locally; you generate images in your chosen model.'})]);
+ const exports=el('section',{},[el('h2',{text:'Export & compatibility'}),el('div',{class:'nh-option-grid'},[
+ labelSelect('nhModel','Target model','Select a qualitative instruction format and reference guidance. Adapters are experimental and do not guarantee model compliance.',models,state.model,v=>set('model',v)),
+ labelSelect('nhLanguage','Prompt language','Accessible uses clear compressed anatomy instructions; Expert retains detailed terminology. Neither removes the critical safeguards.',['Accessible','Expert'],state.language,v=>set('language',v)),
+ labelSelect('nhExport','Export structure','Full master keeps the long original rules in Expert language. Model-adaptive and Modular are compact. Selection and JSON are configuration exports. Legacy is the exact original 2f prompt.',formats,state.format,v=>set('format',v))
+ ]),el('p',{class:'nh-help',text:'Percentages are qualitative direction, not guarantees. For shorter exports, select Model-adaptive or Accessible language.'})]);
+ root.append(el('div',{class:'nh-top'},[quick,exports]));
+ root.append(el('div',{class:'nh-heading'},[el('h2',{text:'Creative influence spectrum'}),el('span',{class:'nh-count',id:'nhActiveCount'})]));
+ for(const g of Object.keys(NH_CATALOG))root.append(renderGroup(g,openSet));
+ root.append(renderEra(openSet),renderFormat(openSet));
+ const saved=Object.keys(savedConfigs());
+ const config=el('details',{class:'nh-mod',id:'nhConfigs',open:openSet.has('nhConfigs')},[el('summary',{text:'Configurations, sharing & reference contract'})]);
+ const named=select('nhSaved',['Choose saved configuration',...saved],'Choose saved configuration',()=>{});named.setAttribute('aria-label','Saved configurations');
+ const name=el('input',{id:'nhConfigName',type:'text',placeholder:'Configuration name',maxLength:100,'aria-label':'Configuration name'});
+ config.append(el('div',{class:'nh-content'},[
+ el('p',{class:'nh-help',text:'Configurations are stored only in this browser unless you download or share them. Share links include typed settings and exact wording; they do not include reference image files.'}),
+ el('div',{class:'nh-row'},[name,btn('Save named configuration',saveNamed),named,btn('Load',loadNamed),btn('Remove',deleteNamed)]),
+ el('div',{class:'nh-row'},[btn('Download JSON',()=>download('Narrative_Hallucinations_3.0_Config.json',JSON.stringify(configuration(),null,2),'application/json')),btn('Copy share link',shareConfig),btn('Copy reference contract',()=>copy(referenceContract()))]),
+ el('div',{id:'nhConfigStatus',class:'nh-status',role:'status'})
+ ]));root.append(config);
+ const guide=el('details',{class:'nh-mod',id:'nhGuide',open:openSet.has('nhGuide')},[el('summary',{text:'Quick guide & troubleshooting'})]);
+ const guideContent=el('div',{class:'nh-content'},[
+ el('p',{text:'1. Choose a starter preset, desired output canvas and target model. 2. Attach the appropriate character and optional glyph references in the image model with their roles. 3. Copy the prompt and generate. 4. If the result fails, isolate one error and regenerate or refine only that element.'}),
+ el('p',{text:'Missing appendage or wrong pose: widen framing, keep roots fixed, request a fresh pose. Incorrect shield grip: repair rear support and wrist contact, preserving everything else. Wrong text: choose EXACT and supply wording; use a model or later editing step that supports legible typography. Excess density: reduce strong influences. Model ignores percentages: use the compact model-adaptive descriptive export.'}),
+ el('p',{text:'Glossary: body-local root = the physical attachment on the character; pose decoupling = identity stays but pose changes; Type-to-World = glyph properties influence reality; World-to-Type = the world shapes letterforms; aesthetic versus structural surrealism = visual dreamlike treatment versus changed geometry or physical laws.'}),
+ el('p',{class:'nh-help',text:'This is a prompt design tool, not an image generator. No model-specific performance scores or identical images are promised. Use original or authorized references, and follow applicable platform policies.'})
+ ]);guide.append(guideContent);root.append(guide);
+}
+function tagBasic(){
+ for(const section of $('fields').children){const heading=section.querySelector('h2')?.textContent||'';const basic=['Creative direction','Typography and relationships'].includes(heading)||heading.toLowerCase().includes('mood');section.dataset.basic=basic?'true':'false'}
+ const basicKeys=new Set(['balance','intensity','story','setting','density','textmode','title']);
+ for(const row of $('fields').querySelectorAll('.field')){const key=row.querySelector('input[id^=v_],select[id^=v_]')?.id.slice(2);row.dataset.basic=basicKeys.has(key)?'true':'false'}
+}
+function updatePreview(){
+ const parts=currentRatio().split(':').map(Number);const preview=document.querySelector('.preview');if(preview&&parts.every(n=>Number.isFinite(n)&&n>0)){preview.style.aspectRatio=parts[0]+' / '+parts[1];preview.style.width=Math.min(320,250*parts[0]/parts[1])+'px';preview.style.maxHeight='250px'}
+}
+update=function(){
+ original.update();
+ $('out').value=output();updatePreview();
+ const count=$('nhActiveCount');if(count)count.textContent=activeInfluences().length+' active influences';
+ for(const[g,i]of Object.keys(NH_CATALOG).map((g,i)=>[g,i])){const n=$('nhGroup'+i+'Count');if(n)n.textContent=groupCount(g)?groupCount(g)+' active':state.groups[g]?'On':'Off'}
+ const w=warnings(),v=$('nhValidation');if(v){v.hidden=!w.length;v.textContent=w.map(m=>'• '+m).join('\n')}
+ const label=$('nhExportLength');if(label)label.textContent=$('out').value.length.toLocaleString()+' characters · '+state.format;if(state.format==='JSON configuration'){$('copy').disabled=false;$('save').disabled=false}
+};
+render=function(){original.render();tagBasic();renderExpansion();update()};
+reset=function(){original.reset();state=defaults()};
+block=function(){return isLegacy()?original.block():revisedBlock()};
+// The original update calls block as a global. Use the original block internally; exported text is replaced by update().
+importSavedPrompt=async function(file){
+ const status=$('importStatus');status.hidden=false;
+ try{const data=await file.text();if(data.length>2500000)throw Error('Configuration is too large');
+ const match=data.match(/^NH_CONFIG_JSON: (.+)$/m);
+ if(match||data.trim().startsWith('{')){const raw=JSON.parse(match?match[1]:data);restore(raw);status.textContent='Restored Alpha 3.0 configuration, including locks and creative influences.';return}
+ // Alpha 2f prompt migration. Do not import instructions as executable source.
+ const parsed=parseSavedPrompt(data);if(!Object.keys(parsed.values).length&&!(parsed.hasMood&&parsed.moodState)){status.textContent='No compatible generation settings found. Current settings were not changed.';return}
+ state=defaults();await original.importSavedPrompt(file);status.textContent+=' Alpha 3.0 additions reset to defaults for legacy import.';
+ }catch(e){status.textContent='Unable to load configuration: '+e.message+'. Current settings were not changed.'}
+};
+$('importFile').accept='.txt,.json,text/plain,application/json';
+$('import').textContent='Upload prompt / JSON';
+$('import').title='Load Alpha 2f text or Alpha 3.0 text/JSON configuration';
+$('all').onclick=()=>{for(const d of defs)if(d[0]!=='ratio'||state.formatPreset==='Manual ratio')rand(d[0]);for(const g of Object.keys(state.groups))if(state.groups[g])groupRandom(g);if(vals.patriot==='On'&&!state.eraLocked&&state.era!==eras[0]){state.era=pick(eras.slice(2));state.eraMode=pick(interpretations);state.accuracy=roll()}if(!state.formatLocked&&state.formatPreset!=='Manual ratio'){state.formatPreset=pick(Object.keys(profiles));vals.ratio=profiles[state.formatPreset][0]}render()};
+$('lock').onclick=()=>{for(let k in locks)locks[k]=true;state.influences.forEach(r=>r.locked=true);state.eraLocked=true;state.formatLocked=true;render()};
+$('unlock').onclick=()=>{for(let k in locks)locks[k]=false;state.influences.forEach(r=>r.locked=false);state.eraLocked=false;state.formatLocked=false;render()};
+$('reset').onclick=()=>{reset();render()};
+$('copyblock').onclick=()=>copy(isLegacy()?original.block():revisedBlock()+'\n'+metadata());
+$('copy').textContent='Copy selected export';
+$('save').textContent='Download export';
+$('save').onclick=()=>download(state.format==='JSON configuration'?'Narrative_Hallucinations_3.0_Config.json':isLegacy()?'Alpha_2f_Universal_Body_Anchor_Generation_Prompt.txt':'Narrative_Hallucinations_3.0_Prompt.txt',$('out').value+(!isLegacy()&&state.format!=='JSON configuration'?'\n\n'+metadata():''),state.format==='JSON configuration'?'application/json':'text/plain');
+$('copyblock').textContent='Copy selection + settings';
+$('copy').title='Copy the selected export structure';
+$('save').title='Download the selected export structure';
+$('copyblock').title='Copy the selection block and restore metadata';
+$('nhRatioNote').textContent='For media-specific output select a platform preset above. The legacy aspect ratio is used when Manual ratio is selected.';
+try{if(location.hash.startsWith('#nh3=')){const shared=JSON.parse(decodeURIComponent(location.hash.slice(5)));restore(shared);configStatus('Shared creative configuration loaded.')}else render()}catch(e){render();configStatus('Invalid shared configuration. Defaults loaded.')}
+})();
