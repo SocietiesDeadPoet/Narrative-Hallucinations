@@ -1,5 +1,14 @@
 # Changelog
 
+## Alpha 3.0 — Creative Convergence (development preview)
+
+- Add 212 descriptive catalog entries spanning movements, media, techniques, genre, culture, anime and glyph interpretation, with custom influences and independent controls.
+- Add aesthetic, structural, conceptual, typographic and narrative surrealism; fantasy and science-fiction influences; historical-era guidance; individual font roles.
+- Add beginner/expert interface modes, starter presets, experimental model-targeted export, compact language, modular prompts, legacy export, reference contracts and pre-flight guidance.
+- Add social media canvas presets, custom ratios, multi-platform exports, browser-local named configs, JSON round trips, shareable links and migration from Alpha 2f.
+- Preserve existing Alpha 2f master and always-active identity, body-local root, pose, visibility and equipment-contact rules.
+- Add dependency-free smoke test. Full graphical and cross-model generation validation pending.
+
 ## Alpha 2f — contextual help update
 
 - Add accessible info buttons for all 44 generation settings, with explanatory tooltips on hover, keyboard focus and tap.
@@ -29,3 +38,4 @@
 - Add a quick-start guide and roadmap for later tested modules.
 
 Character Genesis is deliberately excluded from this release.
+
