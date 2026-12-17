@@ -251,7 +251,7 @@ function renderFontRoles(){
 function renderEra(openSet){
  const enabled=vals.patriot==='On';
  const details=el('details',{class:'nh-mod nh-advanced',id:'nhEra',open:openSet.has('nhEra')},[el('summary',{text:'Patriotic artwork · historical warfare'})]);
- const box=el('div',{class:'nh-content'},[el('p',{class:'nh-help',text:enabled?'Era influences visual design and fictional casting, not real alliances.':'Enable Patriotism in the original Patriotic artwork section to activate these selections.'})]);
+ const box=el('div',{class:'nh-content'},[el('p',{class:'nh-help',text:enabled?'Era influences visual design and fictional casting, not real alliances.':'Enable Patriotism in the panel above to activate these selections.'})]);
  const a=labelSelect('nhEraSelect','Warfare era','Select the period for fictional visual storytelling. Independent RANDOM leaves the choice to the model.',eras,state.era,v=>set('era',v));a.querySelector('select').disabled=!enabled;
  const b=labelSelect('nhEraMode','Historical interpretation','Choose historical grounding, fantasy, alternate history or intentionally mixed eras.',interpretations,state.eraMode,v=>set('eraMode',v));b.querySelector('select').disabled=!enabled;
  const out=el('output',{text:state.accuracy+'%'});
@@ -274,12 +274,40 @@ function renderFormat(openSet){
  const dice=btn('🎲 Randomize format',()=>{if(!state.formatLocked){state.formatPreset=pick(Object.keys(profiles));vals.ratio=profiles[state.formatPreset][0];render()}},'Choose a random platform canvas');
  dice.disabled=state.formatLocked;
  c.append(el('div',{class:'nh-row'},[dice,btn(state.formatLocked?'🔒':'🔓',()=>{state.formatLocked=!state.formatLocked;renderExpansion();update()},'Lock or unlock format')]),btn('Export selected format variants',()=>{const selected=[...document.querySelectorAll('.nh-platform-check:checked')].map(i=>i.value);if(!selected.length){configStatus('Select one or more format variants.');return}const old=state.formatPreset,oldRatio=vals.ratio,oldFormat=state.format;try{if(['JSON configuration','Legacy Alpha 2f'].includes(state.format))state.format='Model-adaptive';const files=selected.map(name=>{state.formatPreset=name;vals.ratio=profiles[name][0];return '=== '+name+' ===\n'+output()});download('Narrative_Hallucinations_3.0_Platform_Variants.txt',files.join('\n\n'));}finally{state.formatPreset=old;vals.ratio=oldRatio;state.format=oldFormat;update()}},'Download one prompt per checked platform in a single text file'));
- const list=el('details',{},[el('summary',{text:'Multi-platform export choices'})]);
+ const list=el('details',{id:'nhMultiPlatformChoices',open:openSet.has('nhMultiPlatformChoices')},[el('summary',{text:'Multi-platform export choices'})]);
  const opts=el('div',{class:'nh-option-grid'});for(const key of Object.keys(profiles)){opts.append(el('label',{},[el('span',{},[el('input',{class:'nh-platform-check',type:'checkbox',value:key}),document.createTextNode(key+' · '+profiles[key][0])])]))}list.append(opts);c.append(list);det.append(c);return det;
 }
-function renderExpansion(){
- closeSettingHelp();const root=$('nhExpansion');if(!root)return;
- const openSet=new Set([...root.querySelectorAll('details[open]')].map(d=>d.id));
+// Keep each legacy panel's own event handlers and values while grouping it with the new modules.
+const areas=[
+ ['nhAreaCreative','Creative direction & surrealism','Story, setting, balance, moods and conceptual operations'],
+ ['nhAreaComposition','Character, camera & composition','Placement, anatomical articulation, aspect ratios and canvas preview'],
+ ['nhAreaTypography','Typography & font interactions','Display text, reciprocal influences and individual font roles'],
+ ['nhAreaArt','Artistic movements, media & rendering','Art movements, techniques, noir, dystopia, anime and comics'],
+ ['nhAreaWorld','Fantasy & science fiction','Fantastical and speculative worldbuilding'],
+ ['nhAreaPatriot','Cultural fusion, patriotism & factions','Homelands, cultural traditions, historical eras, relationships and squad scale'],
+ ['nhAreaExport','Export, saved settings & help','Target model, prompt language, copy, download and share']
+];
+let legacyPanels=new Map();
+function detailState(){
+ const found=new Map();
+ for(const root of [$('nhExpansion'),$('fields')])if(root)for(const d of root.querySelectorAll('details'))if(d.id)found.set(d.id,!!d.open);
+ return found;
+}
+function keepStaticPanels(){
+ const home=$('nhStaticHome');
+ if(home)for(const id of ['nhRatioNote','nhCompositionPreview','nhGenerationExport']){const node=$(id);if(node)home.append(node)}
+}
+function workspaceArea(area,children,details){
+ const [id,title,description]=area,open=details.has(id)?details.get(id):id==='nhAreaCreative'||id==='nhAreaExport';
+ const summary=el('summary',{},[el('span',{class:'nh-area-title',text:title}),el('span',{class:'nh-area-description',text:description})]);
+ return el('details',{class:'nh-area',id,open},[summary,el('div',{class:'nh-area-content'},children.filter(Boolean))]);
+}
+function renderExpansion(previousDetails){
+ closeSettingHelp();const root=$('nhExpansion'),fields=$('fields');if(!root||!fields)return;
+ const details=previousDetails instanceof Map?previousDetails:detailState();
+ const openSet=new Set([...details].filter(([,open])=>open).map(([id])=>id));
+ // Static preview and export panels must remain attached during the original render/update cycle.
+ const preview=$('nhCompositionPreview'),ratioNote=$('nhRatioNote'),generation=$('nhGenerationExport');
  root.replaceChildren();
  document.body.classList.toggle('nh-beginner',state.ui==='Beginner');
  const quick=el('section',{},[el('h2',{text:'Creative starting point'}),el('div',{class:'nh-option-grid'},[
@@ -292,10 +320,9 @@ function renderExpansion(){
  labelSelect('nhLanguage','Prompt language','Accessible uses clear compressed anatomy instructions; Expert retains detailed terminology. Neither removes the critical safeguards.',['Accessible','Expert'],state.language,v=>set('language',v)),
  labelSelect('nhExport','Export structure','Full master keeps the long original rules in Expert language. Model-adaptive and Modular are compact. Selection and JSON are configuration exports. Legacy is the exact original 2f prompt.',formats,state.format,v=>set('format',v))
  ]),el('p',{class:'nh-help',text:'Percentages are qualitative direction, not guarantees. For shorter exports, select Model-adaptive or Accessible language.'})]);
- root.append(el('div',{class:'nh-top'},[quick,exports]));
- root.append(el('div',{class:'nh-heading'},[el('h2',{text:'Creative influence spectrum'}),el('span',{class:'nh-count',id:'nhActiveCount'})]));
- for(const g of Object.keys(NH_CATALOG))root.append(renderGroup(g,openSet));
- root.append(renderEra(openSet),renderFormat(openSet));
+ root.append(quick);
+ const jumps=areas.map(([id,title])=>btn(title,()=>{const area=$(id);if(area){area.open=true;area.scrollIntoView({behavior:'smooth',block:'start'})}},'Jump to '+title));
+ root.append(el('div',{class:'nh-heading'},[el('h2',{text:'Creative workspace'}),el('span',{class:'nh-count',id:'nhActiveCount'})]),el('nav',{class:'nh-area-nav','aria-label':'Creative workspace sections'},jumps));
  const saved=Object.keys(savedConfigs());
  const config=el('details',{class:'nh-mod',id:'nhConfigs',open:openSet.has('nhConfigs')},[el('summary',{text:'Configurations, sharing & reference contract'})]);
  const named=select('nhSaved',['Choose saved configuration',...saved],'Choose saved configuration',()=>{});named.setAttribute('aria-label','Saved configurations');
@@ -305,14 +332,27 @@ function renderExpansion(){
  el('div',{class:'nh-row'},[name,btn('Save named configuration',saveNamed),named,btn('Load',loadNamed),btn('Remove',deleteNamed)]),
  el('div',{class:'nh-row'},[btn('Download JSON',()=>download('Narrative_Hallucinations_3.0_Config.json',JSON.stringify(configuration(),null,2),'application/json')),btn('Copy share link',shareConfig),btn('Copy reference contract',()=>copy(referenceContract()))]),
  el('div',{id:'nhConfigStatus',class:'nh-status',role:'status'})
- ]));root.append(config);
+ ]));
  const guide=el('details',{class:'nh-mod',id:'nhGuide',open:openSet.has('nhGuide')},[el('summary',{text:'Quick guide & troubleshooting'})]);
  const guideContent=el('div',{class:'nh-content'},[
  el('p',{text:'1. Choose a starter preset, desired output canvas and target model. 2. Attach the appropriate character and optional glyph references in the image model with their roles. 3. Copy the prompt and generate. 4. If the result fails, isolate one error and regenerate or refine only that element.'}),
  el('p',{text:'Missing appendage or wrong pose: widen framing, keep roots fixed, request a fresh pose. Incorrect shield grip: repair rear support and wrist contact, preserving everything else. Wrong text: choose EXACT and supply wording; use a model or later editing step that supports legible typography. Excess density: reduce strong influences. Model ignores percentages: use the compact model-adaptive descriptive export.'}),
  el('p',{text:'Glossary: body-local root = the physical attachment on the character; pose decoupling = identity stays but pose changes; Type-to-World = glyph properties influence reality; World-to-Type = the world shapes letterforms; aesthetic versus structural surrealism = visual dreamlike treatment versus changed geometry or physical laws.'}),
  el('p',{class:'nh-help',text:'This is a prompt design tool, not an image generator. No model-specific performance scores or identical images are promised. Use original or authorized references, and follow applicable platform policies.'})
- ]);guide.append(guideContent);root.append(guide);
+ ]);guide.append(guideContent);
+ const legacy=name=>legacyPanels.get(name);
+ const mood=[...legacyPanels].find(([name])=>name.toLowerCase().includes('mood'))?.[1];
+ // Section order is visual only: the underlying configuration and generated prompt are unchanged.
+ const grouped=[
+  [legacy('Creative direction'),renderGroup(NH_SURREAL_GROUP,openSet),legacy('Conceptual experiment only'),mood],
+  [legacy('Composition and camera'),renderFormat(openSet),ratioNote,preview,legacy('Appendage articulation (where applicable)')],
+  [legacy('Typography and relationships'),renderGroup(NH_TYPE_GROUP,openSet)],
+  [legacy('Optional styles'),renderGroup('Anime and comics',openSet),renderGroup('Art movements',openSet),renderGroup('Media and techniques',openSet)],
+  [renderGroup('Fantasy',openSet),renderGroup('Science fiction',openSet)],
+  [renderGroup('Cultural fusion',openSet),legacy('Patriotic artwork'),renderEra(openSet),legacy('Friend / foe and action')],
+  [exports,config,guide,generation]
+ ];
+ fields.replaceChildren(...areas.map((area,i)=>workspaceArea(area,grouped[i],details)));
 }
 function tagBasic(){
  for(const section of $('fields').children){const heading=section.querySelector('h2')?.textContent||'';const basic=['Creative direction','Typography and relationships'].includes(heading)||heading.toLowerCase().includes('mood');section.dataset.basic=basic?'true':'false'}
@@ -330,7 +370,15 @@ update=function(){
  const w=warnings(),v=$('nhValidation');if(v){v.hidden=!w.length;v.textContent=w.map(m=>'• '+m).join('\n')}
  const label=$('nhExportLength');if(label)label.textContent=$('out').value.length.toLocaleString()+' characters · '+state.format;if(state.format==='JSON configuration'){$('copy').disabled=false;$('save').disabled=false}
 };
-render=function(){original.render();tagBasic();renderExpansion();update()};
+render=function(){
+ const details=detailState();
+ keepStaticPanels();
+ original.render();
+ tagBasic();
+ legacyPanels=new Map([...$('fields').children].map(section=>[section.querySelector('h2')?.textContent||'',section]));
+ renderExpansion(details);
+ update();
+};
 reset=function(){original.reset();state=defaults()};
 block=function(){return isLegacy()?original.block():revisedBlock()};
 // The original update calls block as a global. Use the original block internally; exported text is replaced by update().
@@ -359,6 +407,6 @@ $('copyblock').textContent='Copy selection + settings';
 $('copy').title='Copy the selected export structure';
 $('save').title='Download the selected export structure';
 $('copyblock').title='Copy the selection block and restore metadata';
-$('nhRatioNote').textContent='For media-specific output select a platform preset above. The legacy aspect ratio is used when Manual ratio is selected.';
+$('nhRatioNote').textContent='The aspect ratio in Composition and camera applies when Manual ratio is selected. A social media preset or custom ratio takes priority.';
 try{if(location.hash.startsWith('#nh3=')){const shared=JSON.parse(decodeURIComponent(location.hash.slice(5)));restore(shared);configStatus('Shared creative configuration loaded.')}else render()}catch(e){render();configStatus('Invalid shared configuration. Defaults loaded.')}
 })();
