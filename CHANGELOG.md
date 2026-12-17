@@ -2,6 +2,8 @@
 
 ## Alpha 3.0 — Creative Convergence
 
+- Make supplied character references an always-active precedence rule across master, compact/model-adaptive, modular, selection and legacy prompt exports. Environment/typography-only is now a fallback when no character is supplied or otherwise requested. Preserve every distinct supplied identity exactly once unless explicitly excluded by the current generation request; glyph specimens do not trigger the override. Add export regression coverage and update the reference-intent help.
+
 - Preserve the current viewport position and keyboard focus during control redraws, including dropdown changes, randomization, and lock toggles. Section navigation remains intentionally scrollable.
 
 - Reorganize the editor into seven collapsible creative areas. Keep historical era directly adjacent to patriotism, and group the related cultural and faction controls. Place font roles, surrealism interpretation, social canvas presets, and output/export settings beside their corresponding original panels. Add section jump navigation and persist open panels across changes.

@@ -12,7 +12,7 @@ Narrative Hallucinations is a free, browser-side creative prompt designer. Combi
 2. Choose Beginner or Expert, a starter preset, and a target model. Adjust and lock any creative choices you want to preserve.
 3. Select artistic influences and their strengths. A disabled module or zero strength contributes no additional influence.
 4. Choose exact display text or scene-generated text, output format, and export structure.
-5. Copy the prompt and attach identity and optional glyph references to your image-generation tool. Describe reference roles by content, not filename.
+5. Copy the prompt and attach identity and optional glyph references to your image-generation tool. Describe reference roles by content, not filename. Supplied character identity sheets automatically override an environment/typography-only setting: every distinct referenced character must appear once unless the generation request explicitly excludes them. Glyph specimens alone do not activate character-driven composition.
 
 Hover, focus or tap the gold information icons for guidance.
 

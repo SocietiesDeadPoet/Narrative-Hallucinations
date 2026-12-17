@@ -54,10 +54,10 @@ function influenceLine(r){return r.name+' '+r.value+'% ('+safeWeight(r.value)+')
 const CORE_LOCKS='Preserve each intended character once: identity, face, gender presentation, species, intrinsic anatomy and materials, proportions, limb and appendage counts, laterality, and distinguishing equipment. Repeated reference views are the same identity. Ignore reference filename, sheet layout and pose; generate a new suitable pose. Fix anatomical and mechanical attachment roots in body-local space. Each paired structure has its own left/right root; scapular structures attach at their actual shoulder-blade mounts, not the neck or same side. Body posture and parent motion determine attachment orientation; rigid mounts stay rigid, joints and flexible structures articulate within their limits. Wings, tails, limbs, prostheses and carried equipment remain attached and anatomically supported; retain visibility through camera/framing, never duplicated or relocated anatomy. Establish functional grips, support points, hand anatomy, wrist alignment and front/back orientation before composing; hands stay behind a held shield at its rear contact, never through the face. Keep projected items attached to their source without inventing hardware. Preserve natural occlusion and coherent contact. New art influences never override identity, anatomical roots, equipment integrity, explicit exact wording or strict noir color restrictions.';
 const ACCESS_LOCKS='Keep each character recognizable and present once. Keep their face, species, gender presentation, body materials, proportions, limbs and equipment. Make a new pose, not a copy of the reference pose. Fix the roots and count of every body part. Left and right paired structures stay on their own sides; shoulder-mounted appendages follow their real shoulder-blade attachments. Let posture and movement guide attached parts. Rigid mounts stay fixed; flexible or jointed parts move naturally. Show important anatomy by adjusting framing, not by adding, moving or duplicating body parts. Keep all grips, wrists, hands and equipment supports physically correct. A shield hand stays behind the shield, never through it. Projected equipment stays linked to its source. Preserve exact text and strict noir color rules. No style may change these rules.';
 function referenceContract(){
- const lines=['Reference contract: Identify attachments by their visual content or explicit roles, never filenames. Character references establish identity, not pose or setting. A glyph specimen supplies type design, not exact wording unless specified. Multiple versions of one identity are not multiple people. References are optional when original identities are authorized.'];
+ const lines=[CHARACTER_REFERENCE_OVERRIDE,'Reference contract: Identify attachments by their visual content or explicit roles, never filenames. Character references establish identity, not pose or setting. A glyph specimen supplies type design, not exact wording unless specified. Multiple versions of one identity are not multiple people. References are optional when original identities are authorized.'];
  if(state.reference===referenceModes[1])lines.push('If an intended existing identity is unknown, ask for its reference before generation.');
  if(state.reference===referenceModes[2])lines.push('Create distinct original characters fit for the chosen narrative where no sheets exist; do not ask for missing character sheets. Preserve supplied identities if present.');
- if(state.reference===referenceModes[3])lines.push('This is an environment/typography-only composition: no character is required. Ignore character pose, anchor, cast and interaction directives when no character is intended.');
+ if(state.reference===referenceModes[3])lines.push('Environment/typography-only fallback: only when no character reference is supplied and no character is otherwise requested, omit characters and ignore character-only pose, anchor, cast and interaction directives. If a character reference is supplied, apply the mandatory character reference override instead.');
  if(state.model==='GPT-Image / ChatGPT')lines.push('Attach identity and glyph images in the same conversation and explicitly identify their roles; if refining, specify the single fault to repair and preserve other details.');
  if(state.model==='Grok')lines.push('Attach reference images with or before the prompt, explicitly identify their roles, then request the image and refine specific faults without redesigning unrelated elements.');
  if(['FLUX','Midjourney','Stable Diffusion','Ideogram'].includes(state.model))lines.push('Use the target interface’s available image-reference mechanism; this export does not assume a particular syntax or upload feature.');
@@ -90,14 +90,17 @@ function revisedBlock(){
 function compactSelection(){
  return revisedBlock().split('\n').filter(line=>!/^Mandatory anatomical integrity|^Universal body-local anchor|^Reference pose decoupling|^Equipment contact \/ grip integrity|^ALPHA 3.0 — GENERATION-SPECIFIC|^These settings are explicit|^All remaining variable parameters/.test(line)).join('\n')
 }
+function selectionExport(){
+ return isLegacy()?CHARACTER_REFERENCE_OVERRIDE+'\n\n'+original.block():referenceContract()+'\n\n'+revisedBlock();
+}
 function output(){
  if(isLegacy())return original.block()+'\n\n'+MASTER;
  if(state.format==='JSON configuration')return JSON.stringify(configuration(),null,2);
  const locksText=state.language==='Accessible'?ACCESS_LOCKS:CORE_LOCKS;
  const contract=referenceContract();
  const selection=revisedBlock();
- if(state.format==='Selection only')return selection;
- const preamble='NARRATIVE HALLUCINATIONS — ALPHA 3.0 / CREATIVE CONVERGENCE\nCreate one original unified image. Generate directly when essential inputs are available. Do not print settings or analysis in the art.\n'+locksText+'\n'+contract;
+ if(state.format==='Selection only')return selectionExport();
+ const preamble='NARRATIVE HALLUCINATIONS — ALPHA 3.0 / CREATIVE CONVERGENCE\nCreate one original unified image. Generate directly when essential inputs are available. Do not print settings or analysis in the art.\n'+contract+'\n'+locksText;
  if(state.format==='Full master'&&state.language==='Expert'){
  return preamble+'\n\n'+selection+'\n\n'+MASTER
  }
@@ -121,6 +124,7 @@ function output(){
 }
 function warnings(){
  const w=[];
+ if(state.reference===referenceModes[3])w.push('Environment-only is a fallback: character sheets attached to the image-generation request automatically require every distinct referenced character to appear.');
  if(vals.patriot==='On'&&!countryProfile().length)w.push('Patriotism is on but no homeland is selected. Specify the country or the image model will be instructed to ask.');
  if(state.reference!==referenceModes[3]&&(vals.distance<25||vals.cx<20||vals.cx>80||vals.cy<22||vals.cy>78)&&['Broadly extended','Elevated / lifted','Partially extended'].includes(vals.articulation))w.push('Close framing or an edge anchor may hide extended appendages. Consider moving the anchor inward or increasing camera distance.');
  if(vals.density==='Dense'&&(vals.balance<=25||activeInfluences().length>7))w.push('Dense visuals plus many strong influences may compete. Try fewer or lower-weight influences if the output becomes cluttered.');
@@ -380,7 +384,7 @@ function renderExpansionContents(previousDetails){
  const quick=el('section',{},[el('h2',{text:'Creative starting point'}),el('div',{class:'nh-option-grid'},[
  labelSelect('nhMode','Interface','Beginner keeps core creative controls visible; Expert reveals every original control and new module.', ['Beginner','Expert'],state.ui,v=>{state.ui=v;render()}),
  labelSelect('nhPreset','Starter preset','Apply a curated starting point. Changes listed creative settings and unlocked style rows; exact text and homeland entries remain.', ['Choose a preset…',...Object.keys(presetRows)],'Choose a preset…',v=>applyPreset(v)),
- labelSelect('nhReferences','Reference intent','Explicitly choose whether references establish identity, original characters can be created, or the scene contains no characters.',referenceModes,state.reference,v=>set('reference',v))
+ labelSelect('nhReferences','Reference intent','Choose the reference intent when no character sheets are attached. Supplied character sheets always require every distinct referenced identity to appear unless the current request expressly excludes them; the environment-only option is a fallback.',referenceModes,state.reference,v=>set('reference',v))
  ]),el('p',{class:'nh-help',text:'Choose a starting point, then adjust any creative influences. The app builds prompts locally; you generate images in your chosen model.'})]);
  const exports=el('section',{},[el('h2',{text:'Export & compatibility'}),el('div',{class:'nh-option-grid'},[
  labelSelect('nhModel','Target model','Select a qualitative instruction format and reference guidance. Adapters are experimental and do not guarantee model compliance.',models,state.model,v=>set('model',v)),
@@ -403,7 +407,7 @@ function renderExpansionContents(previousDetails){
  const guide=el('details',{class:'nh-mod',id:'nhGuide',open:openSet.has('nhGuide')},[el('summary',{text:'Quick guide & troubleshooting'})]);
  const guideContent=el('div',{class:'nh-content'},[
  el('p',{text:'1. Choose a starter preset, desired output canvas and target model. 2. Attach the appropriate character and optional glyph references in the image model with their roles. 3. Copy the prompt and generate. 4. If the result fails, isolate one error and regenerate or refine only that element.'}),
- el('p',{text:'Missing appendage or wrong pose: widen framing, keep roots fixed, request a fresh pose. Incorrect shield grip: repair rear support and wrist contact, preserving everything else. Wrong text: choose EXACT and supply wording; use a model or later editing step that supports legible typography. Excess density: reduce strong influences. Model ignores percentages: use the compact model-adaptive descriptive export.'}),
+ el('p',{text:'Missing character: attach the identity sheet; the character-reference override takes priority over the environment-only fallback. Missing appendage or wrong pose: widen framing, keep roots fixed, request a fresh pose. Incorrect shield grip: repair rear support and wrist contact, preserving everything else. Wrong text: choose EXACT and supply wording; use a model or later editing step that supports legible typography. Excess density: reduce strong influences. Model ignores percentages: use the compact model-adaptive descriptive export.'}),
  el('p',{text:'Glossary: body-local root = the physical attachment on the character; pose decoupling = identity stays but pose changes; Type-to-World = glyph properties influence reality; World-to-Type = the world shapes letterforms; aesthetic versus structural surrealism = visual dreamlike treatment versus changed geometry or physical laws.'}),
  el('p',{class:'nh-help',text:'This is a prompt design tool, not an image generator. No model-specific performance scores or identical images are promised. Use original or authorized references, and follow applicable platform policies.'})
  ]);guide.append(guideContent);
@@ -466,7 +470,7 @@ $('all').onclick=()=>{for(const d of defs)if(d[0]!=='ratio'||state.formatPreset=
 $('lock').onclick=()=>{for(let k in locks)locks[k]=true;state.influences.forEach(r=>r.locked=true);state.eraLocked=true;state.formatLocked=true;render()};
 $('unlock').onclick=()=>{for(let k in locks)locks[k]=false;state.influences.forEach(r=>r.locked=false);state.eraLocked=false;state.formatLocked=false;render()};
 $('reset').onclick=()=>{reset();render()};
-$('copyblock').onclick=()=>copy(isLegacy()?original.block():revisedBlock()+'\n'+metadata());
+$('copyblock').onclick=()=>copy(selectionExport()+(isLegacy()?'':'\n'+metadata()));
 $('copy').textContent='Copy selected export';
 $('save').textContent='Download export';
 $('save').onclick=()=>download(state.format==='JSON configuration'?'Narrative_Hallucinations_3.0_Config.json':isLegacy()?'Alpha_2f_Universal_Body_Anchor_Generation_Prompt.txt':'Narrative_Hallucinations_3.0_Prompt.txt',$('out').value+(!isLegacy()&&state.format!=='JSON configuration'?'\n\n'+metadata():''),state.format==='JSON configuration'?'application/json':'text/plain');

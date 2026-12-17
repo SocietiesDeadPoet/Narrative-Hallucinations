@@ -33,7 +33,7 @@ const ctx=vm.createContext({document:doc,window:win,console,location:{hash:'',hr
 function run(src){return vm.runInContext(src,ctx)}
 run(source);
 run(fs.readFileSync('catalog.js','utf8'));
-let ext=fs.readFileSync('convergence.js','utf8').replace(/\}\)\(\);\s*$/, 'globalThis.test={output,configuration,restore,addInfluence,applyPreset,state:()=>state,activeInfluences,warnings,referenceContract,catalog,renderExpansion};})();');
+let ext=fs.readFileSync('convergence.js','utf8').replace(/\}\)\(\);\s*$/, 'globalThis.test={output,configuration,restore,addInfluence,applyPreset,state:()=>state,activeInfluences,warnings,referenceContract,selectionExport,catalog,renderExpansion};})();');
 run(ext);
 const api=ctx.test;
 const get=id=>registry.get(id);
@@ -123,4 +123,34 @@ assert.match(api.output(),/shield hand stays behind/);
 api.state().format='Modular';assert.match(api.output(),/MODULE 1/);assert.match(api.output(),/MODULE 3/);
 api.state().fontMode='Individual font roles';api.state().fonts=[{label:'A',role:'Structural geometry'},{label:'B',role:'Displayed glyphs / fidelity'}];assert.match(api.output(),/Glyph reference 1 \(A\) → Structural geometry/);
 for(const name of ['Creative convergence','Structural hallucination','Cinematic fantasy','Conceptual abstraction','Quiet reverent moment','High action ensemble','Dense dystopian heritage','Extreme surreal solo','Anime-cinematic hybrid','Happy little landscapes']){api.applyPreset(name);assert.ok(api.activeInfluences().length>0,name)}
+// Supplied character references take precedence even with an inherited environment-only setting.
+const priorReference=api.state().reference,priorFormat=api.state().format,priorLanguage=api.state().language,priorModel=api.state().model;
+api.state().reference='No character (environment / typography only)';
+const overridePattern=/MANDATORY CHARACTER REFERENCE OVERRIDE — ALWAYS ACTIVE/;
+const fallbackPattern=/Environment\/typography-only fallback: only when no character reference is supplied and no character is otherwise requested/;
+function checkReferenceOverride(prompt,expectFallback=true){
+ assert.match(prompt,overridePattern);
+ assert.match(prompt,/include every distinct referenced character exactly once/);
+ assert.match(prompt,/glyph\/typography specimens are not characters/);
+ assert.match(prompt,/Only a separate, explicit instruction from the user for the current generation to exclude a supplied identity/);
+ assert.doesNotMatch(prompt,/This is an environment\/typography-only composition: no character is required/);
+ if(expectFallback){assert.match(prompt,fallbackPattern);assert.ok(prompt.search(overridePattern)<prompt.search(fallbackPattern),'reference override must precede fallback')}
+}
+for(const format of ['Full master','Model-adaptive','Modular','Selection only','Legacy Alpha 2f']){
+ api.state().format=format;
+ for(const language of ['Expert','Accessible']){
+  api.state().language=language;
+  for(const model of ['Universal','GPT-Image / ChatGPT','Grok','Gemini','FLUX','Midjourney','Stable Diffusion','Ideogram']){
+   api.state().model=model;
+   checkReferenceOverride(api.output(),format!=='Legacy Alpha 2f');
+   checkReferenceOverride(api.selectionExport(),format!=='Legacy Alpha 2f');
+  }
+ }
+}
+checkReferenceOverride(api.referenceContract());
+assert.ok(api.warnings().some(x=>x.includes('Environment-only is a fallback')));
+api.state().reference='Use supplied references if available';api.state().format='Full master';
+checkReferenceOverride(api.output(),false);assert.doesNotMatch(api.output(),fallbackPattern);
+api.state().reference=priorReference;api.state().format=priorFormat;api.state().language=priorLanguage;api.state().model=priorModel;
+console.log('PASS: character-reference precedence in every prompt format, language and target model; conditional environment-only fallback and selection export.');
 console.log('PASS: original and extension scripts executed, core/legacy output, presets, module toggle, aspect, era, warning, JSON roundtrip, legacy parse, accessible and modular exports, multi-font roles, grouped layout, open-state persistence, scroll/focus restoration.');
