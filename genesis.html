@@ -25,9 +25,14 @@ button.suite-info-button:focus-visible{outline:2px solid #7cd4b8;outline-offset:
 .g-reference{display:grid;gap:12px}
 .g-reference h2{margin:0}
 .g-reference p{margin:0}
-.g-reference-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
-.g-reference-image{display:block;max-width:100%;max-height:300px;border-radius:6px;object-fit:contain;border:1px solid #475b59;background:#12181d}
-.g-reference-file{font-size:13px;color:#bde2d4;overflow-wrap:anywhere}
+#g-start{display:grid;grid-template-columns:minmax(205px,1fr) minmax(0,2fr);gap:14px;align-items:center}
+#g-start select{width:100%;min-width:0;background:#172e29;border-color:#458675;color:#c9f7e7;font-weight:600;padding:11px}
+#g-idea .g-control{display:block;padding:0}
+#g-idea .g-icon{display:none}
+#g-idea textarea{height:68px;margin-top:6px;resize:vertical}
+.g-quick{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+#g-quick-status{font-size:13px;color:#bde2d4}
+@media(max-width:650px){#g-start{grid-template-columns:minmax(0,1fr);gap:8px}}
 .g-evolution-note{margin:0;font-size:13px;color:#b4d4cb;line-height:1.5}
 @media(max-width:600px){
  .country-entry>.country-control:first-child{grid-column:1/-1}
@@ -48,16 +53,22 @@ button.suite-info-button:focus-visible{outline:2px solid #7cd4b8;outline-offset:
 .suite-setting-label>h2{margin-right:2px}
 </style><main class="genesis" id="suite-genesis">
 <h1>Character Genesis <small>V1.3</small></h1>
-<p class="g-intro">Create a new character from visual references, or design an original identity from scratch. Randomize independently, lock the details you want to keep, and export a complete character-dossier prompt.</p>
+<p class="g-intro">Turn an idea, a handful of unrelated images or a blank start into one original character sheet.</p>
 <div class="toolbar" aria-label="Genesis controls"><button class="g-primary" id="g-roll-all">🎲 Randomize all unlocked</button><button id="g-reset">Reset defaults</button><button id="g-import">Restore saved Genesis settings (.txt)</button><input id="g-import-file" type="file" accept=".txt,text/plain" hidden><button id="g-lock-all">Lock all</button><button id="g-unlock-all">Unlock all</button></div>
 <p class="suite-info-instruction">Hover, focus or tap an <strong>i</strong> beside any setting for a brief explanation.</p><p class="g-lock-note">🔒 Locks protect fields from randomization; you can still edit them manually. Identity inheritance, exact name, layout and additional instructions are deliberate choices, not randomized.</p>
 <div id="g-import-status" class="g-output-status" role="status" aria-live="polite"></div>
 <section class="g-reference">
-<h2 id="g-reference-heading">Existing character sheet</h2>
-<p class="g-subhead">Choose an existing dossier to stage a visual identity reference for editing, evolution or reincarnation. The image stays local; submit it with your exported prompt to the image generator.</p>
-<div class="g-reference-actions"><button type="button" id="g-reference-choose">Upload character sheet</button><button type="button" id="g-reference-remove" hidden>Remove sheet</button><input type="file" id="g-reference-file" accept="image/png,image/jpeg,image/webp,image/gif,.png,.jpg,.jpeg,.webp,.gif" hidden></div>
-<p id="g-reference-status" class="g-reference-file" role="status" aria-live="polite">No sheet selected. You can still create a new character or attach a reference separately when generating.</p>
-<img id="g-reference-preview" class="g-reference-image" alt="Uploaded character sheet preview" hidden>
+<h2 id="g-reference-heading">How do you want to start?</h2>
+<div id="g-start">
+<label class="suite-sr-only" for="g-v-inheritance">Starting point</label>
+<select id="g-v-inheritance"></select>
+<p id="g-start-hint" class="g-subhead" aria-live="polite"></p>
+</div>
+<div id="g-idea"></div>
+<div class="g-quick"><button type="button" class="g-primary" id="g-quick-copy">Copy Genesis prompt</button>
+<button type="button" id="g-quick-save">Save prompt (.txt)</button>
+<span id="g-quick-status" role="status"></span></div>
+<p id="g-attach-hint" class="g-subhead"></p>
 <p id="g-evolution-note" class="g-evolution-note" hidden>Evolution mode: check <strong>Change</strong> beside any parameter you want to modify. Unchecked fields preserve the original sheet's established design. You can also describe specific changes in Additional instructions.</p>
 </section><div id="g-fields"></div>
 <section>
@@ -69,7 +80,7 @@ button.suite-info-button:focus-visible{outline:2px solid #7cd4b8;outline-offset:
 </section>
 <section>
 <h2>Complete Genesis prompt</h2>
-<p class="g-subhead">Copy or save the prompt and submit it with your visual inspiration. To create a narrative artwork later, attach the resulting dossier alongside your Narrative Hallucinations prompt. This tool generates prompts, not artwork.</p>
+<p class="g-subhead">Paste the prompt into your AI. Attach any images directly there. To create a narrative artwork later, attach the resulting dossier alongside your Narrative Hallucinations prompt. This tool generates prompts, not artwork.</p>
 <div class="g-output-actions"><button class="g-primary" id="g-copy">Copy complete prompt</button><button id="g-save">Save prompt (.txt)</button><button id="g-copy-block">Copy selection block only</button></div>
 <div id="g-status" class="g-output-status" role="status" aria-live="polite"></div><p id="g-error" class="g-error" role="alert" hidden></p>
 <textarea id="g-output" class="g-output" readonly aria-label="Complete Character Genesis prompt"></textarea>
@@ -131,7 +142,7 @@ alpha:{
  moodSection:'Combine multiple expressive states, each with its own intensity. Mood choices stay fixed during the main randomizer; use the mood controls to change them.',
  },
  genesis:{
- inheritance:'Disabled creates a new identity. Enabled preserves an existing identity strictly. Evolution changes only the attributes you select. Reincarnation retains conceptual identity but permits a new physical incarnation.',
+ inheritance:'Create from anything invents an original identity. Preserve keeps the existing character’s physical identity. Evolution changes only the attributes you select. Reincarnation retains conceptual identity but permits a new physical incarnation.',
  name:'Enter an exact character name. Blank creates an original name in new-character mode, or preserves the established name for an inherited identity.',
  gender:'Select Male, Female or Random. The separate appearance balance controls masculine or feminine visual presentation without changing this selection.',
  presentationmode:'Random lets the generator resolve visual presentation independently. Specified uses the appearance slider’s chosen balance.',
@@ -169,7 +180,6 @@ alpha:{
  layout:'Genesis Standard uses the built-in nine-section 16:9 dossier with four turnarounds and six head studies. Reference Derived permits a supplied alternate layout.',
  notes:'Enter optional creative instructions, details to change, preserve or avoid, including specific evolution requests not covered by dropdowns.',
  evolutionChange:'In Evolution mode, check Change for a field to authorize that attribute to evolve. Unchecked attributes remain as established in the original sheet.',
- sheet:'Choose an existing character-sheet image locally. It lets you preview and stage the identity reference for generation; the app creates prompts, not image edits. Attach the image with the exported prompt in your image generator.',
  }
 };
 const tooltip=document.createElement('div');tooltip.id='suite-setting-tooltip';tooltip.className='suite-setting-tooltip';tooltip.hidden=true;tooltip.setAttribute('role','tooltip');document.body.append(tooltip);
@@ -229,7 +239,7 @@ const text=(key,label,initial='',opts={})=>({key,label,type:'text',initial,rand:
 const fixed=(key,label,choices,initial,opts={})=>select(key,label,choices,initial,{rand:false,custom:false,...opts});
 const groups=[
  ['Identity','Create an independent identity, or evolve an explicitly supplied character.',[
-  fixed('inheritance','Identity inheritance',['DISABLED','ENABLED','EVOLUTION','REINCARNATION'],'DISABLED',{labelKey:'IDENTITY INHERITANCE'}),
+  fixed('inheritance','Starting point',['DISABLED','ENABLED','EVOLUTION','REINCARNATION'],'DISABLED',{labelKey:'IDENTITY INHERITANCE'}),
   text('name','Character name','',{placeholder:'Leave blank for an original name',labelKey:'CHARACTER NAME'}),
   select('gender','Gender',[random,'Male','Female'],random,{custom:false,labelKey:'GENDER'}),
   fixed('presentationmode','Appearance balance mode',[random,'SPECIFIED'],random,{labelKey:'APPEARANCE BALANCE MODE'}),
@@ -271,7 +281,7 @@ const groups=[
   range('eccentricity','Physical eccentricity',50,['Subtle','Distinctive','Unconventional'],{labelKey:'PHYSICAL ECCENTRICITY'}),
   select('detail','Detail level',[random,'LOW','MODERATE','HIGH','ULTRA HIGH'],'ULTRA HIGH',{locked:true,custom:false,labelKey:'DETAIL LEVEL'}),
   fixed('layout','Sheet layout',['GENESIS STANDARD','REFERENCE DERIVED'],'GENESIS STANDARD',{labelKey:'SHEET LAYOUT'}),
-  {key:'notes',label:'Additional instructions',labelKey:'ADDITIONAL INSTRUCTIONS',type:'textarea',initial:'',rand:false,placeholder:'Optional: signature accessories, colors, features to preserve or avoid…'}
+  {key:'notes',label:'Idea or additional instructions (optional)',labelKey:'ADDITIONAL INSTRUCTIONS',type:'textarea',initial:'',rand:false,placeholder:'Leave blank for a surprise, or describe an idea. You can also specify what to take from each attachment.'}
  ]]
 ];
 const defs=groups.flatMap(g=>g[2]),by=Object.fromEntries(defs.map(d=>[d.key,d]));
@@ -281,7 +291,7 @@ const facelessPlans=new Set(['Radial / invertebrate','Amorphous / modular','Floa
 const humanPlans=['Humanoid / bipedal'];
 const anthroPlans=['Humanoid / bipedal','Digitigrade / bipedal','Multi-limbed'];
 const allPlans=by.bodyplan.choices.slice(2);
-let vals={},locks={},customs={},evolveKeys=new Set(),referenceFile=null,referenceURL=null;
+let vals={},locks={},customs={},evolveKeys=new Set();
 const evolutionOptions=new Set(defs.filter(d=>!['inheritance','name','layout','notes'].includes(d.key)).map(d=>d.key));
 const inEvolution=()=>vals.inheritance==='EVOLUTION';
 const evolutionAllows=k=>!inEvolution()||!evolutionOptions.has(k)||evolveKeys.has(k);
@@ -294,7 +304,7 @@ function syncEvolutionChange(k,checked){
  if(k==='species'||k==='bodyplan')repairPlan();
 }
 
-function reset(){for(const d of defs){vals[d.key]=d.initial;locks[d.key]=!!d.locked;customs[d.key]=''}evolveKeys.clear();if(referenceFile)vals.inheritance='EVOLUTION'}
+function reset(){for(const d of defs){vals[d.key]=d.initial;locks[d.key]=!!d.locked;customs[d.key]=''}evolveKeys.clear()}
 reset();
 function options(d){
  if(d.key!=='bodyplan')return d.choices;
@@ -372,13 +382,44 @@ SYMBOLIC INTERPRETATION: Separate literal and symbolic emphasis, using both as a
 
 PHYSICAL ECCENTRICITY: 0–100% governs unusual visible characteristics, asymmetry, morphology and proportions within a plausible coherent design. Low intensity does not mean conventionally attractive; high intensity is not a mandate to disfigure or overdecorate.
 
-IDENTITY INHERITANCE: ENABLED preserves explicitly supplied identity, anatomy and established physical attributes; ignore inactive randomization controls. EVOLUTION uses the supplied established character sheet as the authoritative starting identity and selectively changes only the fields marked for evolution, plus clearly requested changes in Additional instructions. Retain established name unless explicitly renamed, recognizable facial identity, anatomy, identity-bearing marks, character personality, materials, equipment and style where not expressly changed. Preserve the original body-local roots, counts and laterality of unaffected structures. If a specifically authorized new species, body plan or transformation requires changes to related anatomy, make the minimum coherent adaptation while preserving all compatible identity-bearing features. Never infer permission to alter unrelated attributes. REINCARNATION preserves conceptual identity while permitting a new physical incarnation. Never infer identity inheritance from a blank template. For ENABLED, EVOLUTION or REINCARNATION, ask for an established identity reference if it is not supplied. A locally uploaded preview is not included in this text; the user must attach the original image alongside this prompt.
-
 STANDARD DOSSIER: Keep the integrated nine-section landscape layout, 16:9. Maintain a single coherent identity and anatomical attachment integrity across all views, including complete four-view turnarounds. Layout is deliberate, never randomized by other controls. Equipment and appendages have fixed body-local roots and correct laterality, natural contact and functional articulation. Lock visual identity within each generation.
 
 Generate the finished dossier directly when essential inputs are present. Do not display the selection metadata, planning notes or JSON snapshot as artwork text. Do not render unresolved words such as RANDOM as names or labels.`;
-function selectionLines(){
+// The generator sees the attachments. Never assume a particular number or local file order.
+const identityModes={
+ DISABLED:{
+  label:'Create from anything',
+  hint:'Leave everything blank or give your AI a starting point. A doodle, a rusted key and a moth could all shape the same character.',
+  rule:'Create one entirely new character. No image, name, existing character or sheet is required. If no inspiration is attached, invent a distinctive premise from the chosen settings and any written idea. Resolve REFERENCE DERIVED from that premise and proceed without asking for images. If images are attached, use all relevant references as inspiration for one original identity. Translate a meaningful feature from each into anatomy, silhouette, behavior, materials or equipment. Even a finished character sheet is inspiration only. Never inherit an existing identity in this mode.',
+  finish:'Generate a fresh identity for this request and keep it consistent across the entire dossier.'
+ },
+ ENABLED:{
+  label:'Preserve an existing identity',
+  hint:'Attach the character in your AI. Preserve their established face, anatomy and identifying features throughout the dossier.',
+  rule:'Preserve the established identity, facial structure, anatomy, markings and physical attributes. Ignore inactive randomization controls. Use other references only for compatible details.'
+ },
+ EVOLUTION:{
+  label:'Evolve a character',
+  hint:'Attach the original character sheet in your AI. Select which details may change below.',
+  rule:'Use the established character sheet as the identity source. Apply only authorized evolution fields and explicit additional instructions. Keep every other feature, attachment root, count, material and equipment detail intact. Adapt related anatomy only as required by an authorized change.'
+ },
+ REINCARNATION:{
+  label:'Reincarnate a character',
+  hint:'Attach the character in your AI. Keep their personality and signature symbols while creating a new physical form.',
+  rule:'Keep the established conceptual identity, personality and signature symbolism. Create a new physical incarnation consistent with these settings.'
+ }
+};
+function sourceDirection(){
+ const mode=identityModes[vals.inheritance];
+ const source=vals.inheritance==='DISABLED'?'':' Use the designated character as the identity source. If the identity is missing or ambiguous, ask which character to use. Preserve the name unless explicitly changed.';
+ return mode.rule+source+' Ignore filenames. Respect explicit reference roles. Treat repeated views as one source and blank templates as layout only. Keep one consistent character across every view.';
+}
+function selectionLines(includeBrief=true){
  const lines=defs.filter(d=>d.key!=='notes').map(d=>d.labelKey+': '+resolved(d));
+ if(includeBrief){
+  lines.unshift('CREATION BRIEF: '+sourceDirection());
+  lines.push('MATERIAL & DIRECTION: Include a direction box within the existing material studies. Identify defining surfaces, finish, orientation and light response. Distinguish TRUE MIRROR from POLISHED CHROME. On true mirrors the entire surface reflects the surroundings with no diffuse base. On polished chrome retain the metallic shading. Show a neutral studio environment reflected across all mirror planes and label the finish for future scene-dependent reflections. Preserve the object shape, edges, apertures and base color across views. Never bake a specific face, environment or light source into the identity.');
+ }
  const faceId=vals.inheritance==='ENABLED'?'PRESERVE ESTABLISHED IDENTITY':inEvolution()?'PRESERVE RECOGNIZABLE ESTABLISHED IDENTITY EXCEPT EXPLICIT EVOLUTION CHANGES':'ORIGINAL RANDOM';
  lines.push('FACIAL IDENTITY: '+faceId,'ASPECT RATIO: 16:9');if(inEvolution())lines.push('AUTHORIZED EVOLUTION FIELDS: '+(defs.filter(d=>evolveKeys.has(d.key)).map(d=>d.labelKey).join(', ')||'None selected; apply only explicit Additional instructions, if provided.'));
  return lines;
@@ -388,10 +429,15 @@ function selectionBlock(){
  return 'CHARACTER GENESIS V1.3 — GENERATION-SPECIFIC SELECTION BLOCK\nThese concrete values override defaults. Resolve only RANDOM, REFERENCE DERIVED and OPTIONAL as described.\n\n'+selectionLines().join('\n')+'\nADDITIONAL INSTRUCTIONS:\n'+vals.notes.trim()+'\n\nGENESIS SETTINGS JSON: '+snapshot()+'\nEND GENESIS SELECTION BLOCK';
 }
 function completePrompt(){
- const settings='## CUSTOMIZATION\n\n'+selectionLines().join('  \n')+'\n\nADDITIONAL INSTRUCTIONS:\n'+vals.notes.trim()+'\n\n'+semantics+'\n\n';
+ const settings='## CUSTOMIZATION\n\n'+selectionLines(false).join('  \n')+'\n\nADDITIONAL INSTRUCTIONS:\n'+vals.notes.trim()+'\n\n'+semantics+'\n\n';
  // The selection block and actual customization share one state. No conflicting master defaults remain.
+ const original=vals.inheritance==='DISABLED';
  const effective=master.replace(/## CUSTOMIZATION\s*[\s\S]*?(?=## PRIMARY OBJECTIVE)/,()=>settings)
- .replace('## FINAL VALIDATION','IDENTITY INHERITANCE: EVOLUTION\n\nUse the supplied established sheet as the identity source. Apply only the authorized evolution fields and explicit Additional instructions. Preserve all other established identity attributes and construction.\n\n## FINAL VALIDATION');
+  .replace(/## RECURSIVE CHARACTER EVOLUTION[\s\S]*?(?=## FINAL VALIDATION)/,'')
+  .replace(/## FINAL DIRECTIVE[\s\S]*$/,()=> '## FINAL DIRECTIVE\n\n'+(identityModes[vals.inheritance].finish||identityModes[vals.inheritance].rule))
+  .replace(/## PRIMARY OBJECTIVE[\s\S]*?(?=## REFERENCE ROLES)/,original?
+    '## PRIMARY OBJECTIVE\n\nGenerate one original character dossier from the creative brief. Apply image analysis only where inspiration is supplied. With no images, derive the visual language from the invented character’s world, purpose and personality.\n\n':
+    '## PRIMARY OBJECTIVE\n\nThe selected identity mode overrides general originality and randomization guidance. Apply synthesis only where the mode permits changes.\n\n');
  return selectionBlock()+'\n\n'+effective;
 }
 function field(d){
@@ -430,14 +476,22 @@ function field(d){
  row.append(dice,lock);return row;
 }
 function render(){
- suiteHelp.close();const root=$g('fields');root.replaceChildren();
- for(const [name,note,fields] of groups){const section=document.createElement('section');const heading=document.createElement('h2');heading.textContent=name;section.append(heading);const helper=document.createElement('p');helper.className='g-subhead';helper.textContent=note;section.append(helper);for(const d of fields)section.append(field(d));root.append(section)}
+ suiteHelp.close();
+ $g('v-inheritance').value=vals.inheritance;
+ $g('start-hint').textContent=identityModes[vals.inheritance].hint;
+ $g('idea').replaceChildren(field(by.notes));
+ $g('attach-hint').textContent=vals.inheritance==='DISABLED'?
+  'Paste the prompt into your AI. Attach any random images you like, or use none and let it invent a character from scratch.':
+  'Paste into your AI and attach the established character there. Identify the original if using multiple images.';
+ const root=$g('fields');root.replaceChildren();
+ for(const [name,note,fields] of groups){const section=document.createElement('section');const heading=document.createElement('h2');heading.textContent=name;section.append(heading);const helper=document.createElement('p');helper.className='g-subhead';helper.textContent=note;section.append(helper);for(const d of fields)if(!['inheritance','notes'].includes(d.key))section.append(field(d));root.append(section)}
  update();
 }
 function update(){
  $g('evolution-note').hidden=!inEvolution();const error=issue();$g('error').hidden=!error;$g('error').textContent=error;
  $g('output').value=completePrompt();
- for(const id of ['copy','copy-block','save'])$g(id).disabled=!!error;
+ for(const id of ['copy','copy-block','save','quick-copy','quick-save'])$g(id).disabled=!!error;
+ $g('quick-status').textContent=error;
  const standard=vals.layout==='GENESIS STANDARD';$g('layout-preview').hidden=!standard;$g('layout-note').textContent=standard?'The integrated 16:9 Genesis Standard layout needs no blank template attachment.':'Attach an alternate layout reference, if desired. It will be treated as layout information only; all essential reference studies remain required.';
 }
 async function copy(str){
@@ -469,25 +523,12 @@ function importText(raw){
  }
  if(!count)throw Error('No recognized Genesis settings.');vals=next;customs=nextCustoms;evolveKeys.clear();repairPlan();return count;
 }
-function clearReference(resetStatus=true){
- if(referenceURL)URL.revokeObjectURL(referenceURL);referenceURL=null;referenceFile=null;
- const preview=$g('reference-preview');preview.hidden=true;preview.removeAttribute('src');$g('reference-remove').hidden=true;$g('reference-choose').textContent='Upload character sheet';
- if(resetStatus)$g('reference-status').textContent='No sheet selected. Attach the established sheet separately when submitting an inheritance or evolution prompt.';
-}
-function stageReference(file){
- if(!file||!file.size||!(/^(image\/(png|jpeg|webp|gif))$/i.test(file.type)||(!file.type&&/\.(png|jpe?g|webp|gif)$/i.test(file.name)))){ $g('reference-status').textContent='Choose a valid PNG, JPEG, WebP or GIF image.';return; }
- clearReference(false);referenceFile=file;referenceURL=URL.createObjectURL(file);
- const preview=$g('reference-preview');preview.onerror=()=>{if(referenceFile===file){clearReference(false);$g('reference-status').textContent='The selected image could not be opened. Choose another sheet.';render()}};
- preview.src=referenceURL;preview.hidden=false;$g('reference-remove').hidden=false;$g('reference-choose').textContent='Replace character sheet';
- $g('reference-status').textContent='Staged: '+file.name+'. Attach this original image with the exported prompt.';
- if(vals.inheritance==='DISABLED'){vals.inheritance='EVOLUTION';evolveKeys.clear();vals.name=''}
- render();
-}
-const refHeading=$g('reference-heading');refHeading.append(suiteHelp.info('genesis','sheet','Existing character sheet'));
-$g('reference-choose').onclick=()=>$g('reference-file').click();
-$g('reference-file').onchange=()=>{const file=$g('reference-file').files[0];if(file)stageReference(file);$g('reference-file').value=''};
-$g('reference-remove').onclick=()=>{clearReference();render()};
-window.addEventListener('beforeunload',()=>{if(referenceURL)URL.revokeObjectURL(referenceURL)});
+const startingPoint=$g('v-inheritance');
+for(const [value,mode] of Object.entries(identityModes))startingPoint.add(new Option(mode.label,value));
+startingPoint.onchange=()=>{vals.inheritance=startingPoint.value;repairPlan();render()};
+$g('reference-heading').append(suiteHelp.info('genesis','inheritance','Starting point'));
+$g('quick-copy').onclick=async()=>{if(!issue()){await copy(completePrompt());$g('quick-status').textContent=$g('status').textContent}};
+$g('quick-save').onclick=()=>{save();$g('quick-status').textContent=$g('status').textContent};
 $g('roll-all').onclick=()=>{for(const d of defs)roll(d);render();$g('import-status').textContent='Randomized unlocked, applicable settings.'};
 $g('reset').onclick=()=>{reset();render();$g('import-status').textContent='Genesis defaults restored.'};
 $g('lock-all').onclick=()=>{for(const d of defs)if(d.rand)locks[d.key]=true;render()};
@@ -502,12 +543,12 @@ render();
 <script>
 (()=>{const hints={
 'g-roll-all':'Randomize unlocked and applicable Genesis settings. Evolution changes only checked fields.',
-'g-reset':'Restore Genesis defaults; an uploaded reference stays staged.',
+'g-reset':'Restore Genesis defaults and return to original character creation.',
 'g-import':'Restore settings and locks from a previously exported Genesis prompt; no image is imported.',
 'g-lock-all':'Protect all randomizable Genesis fields from dice rolls.',
 'g-unlock-all':'Allow randomizable Genesis fields to be rolled again.',
 'g-copy':'Copy the full Genesis engine and current selections.',
-'g-save':'Download a plain-text Genesis prompt; attach your character sheet separately.',
+'g-save':'Download a plain-text Genesis prompt; attach any images in your AI.',
 'g-copy-block':'Copy only the current generation choices for reuse with the Genesis engine.',
 all:'Randomize unlocked and applicable artwork settings; selected moods stay fixed.',
 reset:'Restore Alpha 2f default settings.',import:'Restore artwork settings from a saved Alpha 2f prompt.',

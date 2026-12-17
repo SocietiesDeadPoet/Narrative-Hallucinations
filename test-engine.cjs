@@ -33,7 +33,7 @@ const ctx=vm.createContext({document:doc,window:win,console,location:{hash:'',hr
 function run(src){return vm.runInContext(src,ctx)}
 run(source);
 run(fs.readFileSync('catalog.js','utf8'));
-let ext=fs.readFileSync('convergence.js','utf8').replace(/\}\)\(\);\s*$/, 'globalThis.test={output,configuration,restore,addInfluence,applyPreset,state:()=>state,activeInfluences,warnings,referenceContract,selectionExport,optimizedRules,optimizedSelection,revisedBlock,catalog,renderExpansion};})();');
+let ext=fs.readFileSync('convergence.js','utf8').replace(/\}\)\(\);\s*$/, 'globalThis.test={studyConfig,densityVariant,output,configuration,restore,addInfluence,applyPreset,state:()=>state,activeInfluences,warnings,referenceContract,selectionExport,optimizedRules,optimizedSelection,revisedBlock,catalog,renderExpansion};})();');
 run(ext);
 const api=ctx.test;
 const get=id=>registry.get(id);
@@ -267,3 +267,105 @@ assert.equal(api.optimizedRules(masterSource.replace('02A —','NEW SECTION —'
 console.log('PASS: optimized export preserves full master, explicit text, mood, anchors, font roles, creative influences, source-drift fallback and saved configuration.');
 
 console.log('PASS: original and extension scripts executed, core/legacy output, presets, module toggle, aspect, era, warning, JSON roundtrip, legacy parse, accessible and modular exports, multi-font roles, grouped layout, open-state persistence, scroll/focus restoration.');
+
+// Transformation is opt-in, uses enabled media only and round-trips with configurations.
+const prior=api.configuration();
+delete prior.expansion.transformStyle;
+prior.expansion.influences=[];
+prior.expansion.groups={};
+prior.values.anime=prior.values.noir=prior.values.dystopia='Off';
+api.restore(prior);
+assert.equal(api.state().transformStyle,false);
+const transformHeading='COMPLETE ARTISTIC STYLE TRANSFORMATION';
+api.state().format='Model-adaptive';
+api.state().transformStyle=true;
+assert.ok(!api.output().includes(transformHeading));
+api.addInfluence(api.catalog.get('Media and techniques/European porcelain sculpture'),90);
+api.addInfluence(api.catalog.get('Media and techniques/Embroidery'),40);
+api.restore(api.configuration());
+assert.equal(api.state().transformStyle,true);
+for(const format of ['Full master','Optimized master','Model-adaptive','Selection only','Modular']){
+ api.state().format=format;
+ const text=api.output();
+ assert.equal(text.split(transformHeading).length,2);
+ assert.match(text,/Sculpt the facial planes/);
+ assert.doesNotMatch(text,/Construct contours with thread paths/);
+}
+api.state().influences[0].enabled=false;
+assert.match(api.output(),/Construct contours with thread paths/);
+api.state().influences[1].value=0;
+assert.ok(!api.output().includes(transformHeading));
+api.state().influences[0].enabled=true;
+api.state().format='Legacy Alpha 2f';
+assert.ok(!api.output().includes(transformHeading));
+api.state().format='Full master';
+api.state().transformStyle=false;
+assert.ok(!api.output().includes(transformHeading));
+console.log('PASS: transformation exports, active media selection, legacy compatibility and configuration restore.');
+
+// Study templates are local guesses. Only the density field may change during comparison.
+for(const name of ['Heritage Echoes','Let Freedom Ring!']){
+ api.restore(api.studyConfig(name));
+ const initial=JSON.stringify(api.configuration());
+ assert.match(api.output(),/Cinematic \/ Surreal: 5% \/ 95%/);
+ assert.equal(api.configuration().values.exact[0].replace('\n',' '),name);
+ assert.ok(api.state().influences.every(r=>r.locked));
+ const prompts=['Sparse','Moderate','Rich','Dense'].map(level=>{
+  const variant=api.densityVariant(level);
+  assert.equal(variant.config.values.density,level);
+  assert.equal(JSON.stringify(api.configuration()),initial);
+  return variant.prompt.replace('Visual density: '+level,'Visual density: X');
+ });
+ assert.equal(new Set(prompts).size,1);
+}
+run('reset();render()');
+api.applyPreset('Cinematic Epic Realism');
+assert.match(api.output(),/FOCAL CLARITY 90%/);
+api.applyPreset('Infernal Romanticism');
+assert.match(api.output(),/Dark Romanticism 95%/);
+assert.match(api.output(),/PAINTERLY TEXTURE 88%/);
+const creative=api.configuration();
+Object.assign(creative.expansion.direction,{drama:true,polarity:82,motif:'Paired masks',surface:'convex collar',reflected:'approaching train',material:'Mirror chrome'});
+creative.expansion.direction.locked.motif=true;
+api.restore(creative);
+for(const format of ['Full master','Optimized master','Modular','Model-adaptive','Selection only']){
+ api.state().format=format;
+ const prompt=api.output();
+ assert.match(prompt,/18% tragedy, 82% comedy/);
+ assert.match(prompt,/Paired masks/);
+ assert.match(prompt,/convex collar/);
+ assert.match(prompt,/approaching train/);
+}
+api.state().direction.material='Matte';
+assert.doesNotMatch(api.output(),/approaching train/);
+get('all').click();
+assert.equal(api.state().direction.motif,'Paired masks');
+api.state().format='Legacy Alpha 2f';
+assert.doesNotMatch(api.output(),/TRAGEDY \/ COMEDY:/);
+console.log('PASS: studio presets, reflection overrides, drama locks, round trips and density isolation.');
+
+// A user-specified reflection must survive every output path, including legacy.
+run('reset();render()');
+const mirror=api.configuration();
+Object.assign(mirror.expansion.direction,{material:'Mirror chrome',surface:'curved visor',reflected:'three lanterns and a red awning',light:'evening light'});
+api.restore(mirror);
+assert.equal(api.state().direction.material,'True mirror','Migrate saved mirror chrome intent');
+for(const format of ['Full master','Optimized master','Model-adaptive','Selection only','Modular','Legacy Alpha 2f']){
+ api.state().format=format;
+ for(const prompt of [api.output(),api.selectionExport()]){
+  assert.equal(prompt.split('three lanterns and a red awning').length,2);
+  assert.ok(prompt.indexOf('three lanterns')<prompt.indexOf('Surrealism engine:'));
+  assert.match(prompt,/Studio bands, highlights or a blank silver gradient alone fail/);
+  assert.match(prompt,/TRUE MIRROR.*zero diffuse base/);
+  assert.doesNotMatch(prompt,/Where optically possible|where the viewing angle permits/);
+ }
+}
+assert.match(get('nhFixText').value,/three lanterns and a red awning/);
+assert.match(get('nhFixText').value,/original outline/);
+console.log('PASS: directed mirror reflections in every image export, including legacy, and isolated repair.');
+
+const chromeCase=api.configuration();
+chromeCase.expansion.direction.material='Polished chrome';
+api.restore(chromeCase);
+assert.match(api.output(),/decorative chromium plating/);
+assert.doesNotMatch(api.output(),/MATERIAL OVERRIDE: TRUE MIRROR/);

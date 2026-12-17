@@ -49,6 +49,11 @@ extendCatalog('Art movements','Optical color and light',[
  ['Tonalism','a narrow value range and atmospheric veils unify silhouettes'],
  ['Op art','repeating geometric contrasts create optical vibration']
 ]);
+extendCatalog('Media and techniques','Traditional crafts',[
+ ['European porcelain sculpture','Meissen-inspired hard-paste modeling, Dresden openwork lace, hand-painted enamels and burnished gilt edges'],
+ ['Wood carving','grain-led chisel cuts, carved planes, deep undercuts and polished high points'],
+ ['Embroidery','directional threadwork, couched outlines and layered satin stitches on a woven ground']
+]);
 extendCatalog('Media and techniques','Landscape and surface',[
  ['Bob Ross wet-on-wet landscape','blend soft skies into wet oils and build distant ridges, knife highlights and fan-brush foliage'],
  ['Palette knife impasto','thick planes of paint catch grazing light along raised edges'],
@@ -68,5 +73,19 @@ extendCatalog('Anime and comics','Animation and sequential art',[
  ['Mecha cutaway','legible mechanical layers, hinge logic and precise cel highlights'],
  ['Pastel magical girl','flowing contours, jewel accents and layered transformation light'],
  ['Noir manga','deep ink silhouettes, oblique lighting and dense screentone']
+]);
+extendCatalog('Art movements','Dark Romanticism and Gothic traditions',[
+ ['Dark Romanticism','use the sublime, moral ambiguity and an uneasy attachment between a figure and its surroundings'],
+ ['Dark Baroque','carve turbulent deep space with dramatic light, sweeping drapery and pools of umber shadow'],
+ ['Gothic sublime','contrast fragile figures against immense ruins, shifting weather and distant light'],
+ ['Gothic revival portraiture','frame individual character studies with carved tracery and jewel-toned period details'],
+ ['Southern Gothic','use weathered domestic spaces, humid light and the tension of familiar objects'],
+ ['Victorian Gothic','build suspense through period silhouettes, layered interiors and atmospheric perspective'],
+ ['Romantic nocturne','shape a restrained night palette around a few sources of colored light'],
+ ['Sacred symbolism','translate story-relevant religious motifs into gesture, light and material while respecting the specified tradition']
+]);
+extendCatalog('Fantasy','Dark fantasy traditions',[
+ ['Grimdark','scarcity, battered materials and visible consequences of conflict'],
+ ['Infernal fantasy','ember light, mineral forms and oppressive heat shape a coherent otherworld']
 ]);
 const NH_CATALOG_ROWS=Object.entries(NH_CATALOG).flatMap(([group,sub])=>Object.entries(sub).flatMap(([family,entries])=>entries.split(";").map(entry=>{const [name,description]=entry.split("|");return {id:group+"/"+name,group,family,name,description}})));

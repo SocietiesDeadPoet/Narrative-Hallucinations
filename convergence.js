@@ -15,7 +15,169 @@ const referenceModes=['Use supplied references if available','Existing identity 
 const fontModes=['Automatic fusion','Individual font roles'];
 const fontRoles=['All properties','Displayed glyphs / fidelity','Structural geometry','Surface materials','Color palette','Cultural motifs','Symbolic meaning','Atmosphere','Organic shapes','Mechanical forms','Spatial perspective'];
 const catalog=new Map(NH_CATALOG_ROWS.map(r=>[r.id,r]));
-const defaults=()=>({scene:'',identity:'',faithful:false,continuity:false,groups:Object.fromEntries(Object.keys(NH_CATALOG).map(g=>[g,false])),influences:[],ui:'Expert',language:'Expert',model:'Universal',format:'Full master',reference:referenceModes[0],fontMode:fontModes[0],fonts:[],era:eras[0],eraMode:interpretations[0],accuracy:85,eraLocked:false,formatPreset:'Manual ratio',ratioWidth:4,ratioHeight:5,formatLocked:true});
+// These overrides are inactive by default. Locks protect individual controls from dice.
+const directionFields={
+ focus:['Focal clarity',70,'Keep the focal subject distinct using local contrast and edge definition. Density controls the amount of detail separately.'],
+ paint:['Painterly texture',50,'Control visible brushwork, pigment buildup and broken edges without changing the subject or composition.'],
+ polarity:['Tragedy / comedy balance',50,'Move from tragedy toward comedy. The percentages describe emotional emphasis.'],
+ motif:['Mask choice',['Existing features only','Tragedy mask','Comedy mask','Paired masks','Split expression','No physical mask'],'Use existing facial features, masks, objects or a symbolic contrast.'],
+ placement:['Placement',['Scene derived','Worn','Held','In the setting','Reflected only'],'Position the motif without duplicating the subject.'],
+ relation:['Relationship',['Scene derived','In harmony','In opposition','One conceals the other','One transforms into the other'],'Connect the two emotions through the action.'],
+ condition:['Condition',['Reference derived','Pristine','Weathered','Fractured','Repaired'],'Treat surface condition separately from the emotional contrast.'],
+ manifestation:['Manifestation',['Scene derived','Facial expression','Body language','Lighting and shadow','Environment','Typography','Reflection'],'Where the emotional contrast becomes visible.'],
+ awareness:['Awareness',['Scene derived','Aware','Unaware','Resisting','Performing deliberately'],'How a subject responds to the contrast.'],
+ contradiction:['Contradiction',['Scene derived','Inner and outer match','Smile conceals grief','Grief conceals delight','Ambiguous'],'Choose what lies beneath the visible performance.']
+};
+const dramaticKeys=Object.keys(directionFields).slice(2);
+const materialModes=['Follow reference','True mirror','Polished chrome','Polished metal','Brushed metal','Glazed ceramic','Glass','Wet surface','Matte'];
+function directionDefaults(){
+ return {focusOn:false,paintOn:false,drama:false,material:materialModes[0],surface:'',reflected:'',light:'',locked:{},
+  ...Object.fromEntries(Object.entries(directionFields).map(([k,[,v]])=>[k,Array.isArray(v)?v[0]:v]))};
+}
+function restoreDirection(raw){
+ const d=directionDefaults();
+ if(!raw||typeof raw!=='object')return d;
+ for(const key of ['focusOn','paintOn','drama'])d[key]=raw[key]===true;
+ for(const [key,[,options]] of Object.entries(directionFields)){
+  if(Array.isArray(options))d[key]=choice(raw[key],options,d[key]);
+  else if(Number.isInteger(raw[key]))d[key]=Math.min(key==='polarity'?95:100,Math.max(5,raw[key]));
+  if(raw.locked?.[key]===true)d.locked[key]=true;
+ }
+ d.material=raw.material==='Mirror chrome'?'True mirror':choice(raw.material,materialModes,d.material);
+ for(const key of ['surface','reflected','light'])d[key]=textValue(raw[key],300);
+ return d;
+}
+function rollDirection(key){
+ const d=state.direction,[,options]=directionFields[key];
+ if(d.locked[key])return;
+ if(Array.isArray(options))d[key]=pick(options.filter(v=>v!==d[key]));
+ else d[key]=key==='polarity'?5+Math.floor(Math.random()*91):roll();
+}
+function directionRules(){
+ const d=state.direction,rows=[];
+ if(d.focusOn)rows.push('FOCAL CLARITY '+d.focus+'%: '+(d.focus>=70?'Separate the subject with sharp key edges, local contrast, controlled highlights and quieter depth planes.':d.focus>=35?'Keep clear visual hierarchy with moderate edge transitions across depth.':'Blend edges across planes and diffuse the contrast while retaining required details.')+' Keep the selected visual density and readable lettering.');
+ if(d.paintOn)rows.push('PAINTERLY TEXTURE '+d.paint+'%: '+(d.paint>=70?'Visible directional brushwork, broken color, layered pigment and raised strokes model the forms.':d.paint>=35?'Interleave selective brush marks with smooth modeled transitions.':'Use smooth surfaces with fine traces of paint in transitions.')+' Respect the chosen medium, material response and letterforms.');
+ if(d.drama){
+  const physical=!['No physical mask','Existing features only'].includes(d.motif);
+  const fields=dramaticKeys.slice(1).filter(k=>physical||!['placement','condition'].includes(k)||d.motif==='Existing features only');
+  rows.push('TRAGEDY / COMEDY: '+(100-d.polarity)+'% tragedy, '+d.polarity+'% comedy. '+fields.map(k=>directionFields[k][0]+': '+d[k]).join('. ')+'. Express both in one coherent scene. Balance governs emotion, mask choice governs objects. Keep required features, mask geometry and anatomy intact. Route incompatible cues through staging, gesture or light. A reflected motif must have a plausible source. Do not add actors, faces or lettering to illustrate the labels.');
+ }
+ return rows;
+}
+function directionControl(key){
+ const [name,options,hint]=directionFields[key],d=state.direction,id='nhDir_'+key;
+ const locked=!!d.locked[key], wrap=el('div',{class:'nh-direct'}),tools=el('div',{class:'nh-row'});
+ const dice=btn('🎲',()=>{rollDirection(key);renderExpansion();update()},'Randomize '+name);
+ dice.disabled=locked;
+ const lock=btn(locked?'🔒':'🔓',()=>{d.locked[key]=!locked;renderExpansion();update()},(locked?'Unlock ':'Lock ')+name);
+ lock.setAttribute('aria-pressed',String(locked));
+ const caption=labelInfo(name,hint,id);
+ if(['focus','paint'].includes(key)){
+  const tick=checkbox(id+'On',d[key+'On'],v=>{d[key+'On']=v;renderExpansion();update()});
+  tick.setAttribute('aria-label','Enable '+name);wrap.append(el('div',{class:'nh-row'},[tick,caption]));
+ }else wrap.append(caption);
+ if(Array.isArray(options))tools.append(select(id,options,d[key],v=>{d[key]=v;update()}));
+ else{
+  const describe=()=>key==='polarity'?(100-d[key])+' / '+d[key]:d[key]+'%';
+  const amount=el('output',{text:describe()});
+  const slider=range(id,d[key],5,key==='polarity'?95:100,v=>{d[key]=v;amount.textContent=describe();update()});
+  if(key!=='polarity'&&!d[key+'On'])slider.disabled=dice.disabled=true;
+  tools.append(slider,amount);
+ }
+ tools.append(dice,lock);wrap.append(tools);return wrap;
+}
+function finishPanel(){
+ return el('section',{id:'nhFinish'},[el('h2',{text:'Focus & surface texture'}),el('small',{text:'Enable each slider to direct subject separation and brushwork independently of visual density.'}),el('div',{class:'nh-option-grid'},[directionControl('focus'),directionControl('paint')])]);
+}
+function dramaPanel(){
+ const d=state.direction;
+ const box=el('section',{id:'nhDrama'},[el('h2',{text:'Tragedy / Comedy'}),el('div',{class:'nh-row'},[
+  checkbox('nhDramaOn',d.drama,v=>{d.drama=v;renderExpansion();update()}),labelInfo('Enable emotional contrast','Combine opposing emotions in a mask, a performance or the setting. Works with any character.','nhDramaOn')])]);
+ if(d.drama){
+  box.append(el('div',{class:'nh-option-grid'},dramaticKeys.map(directionControl)),btn('Randomize unlocked choices',()=>{dramaticKeys.forEach(rollDirection);renderExpansion();update()}));
+ }else box.append(el('small',{text:'Use expressions, masks, reflections or the setting to show two emotions at once.'}));
+ return box;
+}
+// In a generation prompt the camera may move. A repair keeps the source composition fixed.
+function surfaceDirection(repair=false){
+ const d=state.direction;
+ const object=d.surface.trim(),subject=d.reflected.trim(),light=d.light.trim();
+ const mirror=d.material==='True mirror',follow=d.material===materialModes[0];
+ if(!repair&&!object&&!subject&&!light&&follow)return '';
+ const finish={
+  'True mirror':'MATERIAL OVERRIDE: TRUE MIRROR. The selected surface is an opaque front-surface optical mirror shaped into the exact original form. This material replaces the reference finish on that surface only. Pure specular reflection, zero diffuse base, zero roughness, no gray fill, no brushed texture and no transparency. The entire visible surface is made of reflected light from the world around it.',
+  'Polished chrome':'Use smooth decorative chromium plating with bright rolling highlights, soft dark bands and the solid appearance of polished metal.',
+  'Polished metal':'Render the scene in polished metal with slight softening and the metal’s own tint.',
+  'Brushed metal':'Stretch the reflected light along the grain. Keep the source broad and softened.',
+  'Glazed ceramic':'Confine the reflection to the glossy glaze. Keep the underlying ceramic and paint visible.',
+  'Glass':'Preserve transparency, refracted depth and a fainter reflection on the glass interface.',
+  'Wet surface':'Break up the reflected scene according to ripples, wetness and surface texture.',
+  'Matte':'Use diffuse shading and remove any mirror image from this surface.'
+ };
+ const parts=['MATERIAL DIRECTION — '+(object||'The established reflective surface')+'.',
+  follow?'Use the reference finish and its original roughness.':finish[d.material]];
+ if(light)parts.push('Orientation and light: '+light+'.');
+ if(d.material!=='Matte'){
+  parts.push(subject?'Reflection source: '+subject+'.':'Choose a distinctive nearby subject already present in this scene.');
+  if(mirror||follow){
+   parts.push('On mirror finishes, map one continuous wide field of reflected surroundings across the full object. The image wraps the form from edge to edge. Retain the contrast, color and recognizable detail of the reflected world in every region.');
+   if(/mask|visor|faceplate/i.test(object))parts.push('Carry this single environment across brow, temples, bridge, cheek planes and chin wherever mirrored. Never show the wearer through an opaque mask.');
+  }
+  parts.push('Keep the image inside the reflective material. Interrupt it at openings, seams and opaque markings. Preserve the underlying contour. Never add a physical duplicate.');
+ }
+ return parts.join(' ');
+}
+function reflectionRepair(){
+ const d=state.direction;
+ const lines=[
+  'Material replacement in the attached artwork. Lock the original outline and dimensions of every part. Keep all boundaries, ridges, edges and apertures fixed. Replace the selected surface material only.',
+  surfaceDirection(true)
+ ];
+ if(d.material!=='Matte'){
+  lines.push('Replace any generic studio bands or stale reference reflections with the current scene. Trace the view from the camera across the actual surface normals. Preserve mirror reversal. Wrap reflected shapes tightly around convex edges, stretch them into narrow ribbons along ridges and change their direction abruptly at hard folds. No separate picture, engraving, decal, new relief, extra facial features or enlargement of the reflecting object.');
+  if(d.material==='True mirror'||d.material===materialModes[0])lines.push('Check each mirror region separately. Cover the strongest reflection mentally: the rest of the surface must still read unmistakably as a mirror.');
+ }
+ lines.push('Keep all geometry, pose, identity, palette, aspect ratio, framing, lettering and artwork outside the selected surface unchanged. Return just the edited image.');
+ return lines.join('\n');
+}
+function materialSelection(){
+ const base=original.block(),direction=surfaceDirection();
+ return direction?base.replace(MATERIAL_INTEGRITY,()=>direction+'\n'+MATERIAL_INTEGRITY):base;
+}
+
+function materialPanel(){
+ const d=state.direction;
+ const fields=el('div',{class:'nh-option-grid'});
+ for(const [key,name,hint] of [['surface','Surface or object','Which part of the subject or scene?'],['light','Direction & light','Orientation, camera side and light source'],['reflected','Reflection subject','Which part of the current scene should appear?']]){
+  const id='nhMat_'+key;
+  fields.append(el('div',{class:'nh-select-field'},[labelInfo(name,hint,id),el('input',{type:'text',maxLength:300,id,value:d[key],placeholder:hint,oninput:e=>{d[key]=e.target.value;update()}})]));
+ }
+ fields.append(labelSelect('nhMaterial','Surface finish','True mirror replaces the selected finish with an optical mirror. Polished chrome retains metal shading. Follow reference uses the original material.',materialModes,d.material,v=>{d.material=v;update()}));
+ const note=el('small',{role:'status',id:'nhFixStatus'});
+ const fix=btn('Copy reflection fix',async()=>{
+  const text=reflectionRepair();
+  try{await navigator.clipboard.writeText(text);note.textContent='Copied. Attach the original artwork in your image AI and paste the repair prompt.'}
+  catch{
+   const field=$('nhFixText'),expanded=field.parentElement.open;
+   field.parentElement.open=true;field.focus({preventScroll:true});field.select();
+   let copied=false;
+   try{copied=document.execCommand('copy')}catch{}
+   if(copied){field.parentElement.open=expanded;fix.focus({preventScroll:true})}
+   note.textContent=copied?'Copied. Paste with the original artwork in your image AI.':'Copy the selected repair prompt manually.';
+  }
+ },'Copy an edit prompt that preserves the original composition.');
+ fix.id='nhFixCopy';
+ const repair=el('details',{class:'nh-observations'},[
+  el('summary',{text:'Preview repair prompt'}),
+  el('textarea',{id:'nhFixText',readOnly:true,value:reflectionRepair(),style:'height:168px;font:13px/1.5 system-ui','aria-label':'Reflection repair prompt'})
+ ]);
+ return el('section',{id:'nhReflection'},[el('h2',{text:'Materials & dynamic reflections'}),
+  el('p',{class:'nh-help',text:'Choose True mirror for a surface made entirely of reflections. Polished chrome gives a metallic shine. Name the object and optionally what it faces.'}),
+  fields,el('div',{class:'nh-row'},[fix,note]),repair]);
+
+}
+
+const defaults=()=>({direction:directionDefaults(),scene:'',identity:'',faithful:false,continuity:false,transformStyle:false,groups:Object.fromEntries(Object.keys(NH_CATALOG).map(g=>[g,false])),influences:[],ui:'Expert',language:'Expert',model:'Universal',format:'Full master',reference:referenceModes[0],fontMode:fontModes[0],fonts:[],era:eras[0],eraMode:interpretations[0],accuracy:85,eraLocked:false,formatPreset:'Manual ratio',ratioWidth:4,ratioHeight:5,formatLocked:true});
 let state=defaults();
 const clone=x=>JSON.parse(JSON.stringify(x));
 const clamp=x=>Math.max(0,Math.min(100,Math.round(Number(x)||0)));
@@ -56,7 +218,7 @@ const ACCESS_LOCKS='Keep each character recognizable and present once. Keep thei
 function referenceContract(standalone=true){
  const lines=[CHARACTER_REFERENCE_OVERRIDE,'Reference contract: Identify attachments by their visual content or explicit roles, never filenames. Character references establish identity, not pose or setting. A glyph specimen supplies type design, not exact wording unless specified. Multiple versions of one identity are not multiple people. References are optional when original identities are authorized.'];
  // All selection blocks already carry the material rule, including legacy exports.
- if(standalone)lines.push(MATERIAL_INTEGRITY);
+ if(standalone)lines.push(...[surfaceDirection(),MATERIAL_INTEGRITY].filter(Boolean));
  if(state.reference===referenceModes[1])lines.push('If an intended existing identity is unknown, ask for its reference before generation.');
  if(state.reference===referenceModes[2])lines.push('Create distinct original characters fit for the chosen narrative where no sheets exist; do not ask for missing character sheets. Preserve supplied identities if present.');
  if(state.reference===referenceModes[3])lines.push('Environment/typography-only fallback: only when no character reference is supplied and no character is otherwise requested, omit characters and ignore character-only pose, anchor, cast and interaction directives. If a character reference is supplied, apply the mandatory character reference override instead.');
@@ -87,14 +249,14 @@ function configuration(){
 }
 function metadata(){return 'NH_CONFIG_JSON: '+JSON.stringify(configuration())}
 function revisedBlock(){
- const base=original.block();
+ const base=materialSelection();
  return base.replace('ALPHA 2f — GENERATION-SPECIFIC SELECTION BLOCK','ALPHA 3.0 — GENERATION-SPECIFIC SELECTION BLOCK').replace(/^Aspect ratio: .*$/m,'Aspect ratio: '+currentRatio()).replace('All remaining variable parameters: RANDOM. Generate directly once essential inputs are present.',()=>expansion()+'\nAll remaining variable parameters: RANDOM. Generate directly once essential inputs are present.')
 }
 function compactSelection(){
  return revisedBlock().split('\n').filter(line=>!/^Mandatory anatomical integrity|^Universal body-local anchor|^Reference pose decoupling|^Equipment contact \/ grip integrity|^ALPHA 3.0 — GENERATION-SPECIFIC|^These settings are explicit|^All remaining variable parameters/.test(line)).join('\n')
 }
 function selectionExport(){
- return isLegacy()?CHARACTER_REFERENCE_OVERRIDE+'\n\n'+original.block():referenceContract(false)+'\n\n'+revisedBlock();
+ return isLegacy()?CHARACTER_REFERENCE_OVERRIDE+'\n\n'+materialSelection():referenceContract(false)+'\n\n'+revisedBlock();
 }
 
 // Optimized master is a configuration-specific compiler, not a replacement for MASTER.
@@ -174,7 +336,7 @@ function optimizedMaster(selection,contract){
 }
 
 function output(){
- if(isLegacy())return original.block()+'\n\n'+MASTER;
+ if(isLegacy())return materialSelection()+'\n\n'+MASTER;
  if(state.format==='JSON configuration')return JSON.stringify(configuration(),null,2);
  const locksText=state.language==='Accessible'?ACCESS_LOCKS:CORE_LOCKS;
  const contract=referenceContract(false);
@@ -205,7 +367,10 @@ function output(){
 }
 function warnings(){
  const w=[];
- if(isLegacy()&&creativeRules().length)w.push('Choose a modern export to include scene direction and continuity instructions.');
+ const d=state.direction;
+ if(d.material==='Matte'&&d.reflected)w.push('Matte surfaces cannot show a clear reflection. Choose a polished finish or remove the reflection subject.');
+ if(d.drama&&d.motif==='No physical mask'&&['Worn','Held'].includes(d.placement))w.push('The placement applies symbolically because physical masks are off.');
+ if(isLegacy()&&creativeRules().length)w.push('Choose a 3.0 export to include creative, material and expression controls.');
  if(state.reference===referenceModes[3])w.push('Environment-only is a fallback: character sheets attached to the image-generation request automatically require every distinct referenced character to appear.');
  if(vals.patriot==='On'&&!countryProfile().length)w.push('Patriotism is on but no homeland is selected. Specify the country or the image model will be instructed to ask.');
  if(state.reference!==referenceModes[3]&&(vals.distance<25||vals.cx<20||vals.cx>80||vals.cy<22||vals.cy>78)&&['Broadly extended','Elevated / lifted','Partially extended'].includes(vals.articulation))w.push('Close framing or an edge anchor may hide extended appendages. Consider moving the anchor inward or increasing camera distance.');
@@ -228,8 +393,9 @@ function normalizeConfig(raw){
   nv[k]=value;nl[k]=typeof raw.locks?.[k]==='boolean'?raw.locks[k]:!!locked;
  }
  const ns=defaults(),e=raw.expansion||{};
+ ns.direction=restoreDirection(e.direction);
  ns.scene=textValue(e.scene,2400);ns.identity=textValue(e.identity,2400);
- ns.faithful=e.faithful===true;ns.continuity=e.continuity===true;
+ ns.transformStyle=e.transformStyle===true;ns.faithful=e.faithful===true;ns.continuity=e.continuity===true;
  for(const[g]of Object.entries(ns.groups))ns.groups[g]=e.groups?.[g]===true;
  if(Array.isArray(e.influences)){const seen=new Set();for(const r of e.influences.slice(0,300)){
   if(!r||!Object.hasOwn(ns.groups,r.group))continue;
@@ -256,6 +422,8 @@ function loadNamed(){const name=$('nhSaved').value,c=savedConfigs();if(!Object.h
 function deleteNamed(){const name=$('nhSaved').value,c=savedConfigs();if(!Object.hasOwn(c,name))return;if(!confirm('Remove locally saved configuration “'+name+'”?'))return;try{delete c[name];localStorage.setItem('nh3-configs',JSON.stringify(c));renderExpansion();configStatus('Removed: '+name)}catch{configStatus('Could not remove local configuration.')}}
 async function shareConfig(){try{const url=new URL(location.href);url.hash='nh3='+encodeURIComponent(JSON.stringify(configuration()));await navigator.clipboard.writeText(url.href);configStatus('Share link copied. Anyone with the link can see the configuration, including exact text and typed descriptions. No reference images are included.')}catch{configStatus('Clipboard unavailable. Download and share JSON instead.')}}
 const presetRows={
+ 'Cinematic Epic Realism':{engine:'Narrative symbolic',balance:90,intensity:'Restrained',density:'Rich',position:80,world:75,tw:20,ct:10,distance:58,anime:'Off',noir:'Off',dystopia:'Off',patriot:'On',patriotCast:'Scene symbolism only',patriotDirection:'Cultural heritage',finish:[90,28],styles:[['Media and techniques/Cinematic photography',95],['Art movements/Photorealism',75],['Surrealism interpretation/Aesthetic',65],['Art movements/Symbolism',45]]},
+ 'Infernal Romanticism':{engine:'Narrative symbolic',balance:70,intensity:'Strong',density:'Dense',position:90,anime:'Off',noir:'Off',dystopia:'Off',patriot:'Off',finish:[90,88],rollCamera:true,styles:[['Art movements/Dark Romanticism',95],['Art movements/Dark Baroque',78],['Fantasy/Grimdark',65],['Fantasy/Infernal fantasy',60],['Media and techniques/Oil painting',88],['Media and techniques/Chiaroscuro',95],['Art movements/Sacred symbolism',65]]},
  'Symbolic atmospheric surrealism':{balance:5,intensity:'Strong',density:'Rich',styles:[['Surrealism interpretation/Aesthetic',95],['Surrealism interpretation/Narrative',65],['Surrealism interpretation/Conceptual',40],['Surrealism interpretation/Structural',10],['Typography interpretation/Glyph fidelity',80],['Art movements/Symbolism',70],['Art movements/Magical Realism',60]]},
  'Structural hallucination':{balance:5,intensity:'Extreme',density:'Rich',styles:[['Surrealism interpretation/Structural',95],['Surrealism interpretation/Conceptual',85],['Surrealism interpretation/Typographic',90],['Typography interpretation/Structural',95]]},
  'Creative convergence':{balance:65,intensity:'Strong',density:'Rich',styles:[['Surrealism interpretation/Aesthetic',85],['Surrealism interpretation/Structural',80],['Surrealism interpretation/Conceptual',90],['Surrealism interpretation/Typographic',85],['Fantasy/Cosmic Fantasy',80],['Science fiction/Space Opera',75],['Art movements/Symbolism',90],['Art movements/Art Nouveau',60]]},
@@ -277,6 +445,13 @@ function applyPreset(p){
  state.format=state.format==='Legacy Alpha 2f'?'Model-adaptive':state.format;
  state.influences=state.influences.filter(r=>r.locked);for(const g of Object.keys(state.groups))state.groups[g]=state.influences.some(r=>r.group===g);
  for(const[k,v]of Object.entries(data)){if(k!=='styles'&&by[k]&&((by[k][2]==='range')||by[k][3].includes(v)))vals[k]=v}
+ if(data.finish){
+  const d=state.direction;
+  if(!d.locked.focus){d.focusOn=true;d.focus=data.finish[0]}
+  if(!d.locked.paint){d.paintOn=true;d.paint=data.finish[1]}
+  state.faithful=state.continuity=true;
+ }
+ if(data.rollCamera)for(const key of ['azimuth','inclination','distance'])rand(key);
  for(const[id,v]of data.styles){const c=catalog.get(id);if(c)addInfluence(c,v)}
  render();
 }
@@ -366,10 +541,26 @@ function renderFormat(openSet){
  const opts=el('div',{class:'nh-option-grid'});for(const key of Object.keys(profiles)){opts.append(el('label',{},[el('span',{},[el('input',{class:'nh-platform-check',type:'checkbox',value:key}),document.createTextNode(key+' · '+profiles[key][0])])]))}list.append(opts);c.append(list);det.append(c);return det;
 }
 // Keep each legacy panel's own event handlers and values while grouping it with the new modules.
-// Bump release when shipping new features and update the marked areas and controls below.
-const releaseKey='nh.index.seen', release='image-genesis-1';
-const freshAreas=new Set(['Image & character tools','Creative direction & surrealism','Artistic movements, media & rendering','Science fiction','Fantasy & science fiction']);
-const freshIds=new Set(['nhImage','nhGenesis','nhIntent','nhScene','nhFaithful','nhContinuity','nhIdentity','nhPhoto','nhGroup0','nhGroup1','nhGroup4','nhGroup6']);
+// Stable IDs keep old badges dismissed as new items are added. Bump the key for a fresh release.
+const releaseKey='nh.index.read.v1';
+const freshIds=new Set(['nhMaterial','nhPreset','nhStudies','nhGallery','nhFinish','nhDrama','nhReflection','nhImage','nhGenesis','nhIntent','nhScene','nhFaithful','nhContinuity','nhIdentity','nhPhoto','nhGroup0','nhGroup1','nhGroup4','nhGroup6','nhTransformStyle',...NH_NEW_STYLES]);
+function readIndexState(){
+ try{
+  const ids=JSON.parse(localStorage.getItem(releaseKey)||'[]');
+  if(Array.isArray(ids))return new Set(ids.filter(id=>freshIds.has(id)));
+ }catch{}
+ return new Set();
+}
+let readIds=readIndexState();
+function itemKey(entry){
+ // The same style may appear in the catalog or as a movable strength slider.
+ const slider=entry.id.match(/^nhStyle(\d+)$/);
+ return entry.styleId||(slider&&state.influences[Number(slider[1])]?.id)||entry.id;
+}
+function isNewItem(entry){
+ const key=itemKey(entry);
+ return freshIds.has(key)&&!readIds.has(key);
+}
 function markNew(node,yes){
  if(!yes)return;
  node.style.color='#83e9ac';
@@ -377,9 +568,6 @@ function markNew(node,yes){
  badge.textContent='NEW';badge.setAttribute('aria-label','New addition');
  badge.style.cssText='display:inline-block;margin-left:6px;font:700 11px system-ui;letter-spacing:.05em;border:1px solid currentColor;border-radius:4px;padding:1px 4px;vertical-align:middle';
  node.append(badge);
-}
-function isNewItem(entry){
- return freshIds.has(entry.id)||freshAreas.has(entry.name)||NH_NEW_STYLES.has(entry.styleId)||NH_NEW_STYLES.has(state.influences[Number(entry.id.match(/^nhStyle(\d+)$/)?.[1])]?.id);
 }
 function intentPanel(){
  const box=el('section',{id:'nhIntent'},[el('h2',{text:'Creative control & consistency'})]);
@@ -395,16 +583,294 @@ function intentPanel(){
  box.append(el('small',{text:'These instructions guide the generator. Save a configuration to reuse them. Legacy 2f omits these controls.'}));
  return box;
 }
+// A selected medium determines construction. Other influences retain their weights.
+function transformationTarget(){
+ const active=activeInfluences();
+ const strongest=rows=>rows.reduce((best,row)=>!best||row.value>best.value?row:best,null)?.name;
+ return strongest(active.filter(r=>r.group==='Media and techniques'))||
+  strongest(active.filter(r=>['Art movements','Anime and comics','Science fiction','Fantasy'].includes(r.group)))||
+  (vals.anime==='On'?(vals.animeStyle==='Independent RANDOM'?'anime':vals.animeStyle):'')||
+  (vals.noir==='On'?'noir':vals.dystopia==='On'?'dystopian art':'');
+}
+function transformationPanel(){
+ const help='Use your strongest active medium, then your strongest art or genre style if no medium is active. Ties use the first added. Other styles keep their weights.';
+ return el('section',{id:'nhCraft'},[
+  el('h2',{text:'Artistic transformation'}),
+  el('div',{class:'nh-row'},[checkbox('nhTransformStyle',state.transformStyle,v=>set('transformStyle',v)),labelInfo('Complete Artistic Style Transformation',help,'nhTransformStyle')]),
+  el('small',{id:'nhTransformStatus',role:'status'})
+ ]);
+}
+function transformationRule(target){
+ const techniques={
+  'European porcelain sculpture':'Sculpt the facial planes, eyelids, hair and folds in fired porcelain. Build actual pierced lace, fine enamel color and gilt accents. Integrate supports into a character-specific base and light the complete piece to show glaze reflections and translucent edges.',
+  'Stained glass':'Divide forms into cuttable panes. Lead seams define anatomy and folds, fired details retain the face, and transmitted light carries the color.',
+  'Wood carving':'Plan grain, joints and support before cutting. Shape the silhouette and features with gouges, leaving tool marks and deep shadows in the recesses.',
+  'Embroidery':'Construct contours with thread paths, turn the stitches around each volume and build shading through thread density, overlap and sheen.',
+  'Oil painting':'Build the forms from a tonal ground through opaque brushwork and transparent glazes. Let edges, pigment thickness and brush direction model the light.'
+ };
+ const craft=Object.hasOwn(techniques,target)?techniques[target]:/biomech/i.test(target)?
+  'Integrate load-bearing joints, conduits and articulated surfaces into the existing anatomy. Show how the parts move together.':
+  'Build forms using the chosen tradition’s native techniques, shapes, edges, textures and handling of light.';
+ return 'COMPLETE ARTISTIC STYLE TRANSFORMATION — '+target+'. Rebuild the entire composition in this medium or style, beyond surface effects. References define identity. Translate faces, anatomy, clothing, equipment, setting and any requested lettering into one visual language. Preserve age, likeness, species, limb counts, defining material cues, markings and fixed details. '+craft+' Derive gesture and ornament from the subject and scene. Respect the chosen composition, palette and style weights.';
+}
 function creativeRules(){
- const rows=[];
+ const rows=directionRules();
+ const target=state.transformStyle&&transformationTarget();
+ if(target)rows.push(transformationRule(target));
  if(state.scene.trim())rows.push('Scene direction: '+state.scene.trim().replace(/\s+/g,' '));
  if(state.faithful)rows.push('Respect the requested meaning, emotional tone, symbols, flags and faction assignments. Do not introduce an unrequested moral, hopeful resolution, slogan or allegiance change. Make creative choices only for unspecified details.');
  if(state.identity.trim())rows.push('Keep these details fixed across scenes: '+state.identity.trim().replace(/\s+/g,' '));
  if(state.continuity)rows.push('Before rendering, compare each identity, costume, physical attachment, prop hand, faction, placement, palette and exact title against the supplied references and explicit changes. Correct discrepancies locally without redesigning unrelated elements.');
  return rows;
 }
+// Reconstructions use observed composition and the reported balance. They are not source metadata.
+const studies={
+ 'Heritage Echoes':{
+  country:'Japan',title:'Heritage\nEchoes',pose:'Seated or resting',density:'Dense',anchors:[34,53,74,73],distance:53,
+  scene:'A solitary American Templar sits on a weathered ledge, one knee lifted. His rifle angles down across his body. A battered stars-and-stripes shield rests against the lower left, its gold cross echoing the light on his breastplate. A torii gate, temple silhouettes, distant industrial stacks and a pale Mount Fuji recede through storm clouds. Pink blossom branches frame the upper left. Keep cool charcoal shadows, restrained red leaves and a narrow break of warm light. Set the supplied two-line title as a graphic foreground overlay at lower right, aged gold serif lettering with navy flag-pattern capitals and a small star crest between lines.'
+ },
+ 'Let Freedom Ring!':{
+  country:'Iran',title:'Let Freedom Ring!',pose:'Walking or moving',density:'Moderate',anchors:[31,49,65,76],distance:58,
+  scene:'A solitary American Templar walks down a rocky hillside, helmet inclined, rifle safely lowered across the torso and a shield facing outward. A glowing cross accents both weathered armor and shield. Layered mountain ridges and a winding river recede in sunset haze. A small Iranian flag stands in the middle distance on the right. Keep the valley open, sun high at upper right and grasses finely resolved in the foreground. Place the supplied title on one line in dark blackletter edged with gold across the lower right, framed by compact patriotic stars and rules.'
+ }
+};
+function studyConfig(name){
+ const row=studies[name], [cx,cy,tx,ty]=row.anchors;
+ const values=Object.fromEntries(defs.map(([k,,,opts,initial])=>[k,clone(initial)]));
+ Object.assign(values,{balance:5,intensity:'Restrained',density:row.density,cx,cy,tx,ty,azimuth:12,inclination:-4,distance:row.distance,
+  position:80,world:75,tw:12,ct:5,cw:75,ratio:'3:2',pose:row.pose,story:'Quiet personal moment',setting:'Natural open space',
+  textmode:'EXACT',exact:[row.title],action:15,relationship:'Neutral strangers',articulation:'Low / relaxed',coordination:'Subtle asymmetry',
+  patriot:'On',patriotCast:'Scene symbolism only',patriotDirection:'Cultural heritage',patriotStrength:80,
+  country:[{name:'United States',association:'American Templar'},{name:row.country,association:'Landscape symbolism only'}]});
+ const expansion=defaults();
+ Object.assign(expansion,{scene:row.scene+' Keep physical forms grounded. Express the surreal emphasis through symbolism, scale and atmosphere. No opposing combatant.',model:'Grok',format:'Model-adaptive',faithful:true,continuity:true});
+ Object.assign(expansion.direction,{focusOn:true,focus:90,paintOn:true,paint:35});
+ for(const [id,value] of [['Surrealism interpretation/Aesthetic',95],['Media and techniques/Cinematic photography',90],['Art movements/Symbolism',70]]){
+  const item=catalog.get(id);expansion.groups[item.group]=true;expansion.influences.push({...item,value,enabled:true,locked:true});
+ }
+ return {schema:'narrative-hallucinations',version:VERSION,values,locks:Object.fromEntries(defs.map(([key])=>[key,true])),moods:{},expansion};
+}
+function densityVariant(level){
+ const originalDensity=vals.density,originalFormat=state.format;
+ try{
+  vals.density=level;
+  if(state.format==='JSON configuration'||isLegacy())state.format='Model-adaptive';
+  return {config:configuration(),prompt:output()};
+ }finally{vals.density=originalDensity;state.format=originalFormat}
+}
+function exportPair(record,name){
+ download(name+'.txt',record.prompt+'\n\nNH_CONFIG_JSON: '+JSON.stringify(record.config));
+}
+function studioPanel(){
+ const box=el('section',{id:'nhStudies'},[el('h2',{text:'Grok studies & density comparison'}),
+  el('p',{class:'nh-help',text:'Two American Templar reconstructions use the reported 5% cinematic / 95% surreal balance. The remaining values are estimates. Loading one replaces the current setup, including title and homelands, and locks the base controls. Save your setup first.'})]);
+ const options=el('div',{class:'nh-option-grid'});
+ for(const [name,row] of Object.entries(studies)){
+  const use=btn('Load study',()=>{
+   if(!confirm('Replace the current setup with “'+name+'”? Save your current configuration first if you need it.'))return;
+   restore(studyConfig(name));$('nhStudyStatus').textContent=name+' loaded. Attach the Templar and lettering references in your image AI.';
+  },'Load '+name);
+  options.append(el('div',{class:'nh-tile'},[el('strong',{text:name}),el('p',{class:'nh-help',text:row.country+' · 3:2 · '+row.pose+' · '+row.density}),use]));
+ }
+ const status=el('div',{id:'nhStudyStatus',role:'status',class:'nh-status'});
+ const measurements=el('details',{class:'nh-observations'},[el('summary',{text:'What the two original images show'}),
+  el('p',{class:'nh-help',text:'In both images the figure occupies the left, with a graphic title at lower right. The biggest difference in detail is in the upper right, where a gate and ruins replace open sky. The left halves are similar.'}),
+  el('p',{class:'nh-help',text:'Heritage Echoes • Left 10.5% · Upper right 7.6% · Whole image 10.5%'}),
+  el('p',{class:'nh-help',text:'Let Freedom Ring! • Left 11.0% · Upper right 1.3% · Whole image 8.9%'}),
+  el('p',{class:'nh-help',text:'These percentages count neighboring pixel pairs with a brightness difference over 25 on a 0–255 scale. The originals are 1168 × 784. Compare similar framing and resolution. Sharp edges can come from lighting, grain and lettering too. This cannot identify the original density setting.'})]);
+ box.append(options,measurements,status,el('p',{class:'nh-help',text:'To compare density, freeze your current prompt below. Download each version and use the same AI, references and seed if available. Add the results here to compare. The AI may still vary the scene. Legacy and JSON switch to model-adaptive for this test.'}));
+ const controls=el('div',{class:'nh-row'}),list=el('div',{class:'nh-compare'});
+ const freeze=btn('Freeze four prompts',()=>{
+  if(!isLegacy()&&state.format!=='JSON configuration'&&$('copy').disabled){status.textContent='Resolve export warnings first.';return}
+  for(const level of by.density[3])comparison[level]={...densityVariant(level),src:''};
+  draw();status.textContent='Four prompts frozen. Main controls unchanged. Refreshing this page clears temporary comparisons.';
+ });
+ function draw(){
+  list.replaceChildren();
+  for(const [level,item] of Object.entries(comparison)){
+   const file=el('input',{type:'file',accept:'image/png,image/jpeg,image/webp',hidden:true});
+   const preview=el('img',{alt:level+' result',hidden:!item.src});
+   if(item.src)preview.src=item.src;
+   file.onchange=async()=>{
+    try{
+     const pic=await readArtwork(file.files[0]);const metrics=await contrastReport(pic);item.src=pic;item.metrics=metrics;draw();
+    }catch(e){status.textContent=e.message}
+   };
+   const actions=el('div',{class:'nh-row'},[btn('TXT',()=>exportPair(item,'Density_'+level),'Save '+level+' prompt'),btn(item.src?'Replace':'Add result',()=>file.click(),'Choose '+level+' artwork')]);
+   if(item.src)actions.append(btn('Archive',()=>storeArtwork({title:level+' study',category:'Density test',artist:'',image:item.src,config:item.config,prompt:item.prompt},status),'Archive this result with the frozen settings'));
+   list.append(el('div',{class:'nh-tile'},[el('strong',{text:level}),preview,el('small',{text:item.metrics||'Waiting for artwork'}),actions,file]));
+  }
+  freeze.disabled=!!Object.keys(comparison).length;clear.hidden=!freeze.disabled;
+ }
+ const clear=btn('Clear comparison',()=>{
+  if(Object.values(comparison).some(v=>v.src)&&!confirm('Clear temporary results? Archived copies stay saved.'))return;
+  comparison={};draw();status.textContent='Comparison cleared.';
+ });
+ controls.append(freeze,clear);box.append(controls,list);draw();return box;
+}
+let comparison={};
+// Count adjacent luminance steps, ignoring transparent pixels. Limit analysis to 3200 pixels on the long edge.
+async function contrastReport(src){
+ const img=new Image();img.src=src;await img.decode();
+ const width=img.naturalWidth,height=img.naturalHeight,scale=Math.min(1,3200/Math.max(width,height));
+ const w=Math.max(2,Math.round(width*scale)),h=Math.max(2,Math.round(height*scale));
+ const canvas=el('canvas',{width:w,height:h}),ctx=canvas.getContext('2d',{willReadFrequently:true});
+ ctx.drawImage(img,0,0,w,h);
+ const midX=Math.floor(w/2),midY=Math.floor(h/2);
+ function fraction(x,y,a,b){
+  const pixels=ctx.getImageData(x,y,a,b).data,prev=new Int16Array(a);
+  let pairs=0,diff=0;
+  for(let j=0;j<a*b;j++){
+   const k=j*4,v=pixels[k+3]<100?-1:Math.round(.299*pixels[k]+.587*pixels[k+1]+.114*pixels[k+2]),col=j%a;
+   if(v>=0){
+    if(col&&prev[col-1]>=0){pairs++;if(Math.abs(v-prev[col-1])>25)diff++}
+    if(j>=a&&prev[col]>=0){pairs++;if(Math.abs(v-prev[col])>25)diff++}
+   }
+   prev[col]=v;
+  }
+  return pairs?(100*diff/pairs).toFixed(1)+'%':'n/a';
+ }
+ return 'Edges at '+w+' × '+h+' · Left '+fraction(0,0,midX,h)+' · Upper right '+fraction(midX,0,w-midX,midY)+' · Whole '+fraction(0,0,w,h);
+}
+
+// Local, opt-in archive. The only transfer mechanism is a user-selected file.
+let galleryNode=null,galleryRefresh=null,archiveDB=null;
+function openArchive(){
+ if(!window.indexedDB)return Promise.reject(Error('Local storage is unavailable. Open the app in a regular browser window.'));
+ if(!archiveDB)archiveDB=new Promise((resolve,reject)=>{
+  const request=indexedDB.open('nh-artwork',1);
+  request.onupgradeneeded=()=>request.result.createObjectStore('pieces',{keyPath:'id',autoIncrement:true});
+  request.onsuccess=()=>resolve(request.result);
+  request.onerror=()=>{archiveDB=null;reject(Error('Cannot open local artwork storage. Check browser permissions.'))};
+ });
+ return archiveDB;
+}
+async function archiveQuery(method,value){
+ const db=await openArchive();
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction('pieces',method==='getAll'?'readonly':'readwrite');
+  const store=tx.objectStore('pieces'),request=method==='getAll'?store.getAll():store[method](value);
+  tx.oncomplete=()=>resolve(request.result);
+  tx.onabort=()=>reject(Error('Archive operation failed. Check available browser storage.'));
+ });
+}
+async function readArtwork(file){
+ if(!file||!/^image\/(png|jpeg|webp)$/.test(file.type))throw Error('Choose a PNG, JPEG or WebP artwork.');
+ const url=await new Promise((resolve,reject)=>{
+  const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(Error('Image read failed.'));reader.readAsDataURL(file);
+ });
+ await validateArtwork(url);return url;
+}
+async function validateArtwork(url){
+ if(typeof url!=='string'||!/^data:image\/(png|jpeg|webp);base64,[a-zA-Z0-9+/]+=*$/.test(url))throw Error('Invalid image format.');
+ const image=new Image();image.src=url;
+ try{await image.decode()}catch{throw Error('Cannot decode this artwork. Choose a different image.')}
+}
+async function storeArtwork(record,status){
+ try{
+  await archiveQuery('add',{...record,created:Date.now()});
+  status.textContent='Saved “'+record.title+'” on this device.';
+  if(galleryRefresh)await galleryRefresh();
+  return true;
+ }catch(e){status.textContent=e.message;return false}
+}
+function galleryPanel(){
+ if(galleryNode)return galleryNode;
+ const box=el('section',{id:'nhGallery'},[el('h2',{text:'Generation archive & community gallery'}),
+  el('p',{class:'nh-help',text:'Pin the settings when you generate. Add the finished image here to keep it with the exact prompt. This gallery stays in this browser. Export entry files for backups or to exchange work with others.'})]);
+ galleryNode=box;
+ const status=el('div',{role:'status',class:'nh-status',id:'nhGalleryStatus'});
+ const title=el('input',{type:'text',maxLength:120,placeholder:'Artwork title','aria-label':'Artwork title'});
+ const author=el('input',{type:'text',maxLength:100,placeholder:'Creator or handle','aria-label':'Creator or handle'});
+ const category=el('input',{type:'text',maxLength:80,placeholder:'Category','aria-label':'Category'});
+ const upload=el('input',{type:'file',accept:'image/png,image/jpeg,image/webp','aria-label':'Finished image'});
+ const search=el('input',{type:'search',placeholder:'Search by title, creator or category','aria-label':'Search gallery'});
+ const include=checkbox('nhIncludeSettings',false,()=>{});
+ const entry=el('input',{type:'file',accept:'.json,application/json',hidden:true});
+ const list=el('div',{class:'nh-gallery-grid'}),count=el('small'),pinStatus=el('small',{role:'status'});
+ let records=[],pin=null,refreshToken=0;
+ const capture=()=>({config:configuration(),prompt:output()});
+ const release=btn('Unpin',()=>{pin=null;pinStatus.textContent='';release.hidden=true});
+ release.hidden=true;
+ const freeze=btn('Pin current settings',()=>{
+  pin=capture();pinStatus.textContent='Pinned • '+pin.config.expansion.format+' • '+pin.config.values.density+' • '+new Date().toLocaleTimeString();release.hidden=false;
+ });
+ const save=btn('Save artwork',async()=>{
+  const snapshot=pin||capture(),file=upload.files[0];
+  if(!title.value.trim()){status.textContent='Give the artwork a title.';title.focus();return}
+  const record={title:title.value.trim(),artist:author.value.trim(),category:category.value.trim(),...snapshot};
+  save.disabled=true;
+  try{
+   record.image=await readArtwork(file);
+   if(await storeArtwork(record,status)){upload.value='';title.value='';if(pin===snapshot)release.click()}
+  }catch(e){status.textContent=e.message}finally{save.disabled=false}
+ },'Save with pinned settings, or with current settings if nothing is pinned');
+ function exportEntry(record){
+  const {title,artist,category,image,config,prompt}=record;
+  const withSettings=include.checked&&!!config;
+  if(withSettings&&!confirm('Include the full prompt and settings? They may contain private text, reference labels or notes.'))return;
+  const pack={format:'nh-artwork-1',title,artist,category,image,...(withSettings?{config,prompt}:{})};
+  download('NH_'+title.replace(/[^a-z0-9_-]+/gi,'_').slice(0,70)+'.json',JSON.stringify(pack),'application/json');
+  status.textContent=withSettings?'Entry exported with its settings.':'Entry exported without settings. The original image may contain embedded metadata.';
+ }
+ function draw(){
+  const query=search.value.trim().toLowerCase();
+  const matches=records.filter(r=>[r.title,r.artist,r.category].join(' ').toLowerCase().includes(query));
+  count.textContent=matches.length+' of '+records.length;
+  list.replaceChildren();
+  if(!matches.length)list.append(el('p',{class:'nh-help',text:query?'No matching entries.':'Your gallery is empty. Add an image or import an entry.'}));
+  for(const record of matches){
+   const image=el('img',{src:record.image,alt:record.title,loading:'lazy'});
+   const preview=btn('',()=>{
+    const dialog=el('dialog',{class:'nh-viewer','aria-label':record.title},[btn('Close',()=>dialog.close()),el('img',{src:record.image,alt:record.title})]);
+    dialog.onclose=()=>dialog.remove();document.body.append(dialog);dialog.showModal();
+   },'View '+record.title);
+   preview.className='nh-art-preview';preview.append(image);
+   const actions=el('div',{class:'nh-row'});
+   if(record.config){
+    actions.append(btn('Restore',()=>{
+     if(!confirm('Replace current controls with the settings for “'+record.title+'”?'))return;
+     try{restore(record.config);status.textContent='Restored settings for “'+record.title+'”.'}catch(e){status.textContent=e.message}
+    }),btn('Prompt TXT',()=>exportPair(record,'NH_Archived_prompt')));
+   }
+   actions.append(btn('Export entry',()=>exportEntry(record)),btn('Delete',async()=>{
+    if(!confirm('Delete “'+record.title+'” from this browser?'))return;
+    try{await archiveQuery('delete',record.id);await galleryRefresh();status.textContent='Entry removed.'}catch(e){status.textContent=e.message}
+   }));
+   list.append(el('div',{class:'nh-tile'},[preview,el('strong',{text:record.title}),el('small',{text:[record.artist,record.category,new Date(record.created).toLocaleDateString(),record.config?'With settings':'Artwork only'].filter(Boolean).join(' · ')}),actions]));
+  }
+ }
+ galleryRefresh=async()=>{
+  const token=++refreshToken;
+  try{const items=await archiveQuery('getAll');if(token===refreshToken){records=items.reverse();draw()}}
+  catch(e){status.textContent=e.message}
+ };
+ entry.onchange=async()=>{
+  try{
+   const raw=JSON.parse(await entry.files[0].text());
+   if(raw?.format!=='nh-artwork-1'||!textValue(raw.title,120))throw Error('Choose a Narrative Hallucinations gallery entry.');
+   await validateArtwork(raw.image);
+   const row={title:textValue(raw.title,120),artist:textValue(raw.artist,100),category:textValue(raw.category,80),image:raw.image};
+   if(raw.config){
+    const {nv,nl,ns,moods}=normalizeConfig(raw.config);
+    if(typeof raw.prompt!=='string'||!raw.prompt.trim())throw Error('Missing prompt in the shared entry.');
+    row.config={schema:'narrative-hallucinations',version:VERSION,values:nv,locks:nl,expansion:ns,moods};row.prompt=raw.prompt;
+   }
+   await storeArtwork(row,status);
+  }catch(e){status.textContent='Import failed. '+e.message}finally{entry.value=''}
+ };
+ search.oninput=draw;
+ box.append(el('div',{class:'nh-row'},[freeze,release,pinStatus]),
+  el('div',{class:'nh-option-grid'},[title,author,category,upload]),el('div',{class:'nh-row'},[save,btn('Import entry',()=>entry.click()),entry]),
+  el('div',{class:'nh-row'},[include,el('label',{htmlFor:'nhIncludeSettings',text:'Include prompt and settings when exporting entries'})]),
+  el('small',{text:'Without a pin, Save artwork uses the current controls. Clearing browser data can erase this archive. Only share work you have permission to distribute.'}),
+  status,el('div',{class:'nh-row'},[search,count]),list);
+ if(window.indexedDB)galleryRefresh();
+ return box;
+}
+
 function genesisPanel(){
- return el('section',{id:'nhGenesis'},[el('h2',{text:'Character Genesis'}),el('p',{text:'Design an original character or evolve an existing sheet. Open the dossier builder in a new tab so this scene stays in place.'}),el('a',{href:'./genesis.html',target:'_blank',rel:'noopener',style:'color:#efd39a;font-weight:650',text:'Open Character Genesis ↗'})]);
+ return el('section',{id:'nhGenesis'},[el('h2',{text:'Character Genesis'}),el('p',{text:'Copy a Genesis prompt into your AI. Attach any random images there to inspire one new character, or start from scratch with no images.'}),el('a',{href:'./genesis.html?v=3.0-genesis2',target:'_blank',rel:'noopener',style:'color:#efd39a;font-weight:650',text:'Open Character Genesis ↗'})]);
 }
 // Sample visible pixels at a bounded resolution. Transparent areas are excluded.
 function measureImage(bitmap){
@@ -492,7 +958,7 @@ function imagePanel(){
 }
 
 const areas=[
- ['nhTools','Image & character tools','Image to Settings and Character Genesis'],
+ ['nhTools','Image & character tools','Character Genesis, Image to Settings, Grok studies and gallery'],
  ['nhAreaCreative','Creative direction & surrealism','Story, setting, balance, moods and conceptual operations'],
  ['nhAreaComposition','Character, camera & composition','Placement, anatomical articulation, aspect ratios and canvas preview'],
  ['nhAreaTypography','Typography & font interactions','Display text, reciprocal influences and individual font roles'],
@@ -595,7 +1061,7 @@ function renderExpansionContents(previousDetails){
  labelSelect('nhMode','Interface','Beginner keeps core creative controls visible; Expert reveals every original control and new module.', ['Beginner','Expert'],state.ui,v=>{state.ui=v;render()}),
  labelSelect('nhPreset','Starter preset','Apply a curated starting point. Changes listed creative settings and unlocked style rows; exact text and homeland entries remain.', ['Choose a preset…',...Object.keys(presetRows)],'Choose a preset…',v=>applyPreset(v)),
  labelSelect('nhReferences','Reference intent','Choose the reference intent when no character sheets are attached. Supplied character sheets always require every distinct referenced identity to appear unless the current request expressly excludes them; the environment-only option is a fallback.',referenceModes,state.reference,v=>set('reference',v))
- ]),el('p',{class:'nh-help',text:'Choose a starting point, then adjust any creative influences. The app builds prompts locally; you generate images in your chosen model.'})]);
+ ]),el('p',{class:'nh-help',text:'Choose a starter preset or build your own. Find Grok studies and your gallery in Image & character tools. Generate artwork in your preferred AI.'})]);
  const exports=el('section',{},[el('h2',{text:'Export & compatibility'}),el('div',{class:'nh-option-grid'},[
  labelSelect('nhModel','Target model','Select a qualitative instruction format and reference guidance. Adapters are experimental and do not guarantee model compliance.',models,state.model,v=>set('model',v)),
  labelSelect('nhLanguage','Prompt language','Accessible uses clear compressed anatomy instructions; Expert retains detailed terminology. Neither removes the critical safeguards. Optimized master uses one consolidated comprehensive wording in both languages.',['Accessible','Expert'],state.language,v=>set('language',v)),
@@ -625,11 +1091,11 @@ function renderExpansionContents(previousDetails){
  const mood=[...legacyPanels].find(([name])=>name.toLowerCase().includes('mood'))?.[1];
  // Section order is visual only: the underlying configuration and generated prompt are unchanged.
  const grouped=[
-  [imagePanel(),genesisPanel()],
-  [intentPanel(),legacy('Creative direction'),renderGroup(NH_SURREAL_GROUP,openSet),legacy('Conceptual experiment only'),mood],
+  [genesisPanel(),imagePanel(),studioPanel(),galleryPanel()],
+  [intentPanel(),dramaPanel(),legacy('Creative direction'),renderGroup(NH_SURREAL_GROUP,openSet),legacy('Conceptual experiment only'),mood],
   [legacy('Composition and camera'),renderFormat(openSet),ratioNote,preview,legacy('Appendage articulation (where applicable)')],
   [legacy('Typography and relationships'),renderGroup(NH_TYPE_GROUP,openSet)],
-  [legacy('Optional styles'),renderGroup('Anime and comics',openSet),renderGroup('Art movements',openSet),renderGroup('Media and techniques',openSet)],
+  [finishPanel(),materialPanel(),transformationPanel(),legacy('Optional styles'),renderGroup('Anime and comics',openSet),renderGroup('Art movements',openSet),renderGroup('Media and techniques',openSet)],
   [renderGroup('Fantasy',openSet),renderGroup('Science fiction',openSet)],
   [renderGroup('Cultural fusion',openSet),legacy('Patriotic artwork'),renderEra(openSet),legacy('Friend / foe and action')],
   [exports,config,guide,generation]
@@ -646,7 +1112,19 @@ function updatePreview(){
 }
 update=function(){
  original.update();
+ const repair=$('nhFixText');
+ if(repair&&repair.value!==reflectionRepair()){
+  repair.value=reflectionRepair();
+  $('nhFixStatus').textContent='';
+ }
  $('out').value=output();updatePreview();
+ const status=$('nhTransformStatus');
+ if(status){
+  const target=transformationTarget();
+  status.textContent=!state.transformStyle?'Rebuild the whole scene in the chosen style while keeping each character recognizable.':
+   isLegacy()?'Choose a 3.0 export to include the transformation.':
+   target?'Using '+target+'. Other influences keep their strengths.':'Choose a medium or art style below to activate the transformation.';
+ }
  const count=$('nhActiveCount');if(count)count.textContent=activeInfluences().length+' active influences';
  for(const[g,i]of Object.keys(NH_CATALOG).map((g,i)=>[g,i])){const n=$('nhGroup'+i+'Count');if(n)n.textContent=groupCount(g)?groupCount(g)+' active':state.groups[g]?'On':'Off'}
  const w=warnings(),v=$('nhValidation');if(v){v.hidden=!w.length;v.textContent=w.map(m=>'• '+m).join('\n')}
@@ -662,7 +1140,7 @@ render=function(){return preserveViewport(()=>{
  update();
 })};
 reset=function(){sample=null;requestId++;original.reset();state=defaults()};
-block=function(){return isLegacy()?original.block():revisedBlock()};
+block=function(){return isLegacy()?materialSelection():revisedBlock()};
 // The original update calls block as a global. Use the original block internally; exported text is replaced by update().
 importSavedPrompt=async function(file){
  const status=$('importStatus');status.hidden=false;
@@ -677,9 +1155,14 @@ importSavedPrompt=async function(file){
 $('importFile').accept='.txt,.json,text/plain,application/json';
 $('import').textContent='Upload prompt / JSON';
 $('import').title='Load Alpha 2f text or Alpha 3.0 text/JSON configuration';
-$('all').onclick=()=>{for(const d of defs)if(d[0]!=='ratio'||state.formatPreset==='Manual ratio')rand(d[0]);for(const g of Object.keys(state.groups))if(state.groups[g])groupRandom(g);if(vals.patriot==='On'&&!state.eraLocked&&state.era!==eras[0]){state.era=pick(eras.slice(2));state.eraMode=pick(interpretations);state.accuracy=roll()}if(!state.formatLocked&&state.formatPreset!=='Manual ratio'){state.formatPreset=pick(Object.keys(profiles));vals.ratio=profiles[state.formatPreset][0]}render()};
-$('lock').onclick=()=>{for(let k in locks)locks[k]=true;state.influences.forEach(r=>r.locked=true);state.eraLocked=true;state.formatLocked=true;render()};
-$('unlock').onclick=()=>{for(let k in locks)locks[k]=false;state.influences.forEach(r=>r.locked=false);state.eraLocked=false;state.formatLocked=false;render()};
+$('all').onclick=()=>{
+ const d=state.direction;
+ if(d.focusOn)rollDirection('focus');
+ if(d.paintOn)rollDirection('paint');
+ if(d.drama)dramaticKeys.forEach(rollDirection);
+ for(const d of defs)if(d[0]!=='ratio'||state.formatPreset==='Manual ratio')rand(d[0]);for(const g of Object.keys(state.groups))if(state.groups[g])groupRandom(g);if(vals.patriot==='On'&&!state.eraLocked&&state.era!==eras[0]){state.era=pick(eras.slice(2));state.eraMode=pick(interpretations);state.accuracy=roll()}if(!state.formatLocked&&state.formatPreset!=='Manual ratio'){state.formatPreset=pick(Object.keys(profiles));vals.ratio=profiles[state.formatPreset][0]}render()};
+$('lock').onclick=()=>{for(const k of Object.keys(directionFields))state.direction.locked[k]=true;for(let k in locks)locks[k]=true;state.influences.forEach(r=>r.locked=true);state.eraLocked=true;state.formatLocked=true;render()};
+$('unlock').onclick=()=>{state.direction.locked={};for(let k in locks)locks[k]=false;state.influences.forEach(r=>r.locked=false);state.eraLocked=false;state.formatLocked=false;render()};
 $('reset').onclick=()=>{reset();render()};
 $('copyblock').onclick=()=>copy(selectionExport()+(isLegacy()?'':'\n'+metadata()));
 $('copy').textContent='Copy selected export';
@@ -692,7 +1175,7 @@ $('copyblock').title='Copy the selection block and restore metadata';
 $('nhRatioNote').textContent='The aspect ratio in Composition and camera applies when Manual ratio is selected. A social media preset or custom ratio takes priority.';
 
 /* Search and browse the live settings without changing prompt state. */
-const navAliases={v_noir:'black white monochrome grayscale selective colour sin city',v_color:'noir monochrome selective color colour',v_dystopia:'dystopian dark oppressive',v_patriot:'patriotic nationalism country homeland flag',v_wardrobe:'prohibition vintage 1920s 1930s clothing',v_anime:'animation manga',v_castScale:'squad battlefield ensemble team',v_textmode:'exact random wording title display text',v_world:'world to type type to world font',nhPlatform:'aspect ratio instagram social media output canvas',nhExport:'prompt length optimized compact full master',nhReferences:'character sheet reference identity'};
+const navAliases={nhPreset:'infernal romanticism cinematic epic realism',nhStudies:'grok japan iran heritage echoes let freedom ring visual density test comparison',nhGallery:'community gallery generation archive pin settings match share import export',nhDrama:'tragedy comedy expressions mask symbolism emotional contrast',nhReflection:'chrome true mirror material direction reflection fix repair mask',nhGenesis:'create from anything character creation random images references blank scratch inspiration evolution',nhTransformStyle:'craft material medium complete artistic style transformation',v_noir:'black white monochrome grayscale selective colour sin city',v_color:'noir monochrome selective color colour',v_dystopia:'dystopian dark oppressive',v_patriot:'patriotic nationalism country homeland flag',v_wardrobe:'prohibition vintage 1920s 1930s clothing',v_anime:'animation manga',v_castScale:'squad battlefield ensemble team',v_textmode:'exact random wording title display text',v_world:'world to type type to world font',nhPlatform:'aspect ratio instagram social media output canvas',nhExport:'prompt length optimized compact full master',nhReferences:'character sheet reference identity'};
 let navigationPopup=null;
 const navNormalize=value=>String(value||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 function navSectionId(section){
@@ -781,15 +1264,57 @@ function mountSettingsNavigation(){
  if($('nhFloatingSearch'))return;
  const indexDetails=el('details',{class:'nh-inline-index',hidden:true},[el('summary',{text:'Settings index'})]);
  const indexBody=el('div',{class:'nh-index-groups'});
- indexDetails.append(indexBody);
+ const readAll=btn('Mark all as read',()=>markRead(freshIds),'Clear all NEW labels for this update');
+ const inlineStatus=el('small',{role:'status'});
+ indexDetails.append(el('div',{class:'nh-row'},[readAll,inlineStatus]),indexBody);
+ let paintPopup=null,sessionOnly=false;
+ function updateReadTools(button,status){
+  const count=freshIds.size-readIds.size;
+  button.disabled=count===0;
+  status.textContent=(count?count+' unread':'All read')+(sessionOnly?' · This session only':'');
+ }
+ function refreshReadState(){
+  syncIndexButtons();
+  if(indexDetails.open)refreshInline();
+  if(navigationPopup&&!navigationPopup.closed)paintPopup?.();
+  if(!results.hidden)renderResults();
+ }
+ function markRead(keys){
+  for(const key of readIndexState())readIds.add(key);
+  for(const key of keys)if(freshIds.has(key))readIds.add(key);
+  try{localStorage.setItem(releaseKey,JSON.stringify([...readIds]));sessionOnly=false}catch{sessionOnly=true}
+  refreshReadState();
+ }
+ function decorateHeading(heading,list){
+  const unread=list.filter(isNewItem);
+  if(!unread.length)return;
+  markNew(heading,true);
+  const button=heading.ownerDocument.createElement('button');
+  button.type='button';
+  button.textContent='Mark as read';
+  button.title='Mark all new items in '+unread[0].area+' as read';
+  button.setAttribute('aria-label',button.title);
+  button.style.cssText='font:12px system-ui;color:#e8c98e;border:1px solid #80683f;border-radius:5px;background:#30271c;cursor:pointer;padding:4px 7px;margin-left:8px';
+  button.onclick=()=>markRead(unread.map(itemKey));
+  heading.append(button);
+ }
+ function visit(entry,fromPopup=false){
+  if(!revealNavigationTarget(entry,fromPopup))return false;
+  if(isNewItem(entry))markRead([itemKey(entry)]);
+  return true;
+ }
+ window.addEventListener('storage',event=>{
+  if(event.key===releaseKey||event.key===null){readIds=readIndexState();refreshReadState()}
+ });
  const fallback=el('p',{class:'nh-nav-fallback',role:'status',hidden:true});
  const refreshInline=()=>{
+  updateReadTools(readAll,inlineStatus);
   const entries=navigationEntries();
   indexBody.replaceChildren(...['Starting point',...areas.map(a=>a[1])].map(name=>{
    const list=entries.filter(e=>e.area===name&&e.kind!=='area');
    const details=el('div',{class:'nh-index-category'},[el('h3',{text:name})]);
-   markNew(details.firstChild,freshAreas.has(name));const links=el('div',{class:'nh-index-links'});
-   for(const entry of list){const a=el('a',{href:'#'+entry.id,text:entry.name});a.onclick=e=>{e.preventDefault();revealNavigationTarget(entry)};markNew(a,isNewItem(entry));links.append(a);}
+   decorateHeading(details.firstChild,list);const links=el('div',{class:'nh-index-links'});
+   for(const entry of list){const a=el('a',{href:'#'+entry.id,text:entry.name});a.onclick=e=>{e.preventDefault();visit(entry)};markNew(a,isNewItem(entry));links.append(a);}
    details.append(links);return details;
   }));
  };
@@ -799,7 +1324,7 @@ function mountSettingsNavigation(){
  const search=el('input',{id:'nhSettingSearch',type:'search',placeholder:'Find a setting…',autocomplete:'off','aria-label':'Find a setting','aria-controls':'nhSearchResults','aria-expanded':'false'});
  const pop=btn('↗ Index',()=>toggleIndexWindow(),'Open the full settings index in a separate window');pop.className='nh-search-popout';pop.setAttribute('aria-expanded','false');
  function hideResults(){results.hidden=true;search.setAttribute('aria-expanded','false')}
- function jump(entry){hideResults();search.blur();revealNavigationTarget(entry)}
+ function jump(entry){hideResults();search.blur();visit(entry)}
  function renderResults(){
   const q=search.value.trim();results.replaceChildren();if(!q){hideResults();return;}
   const entries=findNavEntries(q,12);
@@ -817,19 +1342,18 @@ function mountSettingsNavigation(){
  });
  document.addEventListener('pointerdown',e=>{if(!floating.contains(e.target))hideResults()});
  floating.append(indexDetails,fallback,results,el('div',{class:'nh-search-bar'},[search,pop]));document.body.append(floating);
- let unread=true;
- try{unread=localStorage.getItem(releaseKey)!==release}catch{}
+
  let popupWatch=null;
  syncIndexButtons();
  function syncIndexButtons(){
   const open=Boolean((navigationPopup&&!navigationPopup.closed)||indexDetails.open);
-  if(open&&unread){unread=false;try{localStorage.setItem(releaseKey,release)}catch{}}
+  const unread=readIds.size<freshIds.size;
   pop.style.background=unread?'#83e9ac':'';
   pop.style.color=unread?'#10291b':'';
   pop.textContent=open?'× Close index':unread?'↗ Index · NEW':'↗ Index';pop.setAttribute('aria-expanded',String(open));pop.title=open?'Close the settings index':'Open the searchable settings index in a separate window';
  }
  function closeIndexWindow(){
-  if(navigationPopup&&!navigationPopup.closed)navigationPopup.close();navigationPopup=null;
+  if(navigationPopup&&!navigationPopup.closed)navigationPopup.close();navigationPopup=null;paintPopup=null;
   if(popupWatch!==null){window.clearInterval(popupWatch);popupWatch=null;}
   indexDetails.open=false;indexDetails.hidden=true;fallback.hidden=true;syncIndexButtons();
  }
@@ -847,28 +1371,34 @@ function mountSettingsNavigation(){
   {
    const previousQuery=d.getElementById('nhPopupQuery')?.value||'';
    const style=d.getElementById('nhPopupStyle')||make('style');style.id='nhPopupStyle';style.textContent='*{box-sizing:border-box}html{color-scheme:dark}body{margin:0;background:#101014;color:#f2efeb;font:14px system-ui}header{position:sticky;top:0;z-index:2;background:#171619;padding:19px 18px 14px;border-bottom:1px solid #54452f}h1{font-size:19px;margin:0 0 8px;color:#f4e9d6}.index-title-row{display:flex;align-items:flex-start;gap:8px;justify-content:space-between}.index-title-row button{flex:none;background:#30271c;border:1px solid #9e8050;color:#e8c98e;border-radius:6px;padding:7px 9px;font:inherit;cursor:pointer}p{margin:5px 0 12px;color:#b8b2a9;line-height:1.45}input{width:100%;padding:10px 12px;background:#222126;border:1px solid #79623c;border-radius:7px;color:#fff;font:inherit}main{padding:10px 18px 26px}section{border-bottom:1px solid #39342b;padding:13px 0}h2{font-size:14px;margin:0 0 9px;color:#e1bb74}a{display:inline-block;color:#e9e1d4;text-decoration:underline;text-decoration-color:#7f6b4a;text-underline-offset:3px;padding:4px 0;margin-right:12px}a:hover,a:focus-visible{color:#f9d28a;outline:2px solid #d9b575;outline-offset:2px}.results a{display:block;margin-right:0;padding:9px 4px;border-bottom:1px solid #302b24;text-decoration:none}.results small{display:block;color:#a6a4a5;margin-top:3px}';
+   style.textContent+='.index-title-row button:disabled{opacity:.58;cursor:default}.index-title-row{flex-wrap:wrap}.index-title-row h1{flex:1 1 190px}';
    d.head.append(style);
-   const top=make('header'),title=make('h1','Narrative Hallucinations — Settings index'),tip=make('p','Select any setting to jump to its control in the original workspace. Keep this window beside the app.');
+   const top=make('header'),title=make('h1','Narrative Hallucinations — Settings index'),tip=make('p','Select any setting to jump to its control in the original workspace. Opening a new item marks it as read.');
    const titleRow=make('div',null,'index-title-row'),close=make('button','Close index');close.type='button';close.onclick=()=>closeIndexWindow();titleRow.append(title,close);
    const input=make('input');input.type='search';input.placeholder='Search settings or art styles…';input.setAttribute('aria-label','Search settings or art styles');input.id='nhPopupQuery';input.value=previousQuery;
    const body=make('main');body.id='nhPopupIndex';
-   top.append(titleRow,tip,input);d.body.replaceChildren(top,body);
+   const tools=make('div',null,'index-title-row'),all=make('button','Mark all as read'),status=make('span');
+   tools.style.cssText='align-items:center;margin-bottom:10px;color:#cfc6b7';
+   status.setAttribute('role','status');all.type='button';all.onclick=()=>markRead(freshIds);
+   tools.append(status,all);
+   top.append(titleRow,tip,tools,input);d.body.replaceChildren(top,body);
    const paint=()=>{
+    updateReadTools(all,status);
     const q=input.value.trim(),entries=q?findNavEntries(q,100):navigationEntries(),groups=q?['Search results']:['Starting point',...areas.map(a=>a[1])];
     body.className=q?'results':'';body.replaceChildren();
     for(const name of groups){
      const list=q?entries:entries.filter(e=>e.area===name&&e.kind!=='area');
-     const section=make('section');section.append(make('h2',name));markNew(section.firstChild,freshAreas.has(name));
+     const section=make('section');section.append(make('h2',name));if(!q)decorateHeading(section.firstChild,list);
      if(!list.length&&q)section.append(make('p','No matching setting or style.'));
      for(const entry of list){
-      const link=make('a',entry.name);link.href='#'+entry.id;link.onclick=e=>{e.preventDefault();if(!revealNavigationTarget(entry,true)){w.alert('This control is not currently available. Search again after changing the relevant module.')}};
+      const link=make('a',entry.name);link.href='#'+entry.id;link.onclick=e=>{e.preventDefault();if(!visit(entry,true)){w.alert('This control is not currently available. Search again after changing the relevant module.')}};
       if(q)link.append(make('small',entry.context==='Section'?entry.area:entry.context));markNew(link,isNewItem(entry));section.append(link);
      }
      body.append(section);
     }
    };
    input.addEventListener('input',paint);input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();body.querySelector('a')?.click()}});
-   w.onfocus=paint;paint();
+   paintPopup=paint;w.onfocus=paint;paint();
   }
   syncIndexButtons();
   if(popupWatch===null)popupWatch=window.setInterval(()=>{if(!navigationPopup||navigationPopup.closed)closeIndexWindow()},350);
