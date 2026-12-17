@@ -15,11 +15,13 @@ Narrative Hallucinations is a configurable creative engine for building original
 4. Copy the complete prompt or save it as a text file.
 5. In your image-generation tool, attach your character reference and optional glyph specimen with the prompt. The engine prepares the prompt; it does not generate the image itself.
 
+**Anime:** In Optional Styles, turn Anime module On, select 5–100% influence, and choose a rendering style (or Independent RANDOM). It is Off by default and combines with the existing style and narrative controls without replacing character identity, anatomy or typography.
+
 Saved text prompts can be imported to restore compatible generation settings. The current master prompt and mandatory anatomy/equipment constraints remain active after import.
 
 ## Current module
 
-- **Narrative Hallucinations (Alpha 2f)** — cinematic/surreal balance; reciprocal character, world and typography controls; independent camera and placement; mood stabilizer; multiple homeland entries; friend/foe and action intensity; optional noir, dystopian and patriotic modules; mandatory body-local anchor, visibility, pose-decoupling and equipment contact rules.
+- **Narrative Hallucinations (Alpha 2f)** — cinematic/surreal balance; reciprocal character, world and typography controls; independent camera and placement; mood stabilizer; multiple homeland entries; friend/foe and action intensity; optional noir, dystopian, anime, Prohibition wardrobe and patriotic modules; mandatory body-local anchor, visibility, pose-decoupling and equipment contact rules.
 
 ## Roadmap
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## Alpha 2f — Anime module update
+
+- Add an independent optional Anime rendering module (Off by default).
+- Add 5–100% anime influence, default 65%, and cinematic, cel-shaded, retro 90s, dark fantasy, cyberpunk, manga ink, painterly and random substyles.
+- Integrate the controls with randomization, locks, selection-block and full-prompt export, and saved-prompt import; older prompts leave Anime Off.
+- Preserve body-local anatomical and equipment safeguards, typography and compatibility with existing style modules.
+
 ## Alpha 2f — initial repository beta
 
 - Introduce the Narrative Hallucinations product name and obsidian/antique-gold visual identity.
