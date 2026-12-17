@@ -52,3 +52,30 @@
 }
 .nh-select-field{display:grid;gap:5px;font-size:13px;color:#d4c7b2;margin:4px 0}
 .nh-select-field select{width:100%}
+
+/* One workspace, organized by creative purpose. Legacy controls keep their handlers and state. */
+#nhExpansion>section{margin:0}
+.nh-area-nav{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0 16px}
+.nh-area-nav button{font-size:12px;padding:6px 10px;border-color:#51483b;color:#e3d0aa;background:#211e1a}
+.nh-area{border:1px solid #564836;border-radius:12px;background:#141315;margin:12px 0;scroll-margin-top:92px}
+.nh-area>summary{cursor:pointer;padding:17px 18px;color:#dfb972;line-height:1.4;font-weight:700}
+.nh-area>summary::marker{color:var(--gold)}
+.nh-area-title{font-size:17px;color:#f4e9d6}
+.nh-area-description{display:block;margin:4px 0 0 18px;color:#b8b2a9;font-size:12px;font-weight:400}
+.nh-area[open]>summary{border-bottom:1px solid #37312a}
+.nh-area-content{padding:5px 13px 13px;min-width:0}
+.nh-area-content>section,.nh-area-content>.nh-mod{margin:9px 0}
+.nh-area-content>section{border-color:#37342e;box-shadow:none}
+.nh-area-content>section h2{font-size:15px}
+.nh-area-content>.nh-help{margin:10px 3px}
+.nh-area-content>#nhCompositionPreview .map{align-items:center}
+.nh-area-content #out{min-height:280px}
+#nhStaticHome:empty{display:none}
+@media(max-width:760px){
+ .nh-area{scroll-margin-top:120px}
+ .nh-area>summary{padding:14px 12px}
+ .nh-area-title{font-size:16px}
+ .nh-area-content{padding:3px 8px 8px}
+ .nh-area-description{margin-left:14px;line-height:1.4}
+ .nh-area-nav{gap:5px}
+}
