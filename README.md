@@ -27,9 +27,9 @@ Character Genesis is planned as a later module in the same project, after testin
 
 ## Repository and deployment
 
-This is the private development repository. Prompt export is intentional; the application source is not offered as a separate download. No open-source license is included.
+This project is intended to make creative prompt design more approachable. Use the browser application, inspect the implementation, and share the prompts it generates. No open-source software license has been selected yet.
 
-The app is a standalone browser-side HTML file and needs no build step. A hosted copy of the client-side application remains inspectable in the browser. The first commit does not publish a public site; deployment and access settings are a separate step.
+The app is a standalone browser-side HTML file and needs no build step. A hosted copy of the client-side application remains inspectable in the browser. The repository is ready for GitHub Pages deployment from the root of the main branch. Availability of a public site depends on GitHub Pages configuration.
 
 ## Development
 
