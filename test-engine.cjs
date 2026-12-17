@@ -39,8 +39,9 @@ const api=ctx.test;
 const get=id=>registry.get(id);
 // Grouping tests inspect actual parent chains and original controls after rebuilding.
 function within(id,area){let node=get(id);while(node){if(node.id===area)return true;node=node.parentElement}return false}
-assert.equal(get('fields').children.length,7);
+assert.equal(get('fields').children.length,8);
 for(const[id,area]of Object.entries({
+ nhImage:'nhTools',nhGenesis:'nhTools',
  v_balance:'nhAreaCreative',v_engine:'nhAreaCreative',moodSummary:'nhAreaCreative',
  v_azimuth:'nhAreaComposition',v_ratio:'nhAreaComposition',nhOutputFormat:'nhAreaComposition',nhCompositionPreview:'nhAreaComposition',v_articulation:'nhAreaComposition',
  v_world:'nhAreaTypography',v_textmode:'nhAreaTypography',nhFontMode:'nhAreaTypography',
@@ -130,6 +131,10 @@ const overridePattern=/MANDATORY CHARACTER REFERENCE OVERRIDE — ALWAYS ACTIVE/
 const fallbackPattern=/Environment\/typography-only fallback: only when no character reference is supplied and no character is otherwise requested/;
 function checkReferenceOverride(prompt,expectFallback=true){
  assert.match(prompt,overridePattern);
+ assert.equal(prompt.split('MATERIAL INTEGRITY — Dynamic reflections.').length-1,1);
+ assert.match(prompt,/visibly reflect the current scene/);
+ assert.match(prompt,/Never copy sample reflections or invent faces/);
+ assert.doesNotMatch(prompt,/\bReflections optional/i);
  assert.match(prompt,/include every distinct referenced character exactly once/);
  assert.match(prompt,/glyph\/typography specimens are not characters/);
  assert.match(prompt,/Only a separate, explicit instruction from the user for the current generation to exclude a supplied identity/);
