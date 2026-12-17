@@ -33,7 +33,7 @@ const ctx=vm.createContext({document:doc,window:win,console,location:{hash:'',hr
 function run(src){return vm.runInContext(src,ctx)}
 run(source);
 run(fs.readFileSync('catalog.js','utf8'));
-let ext=fs.readFileSync('convergence.js','utf8').replace(/\}\)\(\);\s*$/, 'globalThis.test={output,configuration,restore,addInfluence,applyPreset,state:()=>state,activeInfluences,warnings,referenceContract,selectionExport,catalog,renderExpansion};})();');
+let ext=fs.readFileSync('convergence.js','utf8').replace(/\}\)\(\);\s*$/, 'globalThis.test={output,configuration,restore,addInfluence,applyPreset,state:()=>state,activeInfluences,warnings,referenceContract,selectionExport,optimizedRules,optimizedSelection,revisedBlock,catalog,renderExpansion};})();');
 run(ext);
 const api=ctx.test;
 const get=id=>registry.get(id);
@@ -136,7 +136,7 @@ function checkReferenceOverride(prompt,expectFallback=true){
  assert.doesNotMatch(prompt,/This is an environment\/typography-only composition: no character is required/);
  if(expectFallback){assert.match(prompt,fallbackPattern);assert.ok(prompt.search(overridePattern)<prompt.search(fallbackPattern),'reference override must precede fallback')}
 }
-for(const format of ['Full master','Model-adaptive','Modular','Selection only','Legacy Alpha 2f']){
+for(const format of ['Full master','Optimized master','Model-adaptive','Modular','Selection only','Legacy Alpha 2f']){
  api.state().format=format;
  for(const language of ['Expert','Accessible']){
   api.state().language=language;
@@ -153,4 +153,112 @@ api.state().reference='Use supplied references if available';api.state().format=
 checkReferenceOverride(api.output(),false);assert.doesNotMatch(api.output(),fallbackPattern);
 api.state().reference=priorReference;api.state().format=priorFormat;api.state().language=priorLanguage;api.state().model=priorModel;
 console.log('PASS: character-reference precedence in every prompt format, language and target model; conditional environment-only fallback and selection export.');
+
+// Optimized master is additive: detailed safeguards and settings must not disappear.
+run('reset();render()');
+assert.equal(api.state().format,'Full master','existing default is unchanged');
+const baselineFull=api.output();
+api.state().format='Optimized master';
+const baselineOptimized=api.output();
+assert.match(baselineOptimized,/ALPHA 3.0 \/ OPTIMIZED MASTER/);
+assert.equal(baselineOptimized.match(/MANDATORY CHARACTER REFERENCE OVERRIDE — ALWAYS ACTIVE/g).length,1);
+assert.ok(baselineOptimized.length<baselineFull.length*.65,'default optimized prompt should be substantially shorter');
+console.log('Default export characters: full='+baselineFull.length+', optimized='+baselineOptimized.length+', reduction='+Math.round((1-baselineOptimized.length/baselineFull.length)*100)+'%');
+for(const phrase of [
+ 'MANDATORY ANATOMICAL INTEGRITY / VISIBILITY LOCK','UNIVERSAL BODY-LOCAL ANCHOR AND MOTION SYSTEM',
+ 'BILATERAL ROOT INTEGRITY','SCAPULAR / DORSAL UPPER-THORAX ANCHORS','MATERIAL- AND MOMENTUM-DRIVEN MOTION',
+ 'REFERENCE POSE DECOUPLING','changing camera/body angle alone is not a fresh pose','separately distinguishable and traceable',
+ 'MANDATORY EQUIPMENT CONTACT / GRIP INTEGRITY LOCK','KINEMATIC CHAIN','SHIELDS AND BARRIERS',
+ 'grasp/brace stays on its rear face','never penetration','Two-handed items need two valid distinct contacts',
+ 'CAST SCALE (independent of Patriotism)','Small squads (3–5 per faction)','Battlefield squads (6–12 per faction)',
+ 'EXACT: reproduce user wording exactly','never render the word RANDOM','INDEPENDENT WORLD DESIGN / DIVERSITY',
+ 'PLACEMENT FIRST / CAMERA / CHARACTER BEHAVIOR','Do not assume rocky ground','MOOD STABILIZER'
+])assert.ok(baselineOptimized.includes(phrase),'missing optimized rule: '+phrase);
+api.state().format='Full master';
+assert.equal(api.output(),baselineFull,'switching export must not modify Full master');
+api.state().format='Optimized master';
+// Each meaningful selection row, including its original whitespace and spelling, must survive the compiler.
+function checkSelectionRows(prompt){
+ const selected=api.revisedBlock().split('\n');
+ const removed=selected.filter(x=>!api.optimizedSelection().split('\n').includes(x));
+ assert.equal(removed.length,3);
+ assert.ok(removed.every(x=>/^(Universal body-local anchor and motion system|Reference pose decoupling|Equipment contact \/ grip integrity lock): ALWAYS ACTIVE/.test(x)));
+ for(const row of api.optimizedSelection().split('\n'))assert.ok(prompt.includes(row),'missing selection row: '+row);
+}
+checkSelectionRows(baselineOptimized);
+// Preserve explicit text, custom mood, multi-font roles, ratio, art influence and fictional casting.
+run('vals.textmode="EXACT";vals.exact=["The \\"Last\\" Frame\\nNever Alone","Briar & Cellion"];loadMoods({"Fatalism":50,"Unexpected tenderness":72});vals.cx=37;vals.cy=57;vals.tx=62;vals.ty=76;vals.world=5;vals.position=75;vals.cw=55;vals.tw=65;vals.ct=40;vals.cc=35;vals.azimuth=183;vals.inclination=-12;vals.distance=42;vals.country=[{name:"USA",association:"lead"},{name:"Japan",association:"opponent"}];vals.relationship="Foes / hostile opposition";vals.castScale="Small squads (3–5 per faction)";vals.hue="Red";vals.animeStyle="Manga ink";vals.animeStrength=80');
+api.state().formatPreset='Instagram portrait';api.state().fontMode='Individual font roles';
+api.state().fonts=[{label:'Kell',role:'Displayed glyphs / fidelity'},{label:'Cellion',role:'Structural geometry'}];
+api.state().era='World War I';api.state().eraMode='Historical fantasy';
+api.addInfluence([...api.catalog.values()].find(r=>r.name==='Biomechanical nightmare'),86);
+api.addInfluence(api.catalog.get('Media and techniques/Happy Little Landscapes'),50);
+api.state().reference='No character (environment / typography only)';
+const before=JSON.stringify(api.configuration());
+const explicit=api.output();
+assert.equal(JSON.stringify(api.configuration()),before,'export is read-only');
+checkSelectionRows(explicit);
+assert.match(explicit,/Exact display blocks: \["The \\"Last\\" Frame\\nNever Alone","Briar & Cellion"\]/);
+assert.match(explicit,/Mood stabilizer: \{"Fatalism":50,"Unexpected tenderness":72\}/);
+assert.match(explicit,/Aspect ratio: 4:5/);
+assert.match(explicit,/1080 × 1350/);
+assert.match(explicit,/Biomechanical nightmare 86%/);
+assert.match(explicit,/Glyph reference 1 \(Kell\) → Displayed glyphs \/ fidelity/);
+assert.match(explicit,/Glyph reference 2 \(Cellion\) → Structural geometry/);
+checkReferenceOverride(explicit);
+const masterSource=run('MASTER');
+const lineByPrefix=prefix=>masterSource.split('\n').find(x=>x.startsWith(prefix));
+const canonicalPatriot=masterSource.slice(masterSource.indexOf('07A — PATRIOTIC MODULE (OPTIONAL)'),masterSource.indexOf('08 — VISUAL QUALITY AND FINAL CHECK')).trim();
+let scenarios=0,fullyEnabled=null;
+for(const engine of ['Narrative symbolic','Conceptual experiment'])
+for(const dystopia of ['Off','On'])
+for(const noir of ['Off','On'])
+for(const color of ['Strict monochrome','Selective hue retention'])
+for(const wardrobe of ['Off','Partial','Full'])
+for(const anime of ['Off','On'])
+for(const patriot of ['Off','On']){
+ const values={engine,dystopia,noir,color,wardrobe,anime,patriot};
+ run('Object.assign(vals,'+JSON.stringify(values)+')');
+ api.state().format='Optimized master';
+ const prompt=api.output();
+ assert.match(prompt,/OPTIMIZED MASTER/);
+ checkSelectionRows(prompt);
+ checkReferenceOverride(prompt);
+ assert.equal(prompt.includes(lineByPrefix('Default engine: NARRATIVE SYMBOLIC')),engine==='Narrative symbolic');
+ assert.equal(prompt.includes(lineByPrefix('Alternative engine: CONCEPTUAL EXPERIMENT')),engine==='Conceptual experiment');
+ assert.equal(prompt.includes(lineByPrefix('Default: CINEMATIC TYPOGRAPHIC')),dystopia==='On');
+ assert.equal(prompt.includes(lineByPrefix('NOIR (only when selected)')),noir==='On');
+ assert.equal(prompt.includes(lineByPrefix('NOIR COLOR MODE — STRICT MONOCHROME')),noir==='On'&&color==='Strict monochrome');
+ assert.equal(prompt.includes(lineByPrefix('NOIR COLOR MODE — SELECTIVE HUE RETENTION')),noir==='On'&&color==='Selective hue retention');
+ assert.equal(prompt.includes(lineByPrefix('WARDROBE TRANSLATION (only when selected)')),wardrobe!=='Off');
+ assert.equal(prompt.includes(lineByPrefix('ANIME MODULE (only when selected)')),anime==='On');
+ assert.equal(prompt.includes(lineByPrefix('ANIME STYLE:')),anime==='On');
+ assert.equal(prompt.includes(canonicalPatriot),patriot==='On');
+ assert.equal(prompt.includes('HISTORICAL WARFARE ERA: World War I'),patriot==='On');
+ if(patriot==='On')assert.match(prompt,/Homeland cast completion: preserve all supplied identities once/);
+ api.state().format='Full master';
+ const full=api.output();
+ assert.ok(prompt.length<full.length,'optimized should be shorter even with every module enabled');
+ if(dystopia==='On'&&noir==='On'&&color==='Selective hue retention'&&wardrobe==='Full'&&anime==='On'&&patriot==='On'&&engine==='Conceptual experiment')fullyEnabled={full:full.length,optimized:prompt.length};
+ scenarios++;
+}
+console.log('All-enabled example characters: full='+fullyEnabled.full+', optimized='+fullyEnabled.optimized+', reduction='+Math.round((1-fullyEnabled.optimized/fullyEnabled.full)*100)+'%');
+console.log('PASS: '+scenarios+' style/engine combinations preserve applicable canonical instructions, selections and reference safeguards.');
+api.state().format='Optimized master';
+run('vals.patriot="On";vals.patriotCast="Scene symbolism only"');
+assert.match(api.output(),/Patriotic cast: Scene symbolism only/);
+assert.doesNotMatch(api.output(),/Homeland cast completion: preserve all supplied identities once/);
+assert.match(api.output(),/In Scene symbolism only mode, do not automatically create homeland-specific characters/);
+const optimizedConfig=JSON.parse(JSON.stringify(api.configuration()));
+api.restore(optimizedConfig);assert.equal(api.state().format,'Optimized master');assert.deepEqual(JSON.parse(JSON.stringify(api.configuration())),optimizedConfig);
+assert.equal(get('nhExport').value,'Optimized master');
+assert.ok(get('nhExport').children.some(x=>x.value==='Optimized master'));
+// Source-drift fail-safe: a future edit to a compressed section must not be stripped.
+const altered=masterSource.replace('Before staging, derive a private inventory','FUTURE UNIQUE ANATOMY RULE. Before staging, derive a private inventory');
+assert.match(api.optimizedRules(altered),/FUTURE UNIQUE ANATOMY RULE/);
+const alteredOptional=masterSource.replace('NOIR (only when selected):','NOIR (only when selected): FUTURE UNIQUE COLOR RULE.');
+assert.match(api.optimizedRules(alteredOptional),/FUTURE UNIQUE COLOR RULE/);
+assert.equal(api.optimizedRules(masterSource.replace('02A —','NEW SECTION —')),null);
+console.log('PASS: optimized export preserves full master, explicit text, mood, anchors, font roles, creative influences, source-drift fallback and saved configuration.');
+
 console.log('PASS: original and extension scripts executed, core/legacy output, presets, module toggle, aspect, era, warning, JSON roundtrip, legacy parse, accessible and modular exports, multi-font roles, grouped layout, open-state persistence, scroll/focus restoration.');

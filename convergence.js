@@ -10,7 +10,7 @@ const profiles={
 const eras=['Unspecified (original Alpha behavior)','Independent RANDOM','Ancient warfare','Classical antiquity','Early medieval','Crusades-era medieval','Feudal Japan','Late medieval','Renaissance','Age of Sail','Colonial era','American Revolution','Napoleonic era','American Civil War','World War I','World War II','Korean War era','Vietnam War era','Cold War','Modern era','Near future','Far future','Alternate history'];
 const interpretations=['Historically grounded','Historical fantasy','Alternate history','Cross-era fusion'];
 const models=['Universal','GPT-Image / ChatGPT','Grok','Gemini','FLUX','Midjourney','Stable Diffusion','Ideogram'];
-const formats=['Full master','Model-adaptive','Modular','Selection only','JSON configuration','Legacy Alpha 2f'];
+const formats=['Full master','Optimized master','Model-adaptive','Modular','Selection only','JSON configuration','Legacy Alpha 2f'];
 const referenceModes=['Use supplied references if available','Existing identity (reference required if unknown)','Create original characters (no sheet required)','No character (environment / typography only)'];
 const fontModes=['Automatic fusion','Individual font roles'];
 const fontRoles=['All properties','Displayed glyphs / fidelity','Structural geometry','Surface materials','Color palette','Cultural motifs','Symbolic meaning','Atmosphere','Organic shapes','Mechanical forms','Spatial perspective'];
@@ -93,6 +93,83 @@ function compactSelection(){
 function selectionExport(){
  return isLegacy()?CHARACTER_REFERENCE_OVERRIDE+'\n\n'+original.block():referenceContract()+'\n\n'+revisedBlock();
 }
+
+// Optimized master is a configuration-specific compiler, not a replacement for MASTER.
+// Keep every unmodified section verbatim. If a source section is revised later, fail
+// safely to its canonical wording instead of silently applying an outdated compression.
+const OPTIMIZED_REWRITES={
+  "02A": {
+    "source": "12002:92e34ea6",
+    "text": "02A — MANDATORY ANATOMICAL INTEGRITY / VISIBILITY LOCK\nAlways active for each identity regardless of species, body plan, costume, style, action, camera or ensemble; never randomized. Privately inventory all intrinsic anatomy, rigid/articulated/flexible extensions, implants, mechanics, garments, armor, wearable/mounted equipment and other attachments from supplied views (invent anatomy only for authorized originals). For every structure record count, body-local laterality, root/parent region, position, spacing, relative proportions, materials, joint/mount geometry, supported movement and true structural asymmetry. Distinguish intrinsic anatomy, removable equipment and decorative motifs; repeated/reflected views are not extra structures. Preserve the entire reference body plan, materials (including biomechanical anatomy), matching pairs and asymmetry. Never impose humanoid or bilateral anatomy, mirror asymmetric traits, or invent, omit, fuse, detach, duplicate, relocate or arbitrarily truncate structures.\n\nUNIVERSAL BODY-LOCAL ANCHOR AND MOTION SYSTEM — ALWAYS ACTIVE: Resolve skeleton/chassis, spine/central axis, torso posture, rotation, action, momentum and local axes first. Map each structure to its true anatomical or mechanical mount in that parent's coordinates, including nested mounts on armor/other appendages; inherit the parent's translation, rotation, scale and movement, then project all through the same perspective. Roots, count, laterality and construction are invariant; only supported local joints/mount motion varies. Repositionable gear may use a reference-supported or expressly authorized mount, never an improvised relocation to aid visibility. Preserve coherent joint alignment, perspective, foreshortening and depth.\n\nBILATERAL ROOT INTEGRITY: Keep each left/right structure on its own body-local side of the spine or equivalent parent axis, with separate traceable roots. Left/right are not screen coordinates; both may project to one screen side if their actual roots and continuity remain distinguishable. Never share, cross, swap, detach or move both roots to one anatomical side. Apply equivalent reference-specific rules to central, radial, multi-root or asymmetric construction without forcing symmetry. SCAPULAR / DORSAL UPPER-THORAX ANCHORS: Any shoulder-blade-mounted wing, fin, back limb or equipment retains its true single, paired or multipoint dorsal mount relative to the scapulae, thoracic spine and ribcage, following thorax rotation/inclination. A bilateral pair has separate left and right scapular-region roots beside the spine, never at neck, shoulder tips, arms, waist or clothing unless explicitly reference-supported. Humanoid angel wings preserve their individual bone/joint/feather direction and sweep/fold through their joint chains. Do not assume all back attachments are wings or all species have human scapulae.\n\nMATERIAL- AND MOMENTUM-DRIVEN MOTION: Rigid/fused structures retain parent-local mounting geometry and orientation; supported joints articulate independently within actual axes and limits; flexible material bends, drapes, trails or deforms with attachment and contact. Derive motion relative to parent posture/axis, travel, acceleration, rotation, balance, inertia, gravity and airflow; trail, sweep, brace, flare, counterbalance or fold only as construction permits. Never invent joints, force a rigid structure to move or alter a root to obtain a pose.\n\nREFERENCE POSE DECOUPLING — ALWAYS ACTIVE: References establish invariant morphology, structure, count, laterality, roots, proportions, materials, joint topology and actual asymmetry, not temporary articulation, spread, elevation, sweep, fold, curvature, angles, carriage, pose symmetry or silhouette. Repeated posture does not prove rigidity. Resolve new body pose/action first; map roots; apply supplied Appendage articulation and Paired appendage coordination independently (otherwise independently sample both); choose each movable structure's own compatible local angles and deformation, including articulated worn gear. Matched motion still preserves separate origins and real asymmetry. Rigid structures keep geometry; ignore incompatible tendencies or choose compatible movement. Check the proposed articulation against reference in body-local coordinates: changing camera/body angle alone is not a fresh pose. If copied signature articulation, resample/choose materially different feasible angles unless that exact pose is requested; if anatomy/action/contact limits change, choose the closest feasible distinct pose. No default raised/spread/mirrored fan.\n\nVISIBILITY AND STAGING: Before composition trace every identity-defining structure from its correct root through its visible extent, checking origin, count, side, mount, joints, perspective, overlap, depth and motion. Paired wings, horns, extra limbs etc. must be separately distinguishable and traceable, including when folded/foreshortened or partially overlapping. Ordinary body parts may naturally occlude/crop; no forced full-body lineup or symmetry. Never substitute darkness, typography, wardrobe, scenery, other characters, extreme perspective or off-frame placement for required anatomy. If pose, camera/anchor, lens, crop, lighting or surroundings conflict, first adjust local articulation, body orientation, contact/overlap, lighting or staging; minimally widen or move camera/anchor only as necessary. No default centered frontal pose, wide shot or spread/reference wings; extreme close-up only if required anatomy remains verifiable. Validate every identity separately; never borrow or merge anatomy between characters. Surrealism, dystopia, noir, effects and wardrobe cannot erase, replace, multiply or deform intrinsic anatomy/materials; only a specifically authorized anatomical transformation may do so. Let impossibility affect world, typography or interaction instead. No printed inventory or validation report."
+  },
+  "02B": {
+    "source": "4470:e625a527",
+    "text": "02B — MANDATORY EQUIPMENT CONTACT / GRIP INTEGRITY LOCK\nAlways active, not randomized, for every item and interaction; distinguish equipment from intrinsic anatomy. Before staging, map support mode (handheld/ two-handed/ limb-mounted/ body-mounted/ suspended/ independently floating/ magically projected), actual parent, body-local side, handedness, functional grip/strap/socket/emission point, relative orientation and contact surfaces. Use reference support first; if hidden, choose simplest physically/magically coherent reference-compatible support. Only explicitly independent items may float freely; never invent physical hardware on explicitly immaterial projections. Do not infer handedness from screen position.\n\nKINEMATIC CHAIN: Solve torso, shoulder/root, upper limb, elbow, forearm, wrist and digits continuously together with object's relative contact frame before camera, typography or world effects; gear inherits supporting limb translation and rotation. Keep anatomical digits, palm placement, wrist angle, grip axis, contact and force coherent. No floating, intersecting, reversed, duplicate, fused or dislocated hands/items, hands merely near objects, extra hands, or incompatible simultaneous actions from occupied hands. Two-handed items need two valid distinct contacts. Use the actual usable contact region of swords, tools, staffs, instruments, firearms, reins, handles, props and nonhuman/mechanical graspers, preserving construction; no generic fist or inappropriate surface.\n\nSHIELDS AND BARRIERS: Determine actual center-grip, forearm strap, arm projection or explicitly independent support. A held shield's outward/distal protective face stays in front of the supporting hand/forearm; grasp/brace stays on its rear face, following wrist and forearm. The center follows the grip/mount/emission origin. Preserve its rim, size, emblem and front/back orientation; no fist through face, unsupported rim grip, reversed shield or detached shield to expose hand. A translucent energy shield shows correct depth with hand behind the luminous plane and coherent local energy emission, never penetration. Projected barriers remain in front of the mapped source as the limb moves unless reference explicitly makes them independent. A lowered, edge-on or extended shield still follows its valid contact frame.\n\nCONTACT AND OCCLUSION CHECK: Trace item through support to body; verify side, grip/emission, front/back layering, joint angles, visible digit count, orientation, force and assembled silhouette. A shield or other object may naturally hide the grip; show enough rear-side wrist/forearm continuity, overlap or source emission to explain it, not a hand through the face. If action, articulation, camera or positioning conflicts, restage limb and item together then minimally adjust framing/action. Never break grip, change handedness or relocate support to make it visible. Surrealism, randomization, pose decoupling and style are subordinate. No printed maps or checks."
+  },
+  "02C": {
+    "source": "4663:0acddc7c",
+    "text": "02C — ENSEMBLE RELATIONSHIPS / ACTION DIRECTION\nFriend / foe defines fictional interaction, never real nationality, identity, morality or political alignment. Independent RANDOM resolves from story. Friends / allies = coordinated support/teamwork/shared purpose; friendly rivals = reciprocal competition without inherent hostility; foes = opposed goals/defensive or confrontational physical or symbolic action; uneasy alliance = cooperation with conflicting motives; protective / rescue = one visibly assists/protects another; neutral strangers = independent/uncertain intent; mixed factions = compatible varied relationships, honoring explicit team associations without invented nationality. Same homelands can oppose and different homelands cooperate; no real population is an enemy or inherently superior.\n\nAction intensity independently ranges 0–100: stillness/aftermath/tension → subtle motion → engagement/pursuit/defense/struggle/competition → dramatic coordinated or opposing movement, momentum, impact and environmental consequences. Honor selected mood, relationship, narrative and species; high intensity does not force violence, generic battle poses, extra cast or combat scenery. Character / Character interaction controls reciprocal ensemble intensity, not alignment/combat. Resolve individual intentions, body-local pose/contact, viewpoint, readable silhouette and mutual interaction before staging; world/type consequences cannot erase anatomy or break grip. For a genuinely lone intended character, an implied counterpart is allowed only with Individual characters and no active Auto-create missing characters patriotic casting. Whenever a counterpart is required by automatic patriotic casting, squad scale or explicit story/cast, show them visibly embodied, recognizable and reciprocally engaged; never substitute off-frame presence, architecture, objects, typography, national symbols or anonymous silhouettes. No printed labels for relationship, faction or controls.\n\nCAST SCALE (independent of Patriotism): Individual characters does not request squads. Small squads (3–5 per faction) or Battlefield squads (6–12 per faction) specify approximate visible distinct members per active fictional faction, not exact rendered head counts. Include each supplied character once as a recognizable lead/member. Create distinct original missing members without requesting sheets; use story, theme, style and explicit homeland/team associations, varying roles, faces, silhouettes, attire and supported equipment. No cloned soldiers or arbitrary extra named leads. Foes/rivals require physically present separate interacting sides even if only one is referenced; allies may form a single or cooperating squads; protectors and protected visible; mixed factions honor assignments/story. At higher action show intelligible movement, formations, depth and reciprocal confrontation in one comic-ready unified image, not automatically panels; at low action use standoff, assembly, aftermath, rescue or preparation. Frame to show required factions, interactions, lead anatomy and equipment; never replace cast with landscape/architecture. Fictional relationships do not imply real-world conflicts."
+  },
+  "08": {
+    "source": "2413:9d805ca4",
+    "text": "08 — VISUAL QUALITY AND FINAL CHECK\nUltra-high detail is precise anatomy, materials and cinematic optical coherence, not mandatory clutter. Use emotionally motivated lighting/depth, preserve defining details even in shadow; reflections optional and coherent unless deliberately surreal. Privately verify every intended identity and required participant/faction is embodied; inventory/count/laterality, root maps including separate scapular mounts, fresh body-local articulation, individual visibility, material/momentum motion, supported grips/emission, shield depth and handedness; correct relationship/action, homeland assignments without invented nationality; unmistakable narrative surrealism, anchors/perspective and actual aspect; legible integrated glyphs/exact wording; active noir hue/mono, anime substyle, period wardrobe and other selected influences without altering identity; no gratuitous repetition, labels, watermarks or sheets. Explicit settings outrank automatic choices except mandatory identity, anatomy, visibility, text, color and equipment integrity; make the smallest necessary adjustment. These are creative targets, not guarantees. Produce only the original unified image, no report."
+  }
+};
+const OPTIMIZED_CONDITIONAL_SOURCES={"03":"2248:aeb95540","07":"5877:77e52481","07A":"8249:457fe58d"};
+const DUPLICATE_LOCK_ROWS=new Set(['841:4fd57bc9','448:2ce951d6','886:cdf3d7af']);
+function sourceFingerprint(text){
+ let hash=2166136261;
+ for(let i=0;i<text.length;i++)hash=Math.imul(hash^text.charCodeAt(i),16777619)>>>0;
+ return text.length+':'+hash.toString(16).padStart(8,'0');
+}
+function optimizedSelection(selection=revisedBlock()){
+ // Never drop user values, JSON text, new settings, or changed safeguards.
+ // Only suppress the three exact duplicate instructions reproduced in sections 02A/02B.
+ return selection.split('\n').filter(line=>!DUPLICATE_LOCK_ROWS.has(sourceFingerprint(line))).join('\n');
+}
+function optimizedRules(source=MASTER,values=vals){
+ const end=/\nEND ALPHA 2f\s*$/;
+ if(!end.test(source))return null;
+ const pieces=source.replace(end,'').split(/\n(?=\d{2}[A-Z]? — )/);
+ // Unrecognized preamble or missing section? Keep the entire master rather than guessing.
+ if(sourceFingerprint(pieces.shift().trim())!=='1278:b6fc9570')return null;
+ const expected=['00','01','01A','02','02A','02B','02C','03','04','05','06','07','07A','08'];
+ const ids=pieces.map(section=>section.match(/^(\d{2}[A-Z]?) — /)?.[1]);
+ if(ids.join('|')!==expected.join('|'))return null;
+ return pieces.map((raw,i)=>{
+  const section=raw.trim(),id=ids[i],fingerprint=sourceFingerprint(section);
+  const rewrite=OPTIMIZED_REWRITES[id];
+  if(rewrite)return fingerprint===rewrite.source?rewrite.text:section;
+  if(OPTIMIZED_CONDITIONAL_SOURCES[id]!==fingerprint)return section;
+  const lines=section.split('\n').filter(Boolean);
+  if(id==='03'){
+   // The narrative and conceptual instructions are mutually exclusive.
+   const engine=values.engine;
+   return engine==='Narrative symbolic'?[lines[0],lines[1]].join('\n'):engine==='Conceptual experiment'?[lines[0],lines[2]].join('\n'):section;
+  }
+  if(id==='07'){
+   // Copy the canonical instructions for active modules, including the selected Noir color mode.
+   // Keep an unknown future value safe by returning the complete canonical section.
+   if(!['On','Off'].includes(values.dystopia)||!['On','Off'].includes(values.noir)||!['On','Off'].includes(values.anime)||!['Off','Partial','Full'].includes(values.wardrobe)||!['Strict monochrome','Selective hue retention'].includes(values.color))return section;
+   const out=[lines[0],values.dystopia==='On'?lines[1]:'Default: CINEMATIC TYPOGRAPHIC, expressive cinematic storytelling and symbolic surrealism as above.'];
+   if(values.noir==='On')out.push(lines[2],values.color==='Strict monochrome'?lines[3]:lines[4]);
+   if(values.wardrobe!=='Off')out.push(lines[5]);
+   if(values.anime==='On')out.push(...lines.slice(6));
+   return out.join('\n');
+  }
+  if(id==='07A'){
+   if(values.patriot!=='Off')return section;
+   return lines[0]+'\n'+lines[1]+' If separately requested in this generation, use only explicitly supplied homeland themes; ask “Which country or homeland should this artwork represent?” if missing. Honor scene-only versus cast associations; use distinct visible fictional participants where required, preserve supplied identities once, never infer nationality or real-world hostility, and respect all other constraints.';
+  }
+  return section;
+ }).join('\n\n');
+}
+function optimizedMaster(selection,contract){
+ const rules=optimizedRules();
+ if(rules===null)return null;
+ return 'NARRATIVE HALLUCINATIONS — ALPHA 3.0 / OPTIMIZED MASTER\n'+contract+'\n\n'+optimizedSelection(selection)+'\n\n'+rules+'\nEND ALPHA 3.0 — OPTIMIZED MASTER';
+}
+
 function output(){
  if(isLegacy())return original.block()+'\n\n'+MASTER;
  if(state.format==='JSON configuration')return JSON.stringify(configuration(),null,2);
@@ -100,6 +177,7 @@ function output(){
  const contract=referenceContract();
  const selection=revisedBlock();
  if(state.format==='Selection only')return selectionExport();
+ if(state.format==='Optimized master')return optimizedMaster(selection,contract)||('NARRATIVE HALLUCINATIONS — ALPHA 3.0 / CREATIVE CONVERGENCE\n'+contract+'\n'+CORE_LOCKS+'\n\n'+selection+'\n\n'+MASTER);
  const preamble='NARRATIVE HALLUCINATIONS — ALPHA 3.0 / CREATIVE CONVERGENCE\nCreate one original unified image. Generate directly when essential inputs are available. Do not print settings or analysis in the art.\n'+contract+'\n'+locksText;
  if(state.format==='Full master'&&state.language==='Expert'){
  return preamble+'\n\n'+selection+'\n\n'+MASTER
@@ -388,9 +466,9 @@ function renderExpansionContents(previousDetails){
  ]),el('p',{class:'nh-help',text:'Choose a starting point, then adjust any creative influences. The app builds prompts locally; you generate images in your chosen model.'})]);
  const exports=el('section',{},[el('h2',{text:'Export & compatibility'}),el('div',{class:'nh-option-grid'},[
  labelSelect('nhModel','Target model','Select a qualitative instruction format and reference guidance. Adapters are experimental and do not guarantee model compliance.',models,state.model,v=>set('model',v)),
- labelSelect('nhLanguage','Prompt language','Accessible uses clear compressed anatomy instructions; Expert retains detailed terminology. Neither removes the critical safeguards.',['Accessible','Expert'],state.language,v=>set('language',v)),
- labelSelect('nhExport','Export structure','Full master keeps the long original rules in Expert language. Model-adaptive and Modular are compact. Selection and JSON are configuration exports. Legacy is the exact original 2f prompt.',formats,state.format,v=>set('format',v))
- ]),el('p',{class:'nh-help',text:'Percentages are qualitative direction, not guarantees. For shorter exports, select Model-adaptive or Accessible language.'})]);
+ labelSelect('nhLanguage','Prompt language','Accessible uses clear compressed anatomy instructions; Expert retains detailed terminology. Neither removes the critical safeguards. Optimized master uses one consolidated comprehensive wording in both languages.',['Accessible','Expert'],state.language,v=>set('language',v)),
+ labelSelect('nhExport','Export structure','Full master keeps the long original rules in Expert language. Optimized master consolidates repeated rules and includes applicable modules while preserving all selected settings and detailed safeguards. Model-adaptive and Modular are compact. Selection and JSON are configuration exports. Legacy retains the original 2f structure.',formats,state.format,v=>set('format',v))
+ ]),el('p',{class:'nh-help',text:'Percentages are qualitative direction, not guarantees. Try Optimized master for a shorter comprehensive prompt; Full master remains unchanged. Re-export if you activate a previously disabled module.'})]);
  root.append(quick);
  const jumps=areas.map(([id,title])=>btn(title,()=>{const area=$(id);if(area){area.open=true;area.scrollIntoView({behavior:'smooth',block:'start'})}},'Jump to '+title));
  root.append(el('div',{class:'nh-heading'},[el('h2',{text:'Creative workspace'}),el('span',{class:'nh-count',id:'nhActiveCount'})]),el('nav',{class:'nh-area-nav','aria-label':'Creative workspace sections'},jumps));
