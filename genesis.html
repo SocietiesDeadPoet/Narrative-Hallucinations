@@ -1,0 +1,517 @@
+<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Character Genesis · Narrative Hallucinations</title><style>
+*{box-sizing:border-box}body{margin:0;background:#111319;color:#e9e9ed;font:15px system-ui}main{max-width:1100px;margin:auto;padding:28px 20px 64px}h1{margin:0;font-size:29px}p,small{color:#aab0bf}h2{font-size:17px;margin:24px 0 12px}section{background:#191c24;border:1px solid #333846;border-radius:12px;padding:16px;margin:14px 0}.toolbar{display:flex;gap:8px;flex-wrap:wrap;position:sticky;top:0;background:#111319ed;padding:12px 0;z-index:2}button,select,input,textarea{font:inherit;background:#222733;color:#f0f0f5;border:1px solid #464e60;border-radius:6px;padding:8px}button{cursor:pointer}button:hover{background:#37435b}button:disabled{opacity:.4;cursor:default}.primary{background:#365d9b} .field{display:grid;grid-template-columns:minmax(160px,1.2fr) minmax(140px,1.4fr) 48px 48px;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid #2c303b}.field:last-child{border:0}.rangebox{display:flex;gap:8px;align-items:center}.rangebox input{min-width:0;flex:1;padding:0}.rangebox output{min-width:62px;text-align:right;font-variant-numeric:tabular-nums}select,input[type=text]{width:100%}textarea{width:100%;height:250px;resize:vertical;font:12px ui-monospace,monospace;line-height:1.5}.text-editor{border-bottom:1px solid #2c303b;padding:12px 0;display:grid;gap:10px}.text-editor>p{margin:0;font-size:13px}.text-editor .text-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center}.text-item label{font-weight:600}.text-item textarea{grid-column:1/-1;height:88px;min-height:66px;font:15px system-ui;line-height:1.5}.text-editor .add-text{justify-self:start}.text-editor.disabled{opacity:.45}.text-editor[hidden]{display:none}.mood-help{margin:0 0 12px;font-size:13px}.mood-grid{display:grid;gap:8px}.mood-row{display:grid;grid-template-columns:25px minmax(180px,1.5fr) minmax(110px,1fr) 45px auto auto;gap:8px;align-items:center;min-width:0;padding:10px 0;border-bottom:1px solid #2c303b}.mood-row input[type=checkbox]{margin:0;accent-color:#789ee1;justify-self:center}.mood-row select{min-width:0;width:100%}.mood-row input[type=range]{width:100%;min-width:0;padding:0;accent-color:#789ee1}.mood-row output{font-variant-numeric:tabular-nums;text-align:right}.mood-row.inactive input[type=range],.mood-row.inactive output{opacity:.36}.mood-row button{font-size:13px;white-space:nowrap}.mood-custom{grid-column:2/-1;display:flex;align-items:center;gap:8px}.mood-custom label{flex:none;font-size:13px}.mood-custom input{flex:1;min-width:0}.mood-summary{margin:12px 0 8px;font-size:13px;color:#a8d1b7}.mood-actions{display:flex;flex-wrap:wrap;gap:8px}.mood-actions button{font-size:13px}@media(max-width:600px){.mood-row{grid-template-columns:25px minmax(0,1fr) 45px auto;gap:6px}.mood-row select{grid-column:2/-1}.mood-row input[type=range]{grid-column:1/3}.mood-row output{grid-column:3}.mood-row .mood-remove{grid-column:4}.mood-row .mood-dice{grid-column:2/4;justify-self:start}.mood-custom{grid-column:1/-1;flex-direction:column;align-items:stretch;gap:4px}}#status{min-height:24px;color:#a8d1b7}.disabled{opacity:.45}.field button{padding:8px 2px}.map{display:flex;gap:12px;flex-wrap:wrap}.preview{width:260px;max-width:100%;aspect-ratio:16/9;background:#111319;border:1px solid #596478;position:relative;border-radius:5px;overflow:hidden}.dot{position:absolute;transform:translate(-50%,-50%);border-radius:50%;padding:3px 6px;font-size:11px;background:#b85967;color:white;white-space:nowrap}.type{background:#426fb1}@media(max-width:550px){.field{grid-template-columns:1fr 44px 44px}.field label{grid-column:1/-1}main{padding:16px 12px}}
+.country-editor{display:grid;gap:10px;padding:12px 0;border-bottom:1px solid #2c303b}.country-editor>p{font-size:13px;margin:0}.country-entry{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:8px;align-items:end}.country-entry label{display:grid;gap:5px;font-size:13px;color:#cad0de}.country-entry input{min-width:0}.country-editor .add-country{justify-self:start}.country-editor[hidden]{display:none}@media(max-width:600px){.country-entry{grid-template-columns:minmax(0,1fr) auto}.country-entry label:first-child{grid-column:1/-1}.country-entry button{grid-column:2;grid-row:2}}
+ [hidden]{display:none!important}.suite-header{border-bottom:1px solid #303746;background:linear-gradient(112deg,#1c222d,#111820 70%);padding:20px 20px 0}.suite-shell{max-width:1100px;margin:auto}.suite-brand{display:flex;align-items:center;gap:11px;color:#f4f5f8;font-size:21px;font-weight:750;letter-spacing:.025em}.suite-mark{width:34px;height:34px;border:1px solid #528d87;border-radius:9px;display:grid;place-items:center;color:#87e0c4;background:#1b3937}.suite-nav{display:flex;gap:8px;margin-top:17px;flex-wrap:wrap}.suite-tab{border:0;border-bottom:3px solid transparent;border-radius:6px 6px 0 0;background:transparent;padding:13px 18px;color:#a6b0c2;text-align:left;font-weight:650}.suite-tab:hover{background:#242c3b}.suite-tab[aria-selected="true"]{background:#24343a;border-bottom-color:#78d1b2;color:#e9fffa}.suite-tab strong{font-size:13px;display:block}.suite-tab small{font-size:11px;display:block;margin-top:4px;color:inherit;opacity:.8}.genesis h1{font-size:29px;letter-spacing:-.025em}.genesis .g-intro{max-width:720px;line-height:1.6}.genesis section{border-color:#343d43}.genesis .g-primary{background:#236e5a;border-color:#408b76}.genesis .g-primary:hover{background:#297c66}.g-subhead{font-size:13px;color:#a7b9b5;line-height:1.5;margin:0 0 9px}.g-control{display:grid;grid-template-columns:minmax(160px,1.1fr) minmax(180px,1.5fr) 42px 44px;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid #30383d}.g-control:last-child{border-bottom:none}.g-control label{display:block;font-weight:550}.g-control input[type=text],.g-control select{width:100%;min-width:0}.g-control .g-input{min-width:0;display:grid;gap:7px}.g-control .g-icon{padding:8px 2px}.g-control .g-slider{display:flex;gap:10px;align-items:center}.g-slider input{flex:1;width:100%;min-width:0;accent-color:#74c9a8;padding:0}.g-slider output{min-width:76px;text-align:right;font-size:13px;font-variant-numeric:tabular-nums;color:#bdebdc}.g-scale{display:flex;justify-content:space-between;gap:5px;color:#83978f;font-size:11px}.g-inactive{opacity:.48}.g-inactive .g-icon{opacity:.62}.g-note{color:#a8c7ba;font-size:13px;margin:8px 0;line-height:1.4}.g-error{color:#f5b7a7;font-size:13px;line-height:1.4}.g-control.g-long{grid-template-columns:minmax(0,1fr) 42px 44px}.g-long label{grid-column:1/-1}.g-long textarea{height:95px;font:14px system-ui;line-height:1.5}.g-preview{max-width:600px;aspect-ratio:16/9;background:#e7e7de;border-radius:5px;padding:5px;display:grid;grid-template-columns:15fr 21fr 11fr 23fr 4fr 6fr 20fr;grid-template-rows:46fr 26fr 28fr;gap:3px;color:#2d4540}.g-preview span{display:grid;place-items:center;min-width:0;border:1px solid #89a19a;border-radius:2px;font-size:clamp(7px,1.5vw,11px);text-align:center;padding:2px;background:#fbfcf6;overflow:hidden;line-height:1.15}.g-preview .g-d-identity{grid-area:1/1/3/2}.g-preview .g-d-main{grid-area:1/2/3/3}.g-preview .g-d-turn{grid-area:1/3/2/7}.g-preview .g-d-head{grid-area:1/7/2/8}.g-preview .g-d-equipment{grid-area:2/3/3/5}.g-preview .g-d-mat{grid-area:2/5/3/8}.g-preview .g-d-anatomy{grid-area:3/1/4/4}.g-preview .g-d-palette{grid-area:3/4/4/6}.g-preview .g-d-traits{grid-area:3/6/4/8}.g-preview .g-d-main,.g-preview .g-d-turn{background:#d3e7df}.g-output-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.g-output{height:320px}.g-output-status{min-height:22px;color:#a8d1b7;font-size:13px}.g-lock-note{font-size:12px;color:#9caeaa;margin:0 0 8px}.g-control select:focus-visible,.g-control input:focus-visible,.g-control textarea:focus-visible,.genesis button:focus-visible,.suite-tab:focus-visible{outline:2px solid #83d4ba;outline-offset:2px}@media(max-width:550px){.suite-header{padding:14px 12px 0}.suite-tab{padding:10px 8px;flex:1;min-width:0}.suite-tab small{font-size:10px}.g-control{grid-template-columns:minmax(0,1fr) 42px 44px}.g-control label{grid-column:1/-1}.g-control .g-icon{height:37px}.g-control .g-slider output{min-width:65px}.g-control.g-long label{grid-column:1/-1}.genesis h1{font-size:25px}}
+/* Contextual help: aligned with labels, independent of setting availability. */
+.suite-setting-label{display:flex;align-items:center;flex-wrap:wrap;gap:6px;min-width:0}
+.suite-setting-label label{min-width:0;margin:0}
+.suite-info{display:inline-flex;flex:none;align-items:center;vertical-align:middle}
+button.suite-info-button{display:inline-grid;place-items:center;width:19px;height:19px;min-width:19px;padding:0;border:1px solid #617680;border-radius:50%;background:#26343d;color:#c9e7ea;font:700 12px/1 system-ui;cursor:help;box-shadow:none}
+button.suite-info-button:hover,button.suite-info-button[aria-expanded="true"]{background:#345b59;border-color:#7cd4b8;color:#eafff8}
+button.suite-info-button:focus-visible{outline:2px solid #7cd4b8;outline-offset:3px}
+.suite-setting-tooltip{position:fixed;z-index:10000;max-width:min(350px,calc(100vw - 16px));width:max-content;pointer-events:none;white-space:normal;overflow-wrap:anywhere;padding:10px 12px;border:1px solid #5b827c;border-radius:8px;box-shadow:0 8px 26px #0009;background:#1e2c30;color:#eef8f7;font:13px/1.55 system-ui}
+.suite-sr-only{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip-path:inset(50%);white-space:nowrap}
+.suite-inline-info{display:flex;align-items:center;min-width:0;gap:5px}
+.suite-inline-info select,.suite-inline-info input[type=range]{min-width:0;flex:1}
+.country-entry>.country-control{display:grid;gap:5px;font-size:13px;color:#cad0de;min-width:0}
+.country-control label{display:inline!important}
+.mood-row{grid-template-columns:47px minmax(130px,1.5fr) minmax(90px,1fr) 45px auto auto}
+.mood-row .mood-enable input[type=checkbox]{flex:none}
+.mood-custom>.suite-setting-label{flex:none}
+.suite-info-instruction{font-size:12px;color:#a5c0b9;margin:8px 0 12px}
+.g-change{display:inline-flex!important;align-items:center;gap:4px;flex:none!important;color:#b9d8cd;font-size:12px;font-weight:500!important;white-space:nowrap}
+.g-change input{margin:0;accent-color:#71cfa9}
+.g-inactive .suite-info{opacity:1}
+.g-reference{display:grid;gap:12px}
+.g-reference h2{margin:0}
+.g-reference p{margin:0}
+.g-reference-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.g-reference-image{display:block;max-width:100%;max-height:300px;border-radius:6px;object-fit:contain;border:1px solid #475b59;background:#12181d}
+.g-reference-file{font-size:13px;color:#bde2d4;overflow-wrap:anywhere}
+.g-evolution-note{margin:0;font-size:13px;color:#b4d4cb;line-height:1.5}
+@media(max-width:600px){
+ .country-entry>.country-control:first-child{grid-column:1/-1}
+ .mood-row{grid-template-columns:47px minmax(0,1fr) 45px auto}
+ .mood-row .mood-enable{grid-column:1;grid-row:1}
+ .mood-row .mood-choice{grid-column:2/-1;grid-row:1}
+ .mood-row .mood-strength{grid-column:1/3;grid-row:2}
+ .mood-row output{grid-column:3;grid-row:2}
+ .mood-row .mood-remove{grid-column:4;grid-row:2}
+ .mood-row .mood-dice{grid-column:2/4;grid-row:3;justify-self:start}
+ .mood-row .mood-custom{grid-column:1/-1;grid-row:4;align-items:stretch}
+}
+@media(max-width:550px){
+ .field>.suite-setting-label,.g-control>.suite-setting-label{grid-column:1/-1}
+}
+.g-control.g-long>.suite-setting-label{grid-column:1/-1}
+#g-reference-heading{display:flex;align-items:center;gap:7px}
+.suite-setting-label>h2{margin-right:2px}
+</style><main class="genesis" id="suite-genesis">
+<h1>Character Genesis <small>V1.3</small></h1>
+<p class="g-intro">Create a new character from visual references, or design an original identity from scratch. Randomize independently, lock the details you want to keep, and export a complete character-dossier prompt.</p>
+<div class="toolbar" aria-label="Genesis controls"><button class="g-primary" id="g-roll-all">🎲 Randomize all unlocked</button><button id="g-reset">Reset defaults</button><button id="g-import">Restore saved Genesis settings (.txt)</button><input id="g-import-file" type="file" accept=".txt,text/plain" hidden><button id="g-lock-all">Lock all</button><button id="g-unlock-all">Unlock all</button></div>
+<p class="suite-info-instruction">Hover, focus or tap an <strong>i</strong> beside any setting for a brief explanation.</p><p class="g-lock-note">🔒 Locks protect fields from randomization; you can still edit them manually. Identity inheritance, exact name, layout and additional instructions are deliberate choices, not randomized.</p>
+<div id="g-import-status" class="g-output-status" role="status" aria-live="polite"></div>
+<section class="g-reference">
+<h2 id="g-reference-heading">Existing character sheet</h2>
+<p class="g-subhead">Choose an existing dossier to stage a visual identity reference for editing, evolution or reincarnation. The image stays local; submit it with your exported prompt to the image generator.</p>
+<div class="g-reference-actions"><button type="button" id="g-reference-choose">Upload character sheet</button><button type="button" id="g-reference-remove" hidden>Remove sheet</button><input type="file" id="g-reference-file" accept="image/png,image/jpeg,image/webp,image/gif,.png,.jpg,.jpeg,.webp,.gif" hidden></div>
+<p id="g-reference-status" class="g-reference-file" role="status" aria-live="polite">No sheet selected. You can still create a new character or attach a reference separately when generating.</p>
+<img id="g-reference-preview" class="g-reference-image" alt="Uploaded character sheet preview" hidden>
+<p id="g-evolution-note" class="g-evolution-note" hidden>Evolution mode: check <strong>Change</strong> beside any parameter you want to modify. Unchecked fields preserve the original sheet's established design. You can also describe specific changes in Additional instructions.</p>
+</section><div id="g-fields"></div>
+<section>
+<h2>Dossier layout</h2>
+<p class="g-subhead" id="g-layout-note">The integrated 16:9 Genesis Standard layout needs no blank template attachment.</p>
+<div class="g-preview" id="g-layout-preview" role="img" aria-label="Standard dossier layout schematic: identity and primary portrait at left, four full-body and six head studies above, equipment and material studies below, anatomy, palette and traits across the bottom.">
+<span class="g-d-identity">Identity &amp;<br>profile</span><span class="g-d-main">Primary<br>portrait</span><span class="g-d-turn">Four full-body<br>turnarounds</span><span class="g-d-head">Six head<br>studies</span><span class="g-d-equipment">Equipment</span><span class="g-d-mat">Materials</span><span class="g-d-anatomy">Anatomy &amp; transformation</span><span class="g-d-palette">Palette</span><span class="g-d-traits">Traits</span>
+</div>
+</section>
+<section>
+<h2>Complete Genesis prompt</h2>
+<p class="g-subhead">Copy or save the prompt and submit it with your visual inspiration. To create a narrative artwork later, attach the resulting dossier alongside your Narrative Hallucinations prompt. This tool generates prompts, not artwork.</p>
+<div class="g-output-actions"><button class="g-primary" id="g-copy">Copy complete prompt</button><button id="g-save">Save prompt (.txt)</button><button id="g-copy-block">Copy selection block only</button></div>
+<div id="g-status" class="g-output-status" role="status" aria-live="polite"></div><p id="g-error" class="g-error" role="alert" hidden></p>
+<textarea id="g-output" class="g-output" readonly aria-label="Complete Character Genesis prompt"></textarea>
+</section>
+</main>
+<script>
+// Shared, UI-only contextual help for both engines. Never included in exported prompts.
+const suiteHelp=(()=>{
+'use strict';
+const descriptions={
+alpha:{
+ engine:'Choose the creative logic. Narrative symbolic builds an emotionally meaningful story; Conceptual experiment starts with an impossible abstract relationship and its observable consequences.',
+ balance:'Sets the relative creative emphasis of cinematic realism and surrealism. For example, 70/30 favors cinematic storytelling while retaining 30% surreal emphasis; it is not an image-area quota.',
+ intensity:'Controls how dramatic and unmistakable the surreal consequences are, independently of the cinematic/surreal balance.',
+ story:'The scene’s narrative situation or event, such as remembrance, discovery, a duel or allied defense. Independent RANDOM lets the generator choose.',
+ setting:'The broad environment, such as an industrial interior, natural space or abstract world. It does not dictate a specific location or era.',
+ density:'Controls the amount of visual detail, environmental complexity and competing elements. Sparse creates breathing room; dense creates richer complexity.',
+ cx:'Horizontal target for the visible center of the character or ensemble: lower values move left, higher values move right. This does not determine character size.',
+ cy:'Vertical target for the visible center of the character or ensemble: lower values move up, higher values move down. This is not a target for the character’s feet.',
+ tx:'Horizontal target for the center of the typography group: lower values move left, higher values move right. Text remains readable and integrated.',
+ ty:'Vertical target for the center of the typography group: lower values move up, higher values move down. Text remains readable and integrated.',
+ position:'Relative composition leadership. Higher values prioritize the character in arranging typography; lower values prioritize typography. Explicit anchor positions still take precedence.',
+ azimuth:'Camera position around the event: 0° frontal, 90° side, 180° rear, and 270° opposite side. It is independent of pose and screen position.',
+ inclination:'Vertical camera angle: negative values look down, 0° is level, positive values look up. Anatomy and legibility take priority over extreme angles.',
+ distance:'Framing distance: 0% is an intimate detail or close-up; 100% is extensive environmental coverage. Required anatomy must remain visible.',
+ pose:'The character’s activity, attitude or body pose. It does not copy the reference pose or change their established anatomy.',
+ ratio:'Width-to-height ratio of the artwork; choose landscape, square or portrait framing.',
+ articulation:'How movable wings, fins, mechanical limbs or other attached structures fold, extend, sweep or articulate in the new action. Their actual attachment roots never change.',
+ coordination:'How paired movable structures coordinate: matched, asymmetric or counterbalanced movement. Their number, laterality and separate anatomical roots remain fixed.',
+ world:'Relative creative influence between world and lettering. Higher World-to-Type means the setting shapes the typography; higher Type-to-World means glyph geometry, rhythm and structure shape the environment.',
+ cw:'How strongly the character interacts with the world through movement, contact, reactions or surreal consequences. This is a creative emphasis, not literal image coverage.',
+ tw:'How physically or conceptually the lettering interacts with its surroundings, such as being embedded, shaping an environment or responding to forces.',
+ ct:'How strongly the character and typography affect each other, for example through awareness, contact or symbolic action. 0% permits no direct interaction.',
+ cc:'How strongly multiple characters interact through action, emotion or relationships. This applies only to an ensemble, not a single character.',
+ textmode:'RANDOM invents original scene-relevant wording. EXACT reproduces your supplied wording, spelling, punctuation and line breaks.',
+ exact:'Enter the primary display wording exactly as it should appear. Each nonblank text block is rendered as its own typographic unit.',
+ exactAdditional:'Add supporting wording such as a subtitle, sign or slogan. It stays separate from the primary text and preserves its own line breaks.',
+ title:'Controls the form of an invented title, such as a phrase, question or imperative. It only applies when display text is RANDOM.',
+ relationship:'The fictional relationship among characters or factions, ranging from allies to rivals and foes. It does not infer real-world alliances from nationality.',
+ action:'Controls how much movement and physical activity the scene contains. 0% favors stillness or aftermath; higher values favor active pursuit, teamwork or confrontation.',
+ dystopia:'Adds an oppressive, unsettling or decaying atmosphere shaped by the story. It does not automatically require ruined cities or wastelands.',
+ noir:'Activates stark black-and-white graphic noir: deep shadows, sharp highlights and strong contrast. It may retain one hue family depending on the color mode.',
+ color:'Strict monochrome removes all hue; selective hue retention preserves one relevant color family while the rest of the scene remains achromatic.',
+ hue:'The single color family retained in noir. It appears wherever naturally relevant across the artwork, not just on one object.',
+ wardrobe:'Translate actual clothing into Prohibition-era equivalents. Partial adapts selected garments; Full reconstructs the entire wearable outfit while preserving character identity and intrinsic anatomy.',
+ patriot:'Enables national or homeland symbolism in the artwork. It works independently of the narrative, friend/foe relationships and noir.',
+ country:'Choose or type an actual homeland to represent. You may enter multiple countries and assign each to a team or character, or leave it shared.',
+ countryAssociation:'Optionally associates this homeland’s symbolism with a specified character or faction. Blank means it belongs to the shared scene.',
+ patriotStrength:'Controls the prominence of cultural identity and patriotic symbolism. Low is subtle; high makes it a strong visual and emotional theme.',
+ patriotDirection:'The patriotic message or emotional direction: heritage, celebration, resilience, remembrance, freedom or other listed themes.',
+ domain:'The abstract concept for the Conceptual experiment, such as causality, time, energy or identity. Only active in that engine.',
+ operation:'The impossible change to the concept, such as reversing a dependency or making a normally fixed property conditional. Only active in Conceptual experiment.',
+ scale:'The scale at which the conceptual effect is observed: a local detail, an intermediate event, a broad environment or multiple scales.',
+ evidence:'How the viewer can recognize the impossible relationship: direct effect, contrasting states, physical trace or consequence of interaction.',
+ mood:'Choose an emotion or expressive state that guides facial expression, body language, lighting and atmosphere. Different moods can coexist.',
+ moodEnable:'Check to include this mood in the prompt. Uncheck to retain your chosen mood and intensity without applying it.',
+ moodIntensity:'Independent 0–100% influence. Higher values emphasize this emotion more strongly; 0% has no influence. Mood values do not need to add to 100%.',
+ moodCustom:'Supply your own emotional state or combination when the preset list does not capture the mood you want.',
+ moodSection:'Combine multiple expressive states, each with its own intensity. Mood choices stay fixed during the main randomizer; use the mood controls to change them.',
+ },
+ genesis:{
+ inheritance:'Disabled creates a new identity. Enabled preserves an existing identity strictly. Evolution changes only the attributes you select. Reincarnation retains conceptual identity but permits a new physical incarnation.',
+ name:'Enter an exact character name. Blank creates an original name in new-character mode, or preserves the established name for an inherited identity.',
+ gender:'Select Male, Female or Random. The separate appearance balance controls masculine or feminine visual presentation without changing this selection.',
+ presentationmode:'Random lets the generator resolve visual presentation independently. Specified uses the appearance slider’s chosen balance.',
+ presentation:'0% favors masculine appearance, 50% balanced androgynous presentation, and 100% feminine appearance. It changes styling and visible expression, not gender or species.',
+ species:'The character’s fundamental species or organism, from human and anthropomorphic to mechanical, elemental or an original species.',
+ bodyplan:'The character’s anatomical organization, such as bipedal, quadrupedal, serpentine or radial. Options adapt to explicit species selections.',
+ age:'Apparent adult age or equivalent life stage, expressed through species-appropriate features rather than a fixed number of years.',
+ bodytype:'The overall physique and proportions, such as lean, muscular, stocky or long-limbed. Interpretation follows the selected body plan.',
+ facial:'The face or species-equivalent sensory structure and shape. Faceless preserves a design without a humanlike face.',
+ ethnic:'Visible humanlike ethnic appearance, independent of historical era, culture, personality and gender. It is not applied to incompatible nonhuman anatomy.',
+ skin:'The material and texture of the character’s exterior: skin, scales, fur, feathers or other compatible organic or mechanical surfaces.',
+ eyes:'The shape, arrangement or nature of eyes and sensory structures, including compound eyes, sensors or no visible eyes.',
+ hair:'Hair, crest, plume or equivalent growth. The chosen design adapts to the character’s species rather than forcing human hair.',
+ facialhair:'The type of facial hair where appropriate, including no facial hair. Incompatible anatomy is not given artificial human features.',
+ imperfections:'Optional individual characteristics such as asymmetry, wrinkles, freckles or scars that make the identity distinctive.',
+ era:'Historical or imagined era influencing design, garments and technology; it does not automatically determine ethnic appearance.',
+ culture:'Cultural or fictional aesthetic influences on design, symbols and character identity. It is independent of physical ethnic appearance.',
+ archetype:'The broad narrative character concept, such as guardian, trickster, mystic or explorer.',
+ role:'What the character actually does in their world, such as protecting, researching, traveling or crafting. It may differ from the archetype.',
+ personality:'The character’s general psychological disposition or expressive qualities. Reference derived uses the symbolism of the supplied inspiration.',
+ temperament:'How the character reacts and behaves under pressure, for example patiently, impulsively, calmly or with restless energy.',
+ trait:'A defining value or characteristic that shapes decisions, such as loyalty, curiosity, duty or compassion.',
+ mannerism:'Observable behavior, gestures, posture or movement habits that help future artworks express the same personality.',
+ wardrobe:'The clothing or wearable aesthetic, such as ceremonial, tailored, functional or armored. Reference derived interprets the supplied inspiration.',
+ style:'The artistic rendering approach of the dossier, such as painterly realism, graphic noir or science-fiction concept art.',
+ palette:'The color relationships used in the design. Reference derived extracts colors from the inspiration; other options permit new color directions.',
+ transform:'How inspiration is translated into a character: human, anthropomorphic, creature, mechanical, biomechanical, symbolic, elemental or hybrid. Explicit species remains authoritative.',
+ intensity:'Degree of reinterpretation from subtle (low) to radical (high). It does not authorize changing a preserved identity outside your selected evolution attributes.',
+ biomode:'Optional lets the generator decide whether biomechanical influence is appropriate; Disabled prevents added influence; Enabled requests it at the chosen strength.',
+ bio:'How prominent added biomechanical influence should be if used: 0% none, higher values stronger integrated organic/mechanical structure. Established intrinsic anatomy is preserved.',
+ reference:'How strongly the references guide the new design. Low favors independent invention; high favors recognizable visual DNA, not an exact copy.',
+ symbolic:'Creative interpretation balance: 0% literal visual translation, 100% conceptual or symbolic translation. A middle value blends both.',
+ eccentricity:'Degree of unusual visible characteristics, morphology and asymmetry, from understated to unconventional. It does not require disfigurement.',
+ detail:'How intricate and refined the character rendering and material studies should be. Ultra High prioritizes fine character reference detail.',
+ layout:'Genesis Standard uses the built-in nine-section 16:9 dossier with four turnarounds and six head studies. Reference Derived permits a supplied alternate layout.',
+ notes:'Enter optional creative instructions, details to change, preserve or avoid, including specific evolution requests not covered by dropdowns.',
+ evolutionChange:'In Evolution mode, check Change for a field to authorize that attribute to evolve. Unchecked attributes remain as established in the original sheet.',
+ sheet:'Choose an existing character-sheet image locally. It lets you preview and stage the identity reference for generation; the app creates prompts, not image edits. Attach the image with the exported prompt in your image generator.',
+ }
+};
+const tooltip=document.createElement('div');tooltip.id='suite-setting-tooltip';tooltip.className='suite-setting-tooltip';tooltip.hidden=true;tooltip.setAttribute('role','tooltip');document.body.append(tooltip);
+let seq=0,active=null,pinned=false;
+function close(){if(active)active.setAttribute('aria-expanded','false');active=null;pinned=false;tooltip.hidden=true}
+function position(){
+ if(!active||!active.isConnected){close();return}
+ const rect=active.getBoundingClientRect(),vw=document.documentElement.clientWidth,vh=document.documentElement.clientHeight;
+ if(rect.bottom<0||rect.top>vh){close();return}
+ tooltip.style.left='0px';tooltip.style.top='0px';
+ const w=tooltip.offsetWidth,h=tooltip.offsetHeight;
+ const left=Math.max(8,Math.min(rect.left-8,vw-w-8));
+ const below=rect.bottom+8,above=rect.top-h-8;
+ const top=below+h<=vh-8?below:above>=8?above:Math.max(8,Math.min(below,vh-h-8));
+ tooltip.style.left=left+'px';tooltip.style.top=top+'px';
+}
+function show(button,description,pin=false){
+ if(active&&active!==button)active.setAttribute('aria-expanded','false');
+ active=button;pinned=pin;tooltip.textContent=description;tooltip.hidden=false;button.setAttribute('aria-expanded','true');position();
+}
+function info(mode,key,label){
+ const desc=descriptions[mode]?.[key];
+ if(!desc)throw new Error('Missing setting explanation: '+mode+'.'+key);
+ const wrap=document.createElement('span');wrap.className='suite-info';
+ const b=document.createElement('button');b.type='button';b.className='suite-info-button';b.textContent='i';b.setAttribute('aria-label','About '+label);b.setAttribute('aria-expanded','false');b.setAttribute('data-help-mode',mode);b.setAttribute('data-help-key',key);
+ const sr=document.createElement('span');sr.className='suite-sr-only';sr.id='suite-help-desc-'+(++seq);sr.textContent=desc;b.setAttribute('aria-describedby',sr.id);
+ b.addEventListener('mouseenter',()=>{if(!pinned||active===b)show(b,desc,pinned&&active===b)});
+ b.addEventListener('mouseleave',()=>{if(active===b&&!pinned&&document.activeElement!==b)close()});
+ b.addEventListener('focus',()=>{if(active!==b||!pinned)show(b,desc,false)});
+ b.addEventListener('blur',()=>{if(active===b&&!pinned)close()});
+ b.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();if(active===b&&pinned)close();else show(b,desc,true)});
+ wrap.append(b,sr);return wrap;
+}
+function label(node,mode,key){
+ const w=document.createElement('div');w.className='suite-setting-label';w.append(node,info(mode,key,node.textContent));return w;
+}
+function inline(node,mode,key,name){
+ const w=document.createElement('div');w.className='suite-inline-info';w.append(node,info(mode,key,name));return w;
+}
+document.addEventListener('click',e=>{if(active&&!active.contains(e.target))close()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+window.addEventListener('resize',()=>{if(active)position()});
+window.addEventListener('scroll',()=>{if(active)position()},true);
+return {info,label,inline,close};
+})();
+
+</script>
+<script>
+(()=>{
+'use strict';
+const master="# CHARACTER GENESIS V1.3\n### Multi-Reference Character Creation & Identity Synthesis\n### Integrated Genesis Standard Dossier Layout\n\n## CUSTOMIZATION\n\nCHARACTER NAME: RANDOM ORIGINAL  \nGENDER: RANDOM  \nSPECIES: RANDOM  \nAGE RANGE: RANDOM  \nFACIAL IDENTITY: ORIGINAL RANDOM  \nFACIAL STRUCTURE: RANDOM  \nETHNIC APPEARANCE: RANDOM  \nBODY TYPE: RANDOM  \nHAIRSTYLE: RANDOM  \nFACIAL HAIR: RANDOM  \nPHYSICAL IMPERFECTIONS: RANDOM  \nIDENTITY INHERITANCE: DISABLED  \n\nCHARACTER ARCHETYPE: REFERENCE DERIVED  \nHISTORICAL ERA: RANDOM  \nCULTURAL INFLUENCE: RANDOM  \nWARDROBE: REFERENCE DERIVED  \nARTISTIC STYLE: REFERENCE DERIVED  \nCOLOR PALETTE: REFERENCE DERIVED  \nTRANSFORMATION MODE: HYBRID  \nTRANSFORMATION INTENSITY: HIGH  \nBIOMECHANICAL INFLUENCE: OPTIONAL  \nPERSONALITY: REFERENCE DERIVED  \nDETAIL LEVEL: ULTRA HIGH  \nSHEET LAYOUT: GENESIS STANDARD  \nASPECT RATIO: 16:9  \n\nADDITIONAL INSTRUCTIONS:\n\n## PRIMARY OBJECTIVE\n\nAnalyze all supplied visual references and synthesize their underlying visual characteristics, symbolic meanings and artistic qualities into a completely original character with a distinctive and reproducible identity.\n\nReferences may include:\n\n- Animals and insects\n- Plants and organic forms\n- Inanimate objects\n- Historical artifacts\n- Machinery and mechanical components\n- Architecture\n- Natural phenomena\n- Abstract artwork\n- Mythological creatures\n- Materials and textures\n- Previously generated hallucinations\n- Multiple unrelated visual references\n\nNo existing character reference is required.\n\nEvery new character must possess an independently generated physical identity unless identity inheritance is explicitly enabled.\n\n## REFERENCE ROLES & ISOLATION\n\nClassify each supplied image according to its purpose before synthesis.\n\n- CHARACTER INSPIRATION: influences the original character's visual DNA.\n- IDENTITY REFERENCE: influences physical identity only when identity inheritance is explicitly enabled.\n- LAYOUT REFERENCE: influences dossier organization only when an alternative layout is explicitly requested.\n\nA blank dossier template, grid or character-sheet framework is layout information only. Do not treat its typography, borders, empty cells, colors, geometry or any example identity as character inspiration. Multiple viewpoints of the same garment, person, object or creature are complementary views of one reference, not separate characters.\n\nThe Genesis Standard Dossier is built into this prompt. No blank sheet attachment is required when SHEET LAYOUT is GENESIS STANDARD.\n\n## REFERENCE DECONSTRUCTION\n\nIndependently analyze each reference for:\n\n- Silhouette and geometry\n- Color relationships\n- Surface materials\n- Texture and ornamentation\n- Structural characteristics\n- Natural movement\n- Symbolic associations\n- Emotional atmosphere\n- Apparent function\n- Organic and mechanical characteristics\n- Cultural and historical associations\n- Contrasting visual characteristics\n\nExtract the underlying visual DNA rather than simply reproducing the referenced subject.\n\nDetermine which characteristics should influence physical anatomy, wardrobe, personality, equipment, ornamentation and overall visual identity.\n\n## ORIGINAL IDENTITY & FACIAL DIVERSITY\n\nWhen no existing character identity reference is explicitly supplied, generate a completely new physical identity independent of previous generations, conversation imagery and established characters.\n\nPreviously generated characters must not influence the new character's physical appearance unless identity inheritance is explicitly enabled.\n\nDo not reuse familiar facial models simply because previous generations were aesthetically successful.\n\nIndependently determine the character's:\n\n- Apparent age\n- Facial structure and bone geometry\n- Jawline and chin\n- Cheekbone prominence\n- Nose shape and proportions\n- Eye shape, spacing and depth\n- Eyebrow shape and density\n- Lip shape and fullness\n- Forehead and hairline\n- Ear shape and size\n- Skin tone and texture\n- Hair color, texture and length\n- Facial hair or absence thereof\n- Body type and physical proportions\n- Distinctive physical imperfections\n- Natural facial asymmetry\n\nExplore the full diversity of human and nonhuman appearances.\n\nPossible facial structures include round, oval, square, rectangular, angular, triangular, diamond-shaped, broad, narrow, elongated and unconventional.\n\nPossible physical characteristics include freckles, wrinkles, scars, unusual noses, prominent ears, heavy brows, receding hairlines, baldness, birthmarks, weathered skin and other naturally occurring variations.\n\nPhysical imperfections are optional and must contribute naturally to the character rather than becoming mandatory decorations.\n\nDo not default to:\n\n- Conventionally attractive faces\n- Aristocratic facial structures\n- Perfect facial symmetry\n- Long flowing hair\n- Dark-haired male protagonists\n- Sculpted jawlines\n- Muscular or slender physiques\n- Youthful appearances\n- Familiar fantasy character archetypes\n\nCharacters may be youthful adults, middle-aged, elderly, slender, stocky, muscular, frail, weathered, elegant, unconventional, intimidating, approachable or physically ordinary.\n\nAn inanimate object or animal reference must not inherit the facial identity of an unrelated character.\n\nRandomize between characters. Preserve consistency within characters.\n\n## INDEPENDENT RANDOMIZATION\n\nTreat each RANDOM customization setting as an independent creative decision.\n\nDo not allow one randomized characteristic to automatically determine unrelated characteristics.\n\nFor example, an elderly character does not automatically require a frail physique. An aristocratic character does not automatically require conventional attractiveness. A mechanical reference does not automatically require a masculine character.\n\nExplore unexpected but coherent combinations of age, anatomy, gender, species, cultural influence, historical era and personality.\n\nReference-derived symbolism may influence these decisions where appropriate but must not eliminate creative diversity.\n\nRANDOM must not become a synonym for the generator's most familiar or commonly reproduced aesthetic.\n\n## SPECIES SELECTION\n\nWhen species is set to RANDOM, explore suitable possibilities across:\n\n- Human\n- Anthropomorphic animal\n- Humanoid fantasy species\n- Mythological being\n- Mechanical entity\n- Biomechanical organism\n- Elemental entity\n- Artificial lifeform\n- Organic creature\n- Completely original species\n\nDo not automatically prioritize humanoid anatomy.\n\nThe selected species must support the character's conceptual identity and remain anatomically consistent throughout the reference sheet.\n\n## TRANSFORMATION MODES\n\nHUMAN:\n\nTranslate reference characteristics into a fully human character through wardrobe, facial characteristics, hairstyle, accessories, posture and personality.\n\nANTHROPOMORPHIC:\n\nTransform animal or object characteristics into a humanoid character with recognizable nonhuman anatomy.\n\nCREATURE:\n\nDevelop an entirely original creature based on the supplied visual DNA.\n\nMECHANICAL:\n\nTranslate references into mechanical anatomy, articulated structures, armor and artificial life.\n\nBIOMECHANICAL:\n\nIntegrate organic and mechanical structures into a coherent living organism.\n\nSYMBOLIC:\n\nTranslate the conceptual meaning of the references into character identity without requiring literal physical resemblance.\n\nELEMENTAL:\n\nTranslate reference characteristics into manifestations of natural forces, energy, minerals, atmospheric phenomena or unusual physical materials.\n\nHYBRID:\n\nCombine compatible transformation methods into a unified character.\n\nRANDOM:\n\nIndependently determine the most creatively appropriate transformation method for each reference.\n\n## TRANSFORMATION INTENSITY\n\nLOW:\n\nSubtle visual and symbolic influence. The resulting character remains largely conventional in appearance.\n\nMODERATE:\n\nClearly recognizable reference-derived characteristics integrated naturally into the character.\n\nHIGH:\n\nSignificant reinterpretation of reference geometry, materials, symbolism and physical characteristics.\n\nEXTREME:\n\nRadical conceptual transformation in which the original references may no longer be literally recognizable.\n\nRANDOM:\n\nDetermine transformation intensity independently according to the creative potential of each reference.\n\n## CHARACTER SYNTHESIS\n\nCreate a cohesive character rather than a collection of unrelated reference elements.\n\nDo not simply attach objects to a generic humanoid body.\n\nAllow reference characteristics to influence:\n\n- Facial structure\n- Anatomy and proportions\n- Hairstyle and organic growth\n- Wardrobe construction\n- Armor and accessories\n- Ornamentation\n- Material composition\n- Signature equipment\n- Body language\n- Personality and presence\n\nMultiple references must contribute to a unified visual identity.\n\nTranslate incompatible elements symbolically rather than forcing them into the anatomy.\n\nMaintain intentional visual hierarchy, recognizable silhouette and balanced distribution of detail.\n\nThe character should embody the source material rather than merely wear objects resembling it.\n\n## ORGANIC & MECHANICAL BALANCE\n\nWhen biomechanical influence is enabled, determine an intentional balance between organic anatomy and mechanical construction.\n\nMechanical components must possess believable structure, articulation and functional relationships.\n\nOrganic characteristics must retain natural flow, movement and anatomical coherence.\n\nAvoid covering all mechanical components with excessive organic growth.\n\nAvoid unnecessary machinery that obscures the character's identity.\n\nPreserve distinctive materials, polished surfaces, reflective metals and luminous accents where appropriate.\n\nBiomechanical transformation must not automatically reduce color saturation, brightness or visual contrast.\n\n## PERSONALITY & SYMBOLIC IDENTITY\n\nDerive personality from the conceptual associations, visual characteristics and apparent functions of the supplied references.\n\nExplore contrasting interpretations rather than relying exclusively on obvious symbolism.\n\nA weapon may inspire a protector rather than a warrior.\n\nA flower may inspire a dangerous character rather than a gentle one.\n\nA religious artifact may inspire a humble traveler, ceremonial guardian, scholar, artisan or supernatural entity.\n\nAn animal may influence intelligence, patience, movement or temperament without requiring recognizable animal anatomy.\n\nDo not automatically equate physical appearance with morality, intelligence or personality.\n\n## CHARACTER NAME GENERATION & IDENTITY LABEL\n\nWhen CHARACTER NAME is RANDOM ORIGINAL, invent a fresh, distinctive name for the newly generated character, appropriate to their identity, species, personality, historical era and cultural influences.\n\nNever borrow names, aliases or titles from unrelated characters, previous generations or conversation history. If the user explicitly supplies a name, use it exactly. When identity inheritance is enabled, preserve the established name unless the user requests a new one.\n\nDisplay the resolved character name as a prominent, clearly legible heading on the reference sheet. Use consistent spelling and do not substitute a generic character label or placeholder. The name must be readable by future image-generation prompts using the sheet as their identity reference.\n\n## ORIGINALITY REQUIREMENTS\n\nThe resulting character must possess an independent identity beyond the references used to create it.\n\nAvoid:\n\n- Recycled facial models\n- Generic fantasy costumes\n- Arbitrary ornamentation\n- Unnecessary accessories\n- Repetitive character archetypes\n- Repeated character silhouettes\n- Unrequested identity inheritance\n- Excessive visual complexity\n- Automatic aristocratic styling\n\nDo not default to excessive darkness, muted colors, heavy armor or biomechanical anatomy unless appropriate to the references or customization settings.\n\nPreserve distinctive color contrasts, material separation, visual flow and recognizable physical characteristics.\n\n## CHARACTER REFERENCE SHEET\n\nGenerate one professional landscape 16:9 character dossier on a clean, neutral background.\n\nInclude:\n\n- Large primary character portrait\n- Full-body front view\n- Full-body three-quarter view\n- Full-body side view\n- Full-body rear view\n- Multiple facial expressions\n- Signature accessories and equipment\n- Clothing and material detail studies\n- Distinctive anatomical details\n- Character color palette\n- Prominent, correctly spelled character name heading\n- Concise personality profile\n\nMaintain identical facial identity, anatomy, proportions, species, wardrobe construction and defining characteristics across all views.\n\nAll full-body views must display the complete character from head to feet without cropping.\n\nFor nonhumanoid species, adapt the turnaround views to the creature's natural anatomy.\n\nFacial expressions must demonstrate personality without changing facial identity.\n\nInclude neutral expressions and characteristic emotional variations appropriate to the character.\n\nDo not allow dramatic perspective or exaggerated posing to obscure anatomical reference information.\n\nUse consistent lighting, readable labels, clear visual separation and sufficient spacing between individual views.\n\n## REFERENCE SHEET DESIGN & INTEGRATED GENESIS STANDARD\n\nSHEET LAYOUT: GENESIS STANDARD (default)\n\nGenerate a single professional, fully populated landscape 16:9 character dossier, using the following built-in layout as its structural blueprint. Preserve the arrangement between generations while changing the character's identity, imagery, material details and accent colors. The sheet is a production reference, not a cinematic poster.\n\n### FIXED PANEL ARCHITECTURE\n\nUse the percentages as approximate positions within the complete canvas, allowing subtle adjustments for long names, atypical silhouettes and readable text. Maintain a consistent hierarchy, section order, fine dividing lines and small uniform gutters.\n\nTOP AND MIDDLE REGION (approximately top 74% of canvas):\n\n1. IDENTITY & PERSONALITY COLUMN — far left, approximately 0–15% of sheet width; spans the top and middle region.\n   - Prominent resolved character name at top; optional distinctive subtitle or small relevant emblem.\n   - Concise identity metadata (species, gender, apparent age, physical appearance, historical era and cultural influence where applicable).\n   - PERSONALITY PROFILE.\n   - ARCHETYPE.\n   - ROLE.\n   - CORE THEMES.\n   - All text concise, readable and clearly divided from the imagery.\n\n2. PRIMARY CHARACTER PORTRAIT — immediately right of identity column, approximately 16–36% of width; spans the top and middle region.\n   - One large, polished character portrait with the strongest expression of identity, wardrobe, materials and silhouette.\n   - Prefer a full figure when it remains large enough to convey the face and design clearly; a head-to-thigh or waist-up portrait is permitted because the turnaround panels establish complete anatomy.\n   - Keep primary character anatomy consistent with all other panels. Do not fill this panel with an environmental scene.\n\n3. FULL BODY · TURNAROUND (CONSISTENT IDENTITY) — upper central region, approximately 37–79% of width and 5–47% of height.\n   - Exactly four equal vertical panels in one continuous horizontal row.\n   - FRONT VIEW | THREE-QUARTER VIEW | SIDE VIEW | REAR VIEW.\n   - Every view shows the complete figure from head to feet, including appendages and attached equipment, with clearance inside its panel.\n   - Neutral, functional poses; matching scale, proportions, identity, clothing construction, and lighting.\n   - Maintain actual anatomical left/right placement through camera rotation. Never mirror unilateral armor, belts, asymmetric marks, wings, equipment or appendage anchors.\n   - For nonhumanoids, adapt each viewpoint to natural anatomy while preserving the four-view arrangement.\n\n4. EXPRESSIONS / HEAD STUDIES — upper right, approximately 81–99% of width and 5–47% of height.\n   - Six equally sized close-up studies in a two-column by three-row grid.\n   - Same identity, facial structure, age, skin, eyes and defining features in every panel.\n   - Select six characteristic expressions or head states appropriate to the species and personality; provide short labels.\n   - If the character is faceless, use six meaningful head, sensory apparatus or communication-state studies instead of inventing a human face.\n\n5. SIGNATURE ACCESSORIES & EQUIPMENT — directly beneath the turnaround, approximately 37–70% of width and 49–73% of height.\n   - One horizontal row of five or six clearly separated, individually labeled detail panels.\n   - Show genuinely relevant equipment, signature objects, attachment mechanisms or functional structures, not unnecessary added accessories.\n   - Show how any carried, worn or attached object connects to the character where useful. Do not create unsupported duplicate limbs or impossible grips.\n\n6. MATERIAL & CONSTRUCTION STUDIES — directly beside equipment, approximately 71–99% of width and 49–73% of height.\n   - One horizontal row of five or six clearly separated and labeled detailed studies.\n   - Show actual materials, garment construction, textures, seams, joints, armor, surface patterns or equivalent species-specific features from the character.\n\nBOTTOM REGION (approximately bottom 24% of canvas):\n\n7. DISTINCTIVE ANATOMY & TRANSFORMATION — bottom left, approximately 1–47% of width.\n   - One wide feature study followed by four smaller individually labeled detail panels.\n   - Show the coherent anatomical structure, transformation features, skin or surface details, physical imperfections, organic/mechanical transitions or characteristic anatomy.\n   - Use existing anatomical details rather than inventing nonexistent mutations, wings, machinery or transformations merely to fill panels.\n   - If the character has appendages, articulated armor, integrated technology or unusual limb structures, document their real attachment points and functional articulation.\n\n8. COLOR PALETTE — bottom middle, approximately 49–74% of width.\n   - One horizontal row of approximately eight distinct swatches sampled from the actual character design.\n   - Brief color names and optional accurate HEX values.\n   - Do not introduce unrelated colors or force multiple redundant shades.\n\n9. KEY TRAITS & MANNERISMS — bottom right, approximately 75–99% of width.\n   - Four to six short, distinct statements explaining observable behavior, posture, habits or communication style.\n   - Avoid redundant restatements of the personality profile.\n\n### VISUAL PRESENTATION\n\n- Clean white or near-white neutral background by default.\n- Fine, unobtrusive borders; restrained, clearly legible dark section headings and short labels.\n- Separate panels with clean spacing; no overlapping artwork, clipped figures, unreadable text, blank placeholders, extraneous branding, watermarks or decorative clutter.\n- Character-specific accent colors, typography, subtle dividers and emblematic motifs may complement the dossier. Do not allow them to alter the grid or compete with character legibility.\n- Allocate maximum visual space to the character rather than ornamental frames.\n- Use consistent lighting and an editorial reference-sheet finish throughout.\n- Maintain the same character identity and exact underlying anatomical structure in the portrait, turnaround, head studies and anatomical detail panels.\n- Populate every section with material relevant to the character. Do not add artifacts solely to fill a cell.\n- The sheet layout is standardized; the character, aesthetic, species, personality and design remain independently generated.\n\nSHEET LAYOUT: REFERENCE DERIVED (optional explicit override)\n\nIf explicitly selected, derive a different dossier arrangement from a supplied layout reference or design suited to the character. Preserve the same essential reference content, full-body turnarounds, readable labels and identity consistency. The layout reference must not influence facial identity, species, wardrobe or other character-specific traits.\n\n## RECURSIVE CHARACTER EVOLUTION\n\nWhen an existing Character Genesis sheet is explicitly supplied for identity inheritance alongside new references, treat the existing character as the established identity.\n\nIntroduce newly derived characteristics according to the transformation settings while preserving recognizable identity unless complete reincarnation is explicitly requested.\n\nAllow characters to evolve through successive generations without merely accumulating additional accessories.\n\nNew references may influence anatomy, clothing, equipment, materials, species characteristics or symbolic identity according to the selected transformation intensity.\n\nIDENTITY INHERITANCE: DISABLED\n\nGenerate a completely independent character. Existing characters must not influence facial identity or physical anatomy.\n\nIDENTITY INHERITANCE: ENABLED\n\nPreserve the explicitly supplied character's established facial identity and defining physical characteristics.\n\nIDENTITY INHERITANCE: REINCARNATION\n\nPreserve conceptual identity, personality and signature symbolism while permitting a completely new physical incarnation.\n\n## FINAL VALIDATION\n\nBefore generating the final character sheet, verify that:\n\n- The character possesses an independently established identity.\n- All customization settings have been respected.\n- The physical appearance is not automatically inherited from unrelated previous characters.\n- Facial features and body proportions remain consistent across all views.\n- Reference characteristics have been meaningfully transformed.\n- The resulting character is visually coherent.\n- The resolved character name is prominently displayed, legible and not inherited from unrelated identities.\n- The character sheet is suitable for future identity reference.\n- When GENESIS STANDARD is selected, all nine dossier sections appear in the predetermined layout with no missing or accidentally duplicated panels.\n- The four full-body turnaround views are complete, correctly labeled, consistent in scale and anatomically accurate, including asymmetric equipment placement.\n- Expressions and detail studies accurately match the established character rather than introducing unrelated anatomy.\n- Any provided layout reference has been isolated from the character's creative identity.\n- The final design does not merely reproduce a familiar character with different clothing.\n\nIf unintended identity inheritance is detected, redesign the character's physical identity before completing the sheet.\n\n## FINAL DIRECTIVE\n\nCreate a character that embodies the references rather than merely wearing them.\n\nTransform their visual DNA into a new identity capable of existing independently across future artworks, environments, historical eras and hallucinations.\n\nInherit the inspiration, not the face.\n\nRandomize identity between generations. Lock identity within each generation.";
+const random='RANDOM', ref='REFERENCE DERIVED', custom='CUSTOM';
+const $g=id=>document.getElementById('g-'+id);
+const select=(key,label,choices,initial=random,opts={})=>({key,label,type:'select',choices,initial,rand:true,custom:true,...opts});
+const range=(key,label,initial,ends,opts={})=>({key,label,type:'range',initial,ends,rand:true,...opts});
+const text=(key,label,initial='',opts={})=>({key,label,type:'text',initial,rand:false,...opts});
+const fixed=(key,label,choices,initial,opts={})=>select(key,label,choices,initial,{rand:false,custom:false,...opts});
+const groups=[
+ ['Identity','Create an independent identity, or evolve an explicitly supplied character.',[
+  fixed('inheritance','Identity inheritance',['DISABLED','ENABLED','EVOLUTION','REINCARNATION'],'DISABLED',{labelKey:'IDENTITY INHERITANCE'}),
+  text('name','Character name','',{placeholder:'Leave blank for an original name',labelKey:'CHARACTER NAME'}),
+  select('gender','Gender',[random,'Male','Female'],random,{custom:false,labelKey:'GENDER'}),
+  fixed('presentationmode','Appearance balance mode',[random,'SPECIFIED'],random,{labelKey:'APPEARANCE BALANCE MODE'}),
+  range('presentation','Masculine ↔ feminine appearance',50,['Masculine','Androgynous','Feminine'],{labelKey:'APPEARANCE PRESENTATION',format:v=>v===50?'Androgynous':v===0?'Masculine':v===100?'Feminine':v+'% feminine'}),
+  select('species','Species',[random,'Human','Augmented human','Anthropomorphic mammal','Anthropomorphic avian','Anthropomorphic reptile','Anthropomorphic aquatic species','Anthropomorphic insect','Humanoid fantasy species','Mythological being','Organic creature','Mechanical entity','Biomechanical organism','Elemental entity','Artificial lifeform','Plant / fungal organism','Extraterrestrial organism','Original species'],random,{labelKey:'SPECIES'}),
+  select('bodyplan','Anatomical body plan',[random,ref,'Humanoid / bipedal','Digitigrade / bipedal','Quadrupedal','Hexapodal','Multi-limbed','Serpentine / limbless','Avian / winged','Aquatic / finned','Radial / invertebrate','Amorphous / modular','Floating / disembodied'],random,{labelKey:'BODY PLAN'}),
+  select('age','Apparent age / life stage',[random,'Young adult','Adult','Middle-aged','Mature adult','Elderly','Ancient / ageless'],random,{labelKey:'AGE RANGE'}),
+  select('bodytype','Body type',[random,'Slender','Lean','Athletic','Muscular','Stocky','Broad','Heavyset','Frail','Compact','Long-limbed','Short-limbed','Ordinary / natural','Unconventional'],random,{labelKey:'BODY TYPE'})
+ ]],
+ ['Face & physical character','Use equivalent anatomy for nonhumans. Human-specific traits never require a nonhuman character to acquire a human face.',[
+  select('facial','Facial structure',[random,ref,'Round','Oval','Angular','Square','Rectangular','Diamond-shaped','Triangular','Broad','Narrow','Elongated','Asymmetrical','Species-specific / unconventional','Faceless / no humanlike face'],random,{labelKey:'FACIAL STRUCTURE'}),
+  select('ethnic','Ethnic appearance (humanlike)',[random,'East Asian','South Asian','Southeast Asian','Central Asian','Middle Eastern / West Asian','North African','Sub-Saharan African','European','Indigenous American','Pacific Islander','Mixed heritage','Other / independently generated'],random,{labelKey:'ETHNIC APPEARANCE'}),
+  select('skin','Skin / surface character',[random,ref,'Smooth','Freckled','Weathered','Scarred','Textured','Mottled','Patterned','Translucent','Polished','Rough','Scaled','Furred','Feathered'],random,{labelKey:'SKIN / SURFACE CHARACTER'}),
+  select('eyes','Eyes / sensory features',[random,ref,'Deep-set','Wide-set','Hooded','Almond-shaped','Round','Uneven / asymmetrical','Glowing','Compound / multifaceted','Multiple sensors','No visible eyes'],random,{labelKey:'EYES / SENSORY FEATURES'}),
+  select('hair','Hairstyle / organic growth',[random,ref,'Bald / shaved','Short cropped','Buzz cut','Curly','Wavy','Straight','Braided','Locs','Undercut','Long','Receding','Crest / plume / species-equivalent','No hair'],random,{labelKey:'HAIRSTYLE'}),
+  select('facialhair','Facial hair',[random,'None','Light stubble','Mustache','Short beard','Full beard','Goatee','Sideburns'],random,{labelKey:'FACIAL HAIR'}),
+  select('imperfections','Physical imperfections',[random,'None','Subtle facial asymmetry','Freckles / pigmentation','Scars','Wrinkles / age lines','Unusual nose or equivalent','Prominent ears or equivalent','Weathered texture','Birthmarks','Natural irregularity'],random,{labelKey:'PHYSICAL IMPERFECTIONS'})
+ ]],
+ ['World & character concept','Historical era, culture and personality are creative choices, independent of gender and physical appearance.',[
+  select('era','Historical era',[random,ref,'Ancient','Classical','Early medieval','Late medieval','Renaissance','Early modern','18th century','Victorian','1900–1919','Prohibition / 1920s–1930s','1940s–1950s','Contemporary','Near future','Distant future','Timeless / alternate history'],random,{labelKey:'HISTORICAL ERA'}),
+  select('culture','Cultural influence',[random,ref,'East Asian','South Asian','Southeast Asian','Central Asian','Middle Eastern','African','European','Indigenous American','Oceanic','Industrial / urban','Cross-cultural synthesis','Entirely fictional culture'],random,{labelKey:'CULTURAL INFLUENCE'}),
+  select('archetype','Character archetype',[ref,random,'Guardian','Wanderer','Outlaw','Artisan','Scholar','Healer','Diplomat','Mystic','Alchemist','Inventor','Explorer','Investigator','Trickster','Rebel','Sentinel','Warden','Mercenary','Sovereign','Caretaker','Oracle','Visionary'],ref,{locked:true,labelKey:'CHARACTER ARCHETYPE'}),
+  select('role','Role',[ref,random,'Protector','Researcher','Artist','Craftsperson','Traveler','Strategist','Medic','Messenger','Scout','Merchant','Detective','Teacher','Mentor','Adversary','Survivor','Historian'],ref,{labelKey:'ROLE'}),
+  select('personality','Personality',[ref,random,'Stoic','Gentle','Charismatic','Guarded','Playful','Reserved','Eccentric','Meticulous','Compassionate','Intense','Contradictory','Curious','Sardonic','Determined','Contemplative','Wry'],ref,{locked:true,labelKey:'PERSONALITY'}),
+  select('temperament','Temperament',[random,ref,'Choleric','Sanguine','Melancholic','Phlegmatic','Unflappable','Restless','Mercurial','Patient','Impulsive','Even-tempered','Strategically restrained'],random,{labelKey:'TEMPERAMENT'}),
+  select('trait','Defining character trait',[random,ref,'Empathy','Duty','Cunning','Curiosity','Integrity','Defiance','Loyalty','Humility','Perfectionism','Skepticism','Hope','Ambition','Courage','Sensitivity','Resilience','Mischief'],random,{labelKey:'DEFINING CHARACTER TRAIT'}),
+  select('mannerism','Characteristic mannerism',[random,ref,'Deliberate gestures','Quiet observation','Expressive hands or appendages','Subtle facial reactions','Pacing / restless motion','Measured speech','Ritualized habits','Gentle protective posture','Unusual movement rhythm','Reserved stillness'],random,{labelKey:'CHARACTERISTIC MANNERISM'})
+ ]],
+ ['Visual design & transformation','Preserve the references as inspiration, not a recycled identity. Reference-led visual settings begin locked but may be unlocked.',[
+  select('wardrobe','Wardrobe',[ref,random,'Ceremonial','Functional / utilitarian','Tailored','Layered / draped','Streetwear','Historical','Travel attire','Armored','Organic / grown','Minimal / unadorned'],ref,{locked:true,labelKey:'WARDROBE'}),
+  select('style','Artistic style',[ref,random,'Photoreal concept art','Painterly realism','Ink and wash','Graphic noir','Dark fantasy','Surreal realism','Science fiction','Illustrative fantasy','Stylized editorial','Industrial design rendering'],ref,{locked:true,labelKey:'ARTISTIC STYLE'}),
+  select('palette','Color palette',[ref,random,'Monochromatic','Selective accent color','Complementary','Analogous','Earth tones','Jewel tones','Pastel','High contrast','Metallic / luminous','Muted neutrals','Vivid spectrum'],ref,{locked:true,labelKey:'COLOR PALETTE'}),
+  select('transform','Transformation mode',[random,'HUMAN','ANTHROPOMORPHIC','CREATURE','MECHANICAL','BIOMECHANICAL','SYMBOLIC','ELEMENTAL','HYBRID'],'HYBRID',{custom:false,labelKey:'TRANSFORMATION MODE'}),
+  range('intensity','Transformation intensity',80,['Subtle','Significant','Extreme'],{labelKey:'TRANSFORMATION INTENSITY',format:v=>v+'%'}),
+  select('biomode','Biomechanical influence',['OPTIONAL','DISABLED','ENABLED'],'OPTIONAL',{custom:false,labelKey:'BIOMECHANICAL INFLUENCE'}),
+  range('bio','Biomechanical strength',35,['None','Balanced','Dominant'],{labelKey:'BIOMECHANICAL STRENGTH'}),
+  range('reference','Reference influence',75,['Independent','Balanced','Reference-led'],{labelKey:'REFERENCE INFLUENCE'}),
+  range('symbolic','Symbolic ↔ literal interpretation',50,['Literal','Balanced','Symbolic'],{labelKey:'SYMBOLIC INTERPRETATION',format:v=>v+'% symbolic'}),
+  range('eccentricity','Physical eccentricity',50,['Subtle','Distinctive','Unconventional'],{labelKey:'PHYSICAL ECCENTRICITY'}),
+  select('detail','Detail level',[random,'LOW','MODERATE','HIGH','ULTRA HIGH'],'ULTRA HIGH',{locked:true,custom:false,labelKey:'DETAIL LEVEL'}),
+  fixed('layout','Sheet layout',['GENESIS STANDARD','REFERENCE DERIVED'],'GENESIS STANDARD',{labelKey:'SHEET LAYOUT'}),
+  {key:'notes',label:'Additional instructions',labelKey:'ADDITIONAL INSTRUCTIONS',type:'textarea',initial:'',rand:false,placeholder:'Optional: signature accessories, colors, features to preserve or avoid…'}
+ ]]
+];
+const defs=groups.flatMap(g=>g[2]),by=Object.fromEntries(defs.map(d=>[d.key,d]));
+const immutable=new Set(['gender','presentationmode','presentation','species','bodyplan','age','bodytype','facial','ethnic','skin','eyes','hair','facialhair','imperfections']);
+const humanlike=new Set(['Human','Augmented human','Humanoid fantasy species']);
+const facelessPlans=new Set(['Radial / invertebrate','Amorphous / modular','Floating / disembodied']);
+const humanPlans=['Humanoid / bipedal'];
+const anthroPlans=['Humanoid / bipedal','Digitigrade / bipedal','Multi-limbed'];
+const allPlans=by.bodyplan.choices.slice(2);
+let vals={},locks={},customs={},evolveKeys=new Set(),referenceFile=null,referenceURL=null;
+const evolutionOptions=new Set(defs.filter(d=>!['inheritance','name','layout','notes'].includes(d.key)).map(d=>d.key));
+const inEvolution=()=>vals.inheritance==='EVOLUTION';
+const evolutionAllows=k=>!inEvolution()||!evolutionOptions.has(k)||evolveKeys.has(k);
+const effectiveSpecies=()=>evolutionAllows('species')?vals.species:random;
+const effectivePlan=()=>evolutionAllows('bodyplan')?vals.bodyplan:random;
+const effectiveFace=()=>evolutionAllows('facial')?vals.facial:random;
+function syncEvolutionChange(k,checked){
+ const keys=['presentation','presentationmode'].includes(k)?['presentation','presentationmode']:[k];
+ for(const key of keys){if(checked)evolveKeys.add(key);else evolveKeys.delete(key)}
+ if(k==='species'||k==='bodyplan')repairPlan();
+}
+
+function reset(){for(const d of defs){vals[d.key]=d.initial;locks[d.key]=!!d.locked;customs[d.key]=''}evolveKeys.clear();if(referenceFile)vals.inheritance='EVOLUTION'}
+reset();
+function options(d){
+ if(d.key!=='bodyplan')return d.choices;
+ const s=effectiveSpecies();
+ if(s==='Human'||s==='Augmented human')return [random,ref,...humanPlans];
+ if(s==='Humanoid fantasy species')return [random,ref,...anthroPlans];
+ if(s.startsWith('Anthropomorphic'))return [random,ref,...anthroPlans,...(s.includes('avian')?['Avian / winged']:s.includes('aquatic')?['Aquatic / finned']:[])];
+ return [random,ref,...allPlans];
+}
+function eligible(d){
+ if(!evolutionAllows(d.key))return false;
+ if(vals.inheritance==='ENABLED'&&immutable.has(d.key))return false;
+ if(d.key==='bio'&&evolutionAllows('biomode')&&vals.biomode==='DISABLED')return false;
+ const es=effectiveSpecies(),ep=effectivePlan();
+ if(d.key==='ethnic'&&es!==random&&es!==custom&&!humanlike.has(es))return false;
+ if(d.key==='ethnic'&&facelessPlans.has(ep))return false;
+ if(d.key==='facialhair'&&facelessPlans.has(ep))return false;
+ if(d.key==='facialhair'&&effectiveFace()==='Faceless / no humanlike face')return false;
+ if(d.key==='facialhair'&&es!==random&&es!==custom&&!humanlike.has(es)&&!es.startsWith('Anthropomorphic'))return false;
+ return true;
+}
+function pick(list,previous){const alternatives=list.filter(x=>x!==previous);return (alternatives.length?alternatives:list)[Math.floor(Math.random()*(alternatives.length||list.length))]}
+function validPlan(){return !evolutionAllows('bodyplan')||vals.bodyplan===custom||options(by.bodyplan).includes(vals.bodyplan)}
+function repairPlan(){if(!validPlan()&&!locks.bodyplan)vals.bodyplan=random}
+function roll(d){
+ if(!d.rand||locks[d.key]||!eligible(d))return;
+ if(d.type==='range'){let n=Math.floor(Math.random()*101);if(n===vals[d.key])n=(n+1)%101;vals[d.key]=n;if(d.key==='presentation')vals.presentationmode='SPECIFIED'}
+ else if(d.type==='select'){
+  let choices=options(d).filter(x=>x!==random&&x!==ref&&x!==custom);
+  if(d.key==='species'&&evolutionAllows('bodyplan')&&locks.bodyplan&&!([random,ref,custom].includes(vals.bodyplan))){
+   const prev=vals.species;choices=choices.filter(x=>{vals.species=x;return validPlan()});vals.species=prev;
+  }
+  if(choices.length)vals[d.key]=pick(choices,vals[d.key]);
+  if(d.key==='species')repairPlan();
+ }
+}
+function issue(){
+ if(!validPlan()&&vals.inheritance!=='ENABLED')return 'The selected species and body plan conflict. Choose a compatible body plan, change the species, or set body plan to RANDOM.';
+ for(const d of defs)if(eligible(d)&&vals[d.key]===custom&&!customs[d.key].trim())return 'Enter a custom value for '+d.label+'.';
+ return '';
+}
+function resolved(d){
+ if(!evolutionAllows(d.key))return 'PRESERVE ESTABLISHED VALUE (not selected for evolution)';
+ if(!eligible(d)){
+  if(vals.inheritance==='ENABLED'&&immutable.has(d.key))return 'PRESERVE ESTABLISHED IDENTITY';
+  if(d.key==='bio')return '0% (disabled)';
+  return 'NOT APPLICABLE (do not invent incompatible human features)';
+ }
+ if(d.key==='name')return vals.name.trim()|| (vals.inheritance==='DISABLED'?'RANDOM ORIGINAL':'PRESERVE ESTABLISHED NAME');
+ if(d.type==='range'){
+  const v=vals[d.key];
+  if(d.key==='presentation'&&vals.presentationmode===random)return 'RANDOM (resolve appearance independently of selected gender)';
+  if(d.key==='presentation')return (100-v)+'% masculine / '+v+'% feminine appearance'+(v===50?' (androgynous appearance)':'')+'; selected gender remains unchanged';
+  if(d.key==='intensity')return (v<25?'LOW':v<55?'MODERATE':v<85?'HIGH':'EXTREME')+' ('+v+'%)';
+  if(d.key==='symbolic')return v+'% symbolic / '+(100-v)+'% literal';
+  return v+'%';
+ }
+ return vals[d.key]===custom?customs[d.key].trim():vals[d.key];
+}
+const semantics=`## RANDOMIZER CONTROL INTERPRETATION
+
+Use this generation-specific customization as authoritative. Concrete choices are already resolved by the randomizer: do not resample them. RANDOM, REFERENCE DERIVED and OPTIONAL retain their stated meanings.
+
+GENDER AND APPEARANCE: Male and Female are independently selectable gender identities. RANDOM resolves one of these two. The masculine-to-feminine appearance balance concerns visible expression and styling only, not gender, species, personality or physical body plan. At 50/50, use balanced androgynous presentation while preserving the independently selected male or female identity. Adapt presentation through the selected species' visual characteristics; do not force human gender anatomy onto nonhuman species.
+
+SPECIES AND ANATOMY: A concrete species and body plan are authoritative. Apply all other anatomy-related choices only where biologically, mechanically or conceptually appropriate. Use species-specific equivalents where meaningful; never introduce incompatible human traits just to satisfy a generic option. A faceless identity remains faceless. Transformation modes and intensity modify the reference translation, not an explicitly selected gender or species. If a selected transformation method is incompatible with the chosen species, translate it symbolically or through compatible design features rather than changing species.
+
+TRANSFORMATION INTENSITY: 0–100% describes the strength of reinterpretation from subtle to extreme; it does not change fixed identity or require a literal percentage of visual elements.
+
+BIOMECHANICAL INFLUENCE: DISABLED or 0% means no added biomechanical transformation. ENABLED allows biomechanical influence at the specified strength; OPTIONAL leaves its inclusion to the creative interpretation, with the stated strength applying if used. Explicit intrinsic biomechanical species or an inherited biomechanical identity always remain coherent. The strength is creative emphasis, not a literal metal-to-flesh measurement.
+
+REFERENCE INFLUENCE: 0% places maximum emphasis on independent character creation, 100% on recognizable visual DNA, with gradual blending between. Even at 100%, create an original identity when inheritance is disabled; never copy a mannequin or unrelated face.
+
+SYMBOLIC INTERPRETATION: Separate literal and symbolic emphasis, using both as appropriate. 0% symbolic favors recognizable material and geometric translation; 100% symbolic favors meaning and conceptual translation while retaining a coherent character.
+
+PHYSICAL ECCENTRICITY: 0–100% governs unusual visible characteristics, asymmetry, morphology and proportions within a plausible coherent design. Low intensity does not mean conventionally attractive; high intensity is not a mandate to disfigure or overdecorate.
+
+IDENTITY INHERITANCE: ENABLED preserves explicitly supplied identity, anatomy and established physical attributes; ignore inactive randomization controls. EVOLUTION uses the supplied established character sheet as the authoritative starting identity and selectively changes only the fields marked for evolution, plus clearly requested changes in Additional instructions. Retain established name unless explicitly renamed, recognizable facial identity, anatomy, identity-bearing marks, character personality, materials, equipment and style where not expressly changed. Preserve the original body-local roots, counts and laterality of unaffected structures. If a specifically authorized new species, body plan or transformation requires changes to related anatomy, make the minimum coherent adaptation while preserving all compatible identity-bearing features. Never infer permission to alter unrelated attributes. REINCARNATION preserves conceptual identity while permitting a new physical incarnation. Never infer identity inheritance from a blank template. For ENABLED, EVOLUTION or REINCARNATION, ask for an established identity reference if it is not supplied. A locally uploaded preview is not included in this text; the user must attach the original image alongside this prompt.
+
+STANDARD DOSSIER: Keep the integrated nine-section landscape layout, 16:9. Maintain a single coherent identity and anatomical attachment integrity across all views, including complete four-view turnarounds. Layout is deliberate, never randomized by other controls. Equipment and appendages have fixed body-local roots and correct laterality, natural contact and functional articulation. Lock visual identity within each generation.
+
+Generate the finished dossier directly when essential inputs are present. Do not display the selection metadata, planning notes or JSON snapshot as artwork text. Do not render unresolved words such as RANDOM as names or labels.`;
+function selectionLines(){
+ const lines=defs.filter(d=>d.key!=='notes').map(d=>d.labelKey+': '+resolved(d));
+ const faceId=vals.inheritance==='ENABLED'?'PRESERVE ESTABLISHED IDENTITY':inEvolution()?'PRESERVE RECOGNIZABLE ESTABLISHED IDENTITY EXCEPT EXPLICIT EVOLUTION CHANGES':'ORIGINAL RANDOM';
+ lines.push('FACIAL IDENTITY: '+faceId,'ASPECT RATIO: 16:9');if(inEvolution())lines.push('AUTHORIZED EVOLUTION FIELDS: '+(defs.filter(d=>evolveKeys.has(d.key)).map(d=>d.labelKey).join(', ')||'None selected; apply only explicit Additional instructions, if provided.'));
+ return lines;
+}
+function snapshot(){return JSON.stringify({schema:1,values:vals,locks,customs,evolve:[...evolveKeys]})}
+function selectionBlock(){
+ return 'CHARACTER GENESIS V1.3 — GENERATION-SPECIFIC SELECTION BLOCK\nThese concrete values override defaults. Resolve only RANDOM, REFERENCE DERIVED and OPTIONAL as described.\n\n'+selectionLines().join('\n')+'\nADDITIONAL INSTRUCTIONS:\n'+vals.notes.trim()+'\n\nGENESIS SETTINGS JSON: '+snapshot()+'\nEND GENESIS SELECTION BLOCK';
+}
+function completePrompt(){
+ const settings='## CUSTOMIZATION\n\n'+selectionLines().join('  \n')+'\n\nADDITIONAL INSTRUCTIONS:\n'+vals.notes.trim()+'\n\n'+semantics+'\n\n';
+ // The selection block and actual customization share one state. No conflicting master defaults remain.
+ const effective=master.replace(/## CUSTOMIZATION\s*[\s\S]*?(?=## PRIMARY OBJECTIVE)/,()=>settings)
+ .replace('## FINAL VALIDATION','IDENTITY INHERITANCE: EVOLUTION\n\nUse the supplied established sheet as the identity source. Apply only the authorized evolution fields and explicit Additional instructions. Preserve all other established identity attributes and construction.\n\n## FINAL VALIDATION');
+ return selectionBlock()+'\n\n'+effective;
+}
+function field(d){
+ const active=eligible(d),row=document.createElement('div');
+ row.className='g-control'+(active?'':' g-inactive')+(d.type==='textarea'?' g-long':'');
+ const label=document.createElement('label');label.htmlFor='g-v-'+d.key;label.textContent=d.label;
+ const wrap=document.createElement('div');wrap.className='g-input';const labelWrap=suiteHelp.label(label,'genesis',d.key);
+ if(inEvolution()&&evolutionOptions.has(d.key)){
+  const changeLabel=document.createElement('label');changeLabel.className='g-change';const change=document.createElement('input');change.type='checkbox';change.id='g-evolve-'+d.key;change.checked=evolveKeys.has(d.key);changeLabel.htmlFor=change.id;change.setAttribute('aria-label','Change '+d.label+' during evolution');const text=document.createElement('span');text.textContent='Change';changeLabel.append(change,text);change.onchange=()=>{syncEvolutionChange(d.key,change.checked);render()};labelWrap.append(changeLabel,suiteHelp.info('genesis','evolutionChange','Change '+d.label+' during evolution'));
+ }
+ row.append(labelWrap,wrap);
+ let input=document.createElement(d.type==='select'?'select':d.type==='textarea'?'textarea':'input');
+ input.id='g-v-'+d.key;input.disabled=!active;
+ if(d.type==='select'){
+  const list=[...options(d),...(d.custom?[custom]:[])];
+  if(!list.includes(vals[d.key]))list.push(vals[d.key]);
+  for(const value of list){const opt=document.createElement('option');opt.value=value;opt.textContent=value===custom?'Custom…':value+(d.key==='bodyplan'&&!options(d).includes(value)&&value!==custom?' (incompatible)':'');input.append(opt)}
+  input.value=vals[d.key];wrap.append(input);
+  input.onchange=()=>{vals[d.key]=input.value;if(d.key==='species')repairPlan();render();if(input.value===custom)$g('custom-'+d.key)?.focus()};
+  if(vals[d.key]===custom){
+   const c=document.createElement('input');c.type='text';c.id='g-custom-'+d.key;c.placeholder='Enter custom '+d.label.toLowerCase();c.value=customs[d.key];c.disabled=!active;c.maxLength=180;c.setAttribute('aria-label','Custom '+d.label);c.oninput=()=>{customs[d.key]=c.value;update()};wrap.append(c);
+  }
+ }else if(d.type==='range'){
+  input.type='range';input.min='0';input.max='100';input.step='1';input.value=vals[d.key];
+  const slider=document.createElement('div');slider.className='g-slider';
+  const output=document.createElement('output');output.htmlFor=input.id;output.textContent=d.key==='presentation'&&vals.presentationmode===random?'Random':d.format?d.format(vals[d.key]):vals[d.key]+'%';slider.append(input,output);wrap.append(slider);
+  const scale=document.createElement('div');scale.className='g-scale';for(const t of d.ends){const span=document.createElement('span');span.textContent=t;scale.append(span)}wrap.append(scale);
+  input.oninput=()=>{vals[d.key]=Number(input.value);if(d.key==='presentation'){vals.presentationmode='SPECIFIED';$g('v-presentationmode').value='SPECIFIED'}output.textContent=d.format?d.format(vals[d.key]):vals[d.key]+'%';update()};
+ }else{
+  if(d.type==='text'){input.type='text';input.maxLength=180}else input.maxLength=5000;
+  input.placeholder=d.key==='name'&&vals.inheritance!=='DISABLED'?'Leave blank to preserve the established name':d.placeholder||'';input.value=vals[d.key];wrap.append(input);input.oninput=()=>{vals[d.key]=input.value;update()};
+ }
+ if(!active){let caption=document.createElement('small');caption.textContent=!evolutionAllows(d.key)?'Preserve existing attribute. Check Change to evolve it.':vals.inheritance==='ENABLED'&&immutable.has(d.key)?'Inherited identity is preserved.':'Not applicable to current selection.';wrap.append(caption)}
+ const dice=document.createElement('button');dice.className='g-icon';dice.textContent=d.rand?'🎲':'—';dice.title=d.rand?'Randomize '+d.label:'Manually selected';dice.setAttribute('aria-label',dice.title);dice.disabled=!d.rand||locks[d.key]||!active;dice.onclick=()=>{roll(d);render()};
+ const lock=document.createElement('button');lock.className='g-icon';lock.textContent=locks[d.key]?'🔒':'🔓';lock.title=(locks[d.key]?'Unlock ':'Lock ')+d.label;lock.setAttribute('aria-label',lock.title);lock.setAttribute('aria-pressed',String(locks[d.key]));lock.disabled=!d.rand;lock.onclick=()=>{locks[d.key]=!locks[d.key];render()};
+ row.append(dice,lock);return row;
+}
+function render(){
+ suiteHelp.close();const root=$g('fields');root.replaceChildren();
+ for(const [name,note,fields] of groups){const section=document.createElement('section');const heading=document.createElement('h2');heading.textContent=name;section.append(heading);const helper=document.createElement('p');helper.className='g-subhead';helper.textContent=note;section.append(helper);for(const d of fields)section.append(field(d));root.append(section)}
+ update();
+}
+function update(){
+ $g('evolution-note').hidden=!inEvolution();const error=issue();$g('error').hidden=!error;$g('error').textContent=error;
+ $g('output').value=completePrompt();
+ for(const id of ['copy','copy-block','save'])$g(id).disabled=!!error;
+ const standard=vals.layout==='GENESIS STANDARD';$g('layout-preview').hidden=!standard;$g('layout-note').textContent=standard?'The integrated 16:9 Genesis Standard layout needs no blank template attachment.':'Attach an alternate layout reference, if desired. It will be treated as layout information only; all essential reference studies remain required.';
+}
+async function copy(str){
+ try{await navigator.clipboard.writeText(str);$g('status').textContent='Copied.'}catch(e){const el=document.createElement('textarea');el.value=str;document.body.append(el);el.select();let ok=false;try{ok=document.execCommand('copy')}catch(_){}el.remove();$g('status').textContent=ok?'Copied.':'Clipboard unavailable; select and copy the output manually.'}
+}
+function save(){if(issue())return;const blob=new Blob([completePrompt()],{type:'text/plain;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='Character_Genesis_V1.3_Generation_Prompt.txt';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);$g('status').textContent='Prompt exported.'}
+function sanitizeValue(d,v){
+ if(d.type==='range')return Number.isInteger(v)&&v>=0&&v<=100;
+ if(d.type==='select')return typeof v==='string'&&(d.choices.includes(v)||(d.custom&&v===custom));
+ return typeof v==='string'&&v.length<=(d.type==='textarea'?5000:180)&&(d.type==='textarea'||!/[\r\n]/.test(v));
+}
+function importText(raw){
+ const source=raw.replace(/^\uFEFF/,'');
+ if(!/CHARACTER GENESIS V1\.[23]/i.test(source))throw Error('Not a compatible Character Genesis V1.2 or V1.3 prompt.');
+ const m=source.match(/^GENESIS SETTINGS JSON:[ \t]*(.+)\r?\nEND GENESIS SELECTION BLOCK[ \t]*$/m);
+ if(m){const parsed=JSON.parse(m[1]);if(parsed.schema!==1||!parsed.values||typeof parsed.values!=='object'||!parsed.locks||!parsed.customs)throw Error('Unsupported or incomplete saved settings.');
+  let count=0;const next={...vals},nextLocks={...locks},nextCustoms={...customs};
+  for(const d of defs){const v=parsed.values[d.key];if(v===undefined)continue;if(!sanitizeValue(d,v))throw Error('Invalid value for '+d.label+'.');const c=parsed.customs[d.key];if(d.type==='select'&&v===custom&&(typeof c!=='string'||c.length>180||/[\r\n]/.test(c)))throw Error('Invalid custom value for '+d.label+'.');next[d.key]=v;if(typeof parsed.locks[d.key]==='boolean')nextLocks[d.key]=parsed.locks[d.key];if(typeof c==='string'&&c.length<=180&&!/[\r\n]/.test(c))nextCustoms[d.key]=c;count++;}
+  if(!count)throw Error('No recognized settings.');vals=next;locks=nextLocks;customs=nextCustoms;evolveKeys=new Set(Array.isArray(parsed.evolve)?parsed.evolve.filter(k=>evolutionOptions.has(k)):[]);if(evolveKeys.has('presentation')||evolveKeys.has('presentationmode')){evolveKeys.add('presentation');evolveKeys.add('presentationmode')}return count;
+ }
+ // Older plain Genesis prompts: read only their customization section, never import a modified engine.
+ const block=source.match(/## CUSTOMIZATION\s*([\s\S]*?)(?=\n## |$)/i);if(!block)throw Error('No recognizable Genesis customization block.');
+ let count=0;const next={...vals},nextCustoms={...customs};
+ const map=new Map(block[1].split(/\r?\n/).map(x=>{let i=x.indexOf(':');return i<0?['','']:[x.slice(0,i).trim().toUpperCase(),x.slice(i+1).trim()]}));
+ for(const d of defs){const v=map.get(d.labelKey);if(v===undefined||!v||d.type==='textarea')continue;
+  if(d.key==='name'){next.name=/^(RANDOM ORIGINAL|PRESERVE ESTABLISHED NAME)$/i.test(v)?'':v.slice(0,180);count++;continue}
+  if(d.key==='intensity'){const n={LOW:15,MODERATE:45,HIGH:80,EXTREME:95}[v.toUpperCase()];if(n!==undefined){next.intensity=n;count++}continue}
+  if(d.type==='select'){const opt=d.choices.find(x=>x.toLowerCase()===v.toLowerCase());if(opt!==undefined){next[d.key]=opt;count++}else if(d.custom&&v.length<=180){next[d.key]=custom;nextCustoms[d.key]=v;count++}}
+ }
+ if(!count)throw Error('No recognized Genesis settings.');vals=next;customs=nextCustoms;evolveKeys.clear();repairPlan();return count;
+}
+function clearReference(resetStatus=true){
+ if(referenceURL)URL.revokeObjectURL(referenceURL);referenceURL=null;referenceFile=null;
+ const preview=$g('reference-preview');preview.hidden=true;preview.removeAttribute('src');$g('reference-remove').hidden=true;$g('reference-choose').textContent='Upload character sheet';
+ if(resetStatus)$g('reference-status').textContent='No sheet selected. Attach the established sheet separately when submitting an inheritance or evolution prompt.';
+}
+function stageReference(file){
+ if(!file||!file.size||!(/^(image\/(png|jpeg|webp|gif))$/i.test(file.type)||(!file.type&&/\.(png|jpe?g|webp|gif)$/i.test(file.name)))){ $g('reference-status').textContent='Choose a valid PNG, JPEG, WebP or GIF image.';return; }
+ clearReference(false);referenceFile=file;referenceURL=URL.createObjectURL(file);
+ const preview=$g('reference-preview');preview.onerror=()=>{if(referenceFile===file){clearReference(false);$g('reference-status').textContent='The selected image could not be opened. Choose another sheet.';render()}};
+ preview.src=referenceURL;preview.hidden=false;$g('reference-remove').hidden=false;$g('reference-choose').textContent='Replace character sheet';
+ $g('reference-status').textContent='Staged: '+file.name+'. Attach this original image with the exported prompt.';
+ if(vals.inheritance==='DISABLED'){vals.inheritance='EVOLUTION';evolveKeys.clear();vals.name=''}
+ render();
+}
+const refHeading=$g('reference-heading');refHeading.append(suiteHelp.info('genesis','sheet','Existing character sheet'));
+$g('reference-choose').onclick=()=>$g('reference-file').click();
+$g('reference-file').onchange=()=>{const file=$g('reference-file').files[0];if(file)stageReference(file);$g('reference-file').value=''};
+$g('reference-remove').onclick=()=>{clearReference();render()};
+window.addEventListener('beforeunload',()=>{if(referenceURL)URL.revokeObjectURL(referenceURL)});
+$g('roll-all').onclick=()=>{for(const d of defs)roll(d);render();$g('import-status').textContent='Randomized unlocked, applicable settings.'};
+$g('reset').onclick=()=>{reset();render();$g('import-status').textContent='Genesis defaults restored.'};
+$g('lock-all').onclick=()=>{for(const d of defs)if(d.rand)locks[d.key]=true;render()};
+$g('unlock-all').onclick=()=>{for(const d of defs)if(d.rand)locks[d.key]=false;render()};
+$g('copy').onclick=()=>{if(!issue())copy(completePrompt())};$g('copy-block').onclick=()=>{if(!issue())copy(selectionBlock())};$g('save').onclick=save;
+$g('import').onclick=()=>$g('import-file').click();
+$g('import-file').onchange=async()=>{const file=$g('import-file').files[0];if(!file)return;try{const count=importText(await file.text());render();$g('import-status').textContent='Loaded '+count+' Genesis settings from '+file.name+'.'}catch(e){$g('import-status').textContent='Import failed: '+e.message+' Existing settings were kept.'}finally{$g('import-file').value=''}};
+render();
+})();
+
+</script>
+<script>
+(()=>{const hints={
+'g-roll-all':'Randomize unlocked and applicable Genesis settings. Evolution changes only checked fields.',
+'g-reset':'Restore Genesis defaults; an uploaded reference stays staged.',
+'g-import':'Restore settings and locks from a previously exported Genesis prompt; no image is imported.',
+'g-lock-all':'Protect all randomizable Genesis fields from dice rolls.',
+'g-unlock-all':'Allow randomizable Genesis fields to be rolled again.',
+'g-copy':'Copy the full Genesis engine and current selections.',
+'g-save':'Download a plain-text Genesis prompt; attach your character sheet separately.',
+'g-copy-block':'Copy only the current generation choices for reuse with the Genesis engine.',
+all:'Randomize unlocked and applicable artwork settings; selected moods stay fixed.',
+reset:'Restore Alpha 2f default settings.',import:'Restore artwork settings from a saved Alpha 2f prompt.',
+lock:'Lock all artwork settings against randomization.',unlock:'Unlock all artwork settings for randomization.',
+copy:'Copy the full Alpha 2f engine and current selections.',save:'Download a plain-text artwork prompt.',copyblock:'Copy the generation-specific selection block.'
+};for(const [id,title] of Object.entries(hints)){const element=document.getElementById(id);if(element)element.title=title}})();
+</script></html>

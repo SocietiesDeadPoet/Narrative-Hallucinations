@@ -36,4 +36,37 @@ const NH_CATALOG = {
 };
 const NH_SURREAL_GROUP="Surrealism interpretation";
 const NH_TYPE_GROUP="Typography interpretation";
+const NH_NEW_STYLES=new Set();
+function extendCatalog(group,family,rows){
+ NH_CATALOG[group][family]=rows.map(([name,description])=>{
+  NH_NEW_STYLES.add(group+'/'+name);
+  return name+'|'+description;
+ }).join(';');
+}
+extendCatalog('Art movements','Optical color and light',[
+ ['Italian Divisionism','fine threads of complementary color build luminous atmospheric scenes'],
+ ['Luminism','still air, smooth water and fine gradations of luminous sky'],
+ ['Tonalism','a narrow value range and atmospheric veils unify silhouettes'],
+ ['Op art','repeating geometric contrasts create optical vibration']
+]);
+extendCatalog('Media and techniques','Landscape and surface',[
+ ['Bob Ross wet-on-wet landscape','blend soft skies into wet oils and build distant ridges, knife highlights and fan-brush foliage'],
+ ['Palette knife impasto','thick planes of paint catch grazing light along raised edges'],
+ ['Stipple engraving','cut dot clusters build shadows on bare paper'],
+ ['Cyanotype','Prussian blue contact print with pale silhouettes and exposed grain'],
+ ['Scratchboard','fine white incisions reveal highlights in black ink']
+]);
+extendCatalog('Science fiction','Biomechanical subgenres',[
+ ['H. R. Giger biomechanical surrealism','continuous ribbed anatomy, vertebral conduits and airbrushed graphite shadows fuse body and architecture'],
+ ['Hydraulic biomechanism','piston tendons and fluid channels grow directly into joint structures'],
+ ['Porcelain biomechanism','translucent ceramic bone forms threaded with articulated capillaries'],
+ ['Oceanic biomechanism','gill vents, flexible metal fins and pressure valves form a single anatomy']
+]);
+extendCatalog('Anime and comics','Animation and sequential art',[
+ ['Horror manga engraving','hairline crosshatching, dense black shadows and unnervingly precise textures'],
+ ['Sumi-e manga','dry brush contours and diluted ink washes with dramatic negative space'],
+ ['Mecha cutaway','legible mechanical layers, hinge logic and precise cel highlights'],
+ ['Pastel magical girl','flowing contours, jewel accents and layered transformation light'],
+ ['Noir manga','deep ink silhouettes, oblique lighting and dense screentone']
+]);
 const NH_CATALOG_ROWS=Object.entries(NH_CATALOG).flatMap(([group,sub])=>Object.entries(sub).flatMap(([family,entries])=>entries.split(";").map(entry=>{const [name,description]=entry.split("|");return {id:group+"/"+name,group,family,name,description}})));
