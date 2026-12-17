@@ -1,6 +1,6 @@
 # Changelog
 
-## Alpha 3.0 — Creative Convergence (development preview)
+## Alpha 3.0 — Creative Convergence
 
 - Preserve the current viewport position and keyboard focus during control redraws, including dropdown changes, randomization, and lock toggles. Section navigation remains intentionally scrollable.
 
