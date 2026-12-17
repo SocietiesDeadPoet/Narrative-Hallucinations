@@ -1,5 +1,12 @@
 # Changelog
 
+## Alpha 3.0 — Prompt export update
+
+- Make Optimized master the default. Include applicable instructions and consolidate repeated safeguards. Keep the original full and legacy versions as reference archives.
+- Check each prompt against 32,000 characters and report the excess before copying or downloading. Keep all entered text available for editing.
+- Match prompt TXT and clipboard text to the preview. Save settings and locks separately in JSON. Keep support for older embedded configurations.
+- Test active rule selection, exact wording, length boundaries, clipboard and download contents, and format recovery.
+
 ## Alpha 3.0 — Creative Convergence
 
 - Add opt-in Optimized master export: consolidate duplicate always-active anatomy, visibility, reference-pose, equipment-contact, ensemble and final-check instructions while keeping the reference override and complete selection block values. Compile only the active surrealism engine, enabled style modules and selected Noir color mode. Preserve original Full master, legacy, configurations, settings and other exports. Changed source sections conservatively fall back to canonical wording. Add regression tests for output size, all style states, text fidelity, state roundtrips and safety-critical instructions.

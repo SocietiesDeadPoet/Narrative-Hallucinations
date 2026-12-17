@@ -161,7 +161,8 @@ console.log('PASS: character-reference precedence in every prompt format, langua
 
 // Optimized master is additive: detailed safeguards and settings must not disappear.
 run('reset();render()');
-assert.equal(api.state().format,'Full master','existing default is unchanged');
+assert.equal(api.state().format,'Optimized master','start with active rules only');
+api.state().format='Full master';
 const baselineFull=api.output();
 api.state().format='Optimized master';
 const baselineOptimized=api.output();
@@ -175,20 +176,26 @@ for(const phrase of [
  'REFERENCE POSE DECOUPLING','changing camera/body angle alone is not a fresh pose','separately distinguishable and traceable',
  'MANDATORY EQUIPMENT CONTACT / GRIP INTEGRITY LOCK','KINEMATIC CHAIN','SHIELDS AND BARRIERS',
  'grasp/brace stays on its rear face','never penetration','Two-handed items need two valid distinct contacts',
- 'CAST SCALE (independent of Patriotism)','Small squads (3–5 per faction)','Battlefield squads (6–12 per faction)',
- 'EXACT: reproduce user wording exactly','never render the word RANDOM','INDEPENDENT WORLD DESIGN / DIVERSITY',
- 'PLACEMENT FIRST / CAMERA / CHARACTER BEHAVIOR','Do not assume rocky ground','MOOD STABILIZER'
+ 'For a genuinely lone character',
+ 'never render the word RANDOM','INDEPENDENT WORLD DESIGN / DIVERSITY',
+ 'PLACEMENT FIRST / CAMERA / CHARACTER BEHAVIOR','Do not assume rocky ground'
 ])assert.ok(baselineOptimized.includes(phrase),'missing optimized rule: '+phrase);
+assert.doesNotMatch(baselineOptimized,/07A? — |01A — |Small squads|Battlefield squads|EXACT: reproduce/);
+assert.ok(baselineOptimized.length<=32000);
+run('vals.castScale="Battlefield squads (6–12 per faction)"');
+assert.match(api.output(),/CAST SCALE .*Battlefield squads/);
+run('vals.castScale="Individual characters"');
 api.state().format='Full master';
 assert.equal(api.output(),baselineFull,'switching export must not modify Full master');
 api.state().format='Optimized master';
 // Each meaningful selection row, including its original whitespace and spelling, must survive the compiler.
 function checkSelectionRows(prompt){
  const selected=api.revisedBlock().split('\n');
- const removed=selected.filter(x=>!api.optimizedSelection().split('\n').includes(x));
+ const compiled=api.optimizedSelection().split('\n');
+ const removed=selected.filter(x=>!compiled.includes(x));
  assert.equal(removed.length,3);
  assert.ok(removed.every(x=>/^(Universal body-local anchor and motion system|Reference pose decoupling|Equipment contact \/ grip integrity lock): ALWAYS ACTIVE/.test(x)));
- for(const row of api.optimizedSelection().split('\n'))assert.ok(prompt.includes(row),'missing selection row: '+row);
+ for(const row of compiled)assert.ok(prompt.includes(row),'missing selection row: '+row);
 }
 checkSelectionRows(baselineOptimized);
 // Preserve explicit text, custom mood, multi-font roles, ratio, art influence and fictional casting.
@@ -213,7 +220,7 @@ assert.match(explicit,/Glyph reference 2 \(Cellion\) → Structural geometry/);
 checkReferenceOverride(explicit);
 const masterSource=run('MASTER');
 const lineByPrefix=prefix=>masterSource.split('\n').find(x=>x.startsWith(prefix));
-const canonicalPatriot=masterSource.slice(masterSource.indexOf('07A — PATRIOTIC MODULE (OPTIONAL)'),masterSource.indexOf('08 — VISUAL QUALITY AND FINAL CHECK')).trim();
+let longest=0;
 let scenarios=0,fullyEnabled=null;
 for(const engine of ['Narrative symbolic','Conceptual experiment'])
 for(const dystopia of ['Off','On'])
@@ -231,14 +238,23 @@ for(const patriot of ['Off','On']){
  checkReferenceOverride(prompt);
  assert.equal(prompt.includes(lineByPrefix('Default engine: NARRATIVE SYMBOLIC')),engine==='Narrative symbolic');
  assert.equal(prompt.includes(lineByPrefix('Alternative engine: CONCEPTUAL EXPERIMENT')),engine==='Conceptual experiment');
- assert.equal(prompt.includes(lineByPrefix('Default: CINEMATIC TYPOGRAPHIC')),dystopia==='On');
- assert.equal(prompt.includes(lineByPrefix('NOIR (only when selected)')),noir==='On');
- assert.equal(prompt.includes(lineByPrefix('NOIR COLOR MODE — STRICT MONOCHROME')),noir==='On'&&color==='Strict monochrome');
- assert.equal(prompt.includes(lineByPrefix('NOIR COLOR MODE — SELECTIVE HUE RETENTION')),noir==='On'&&color==='Selective hue retention');
- assert.equal(prompt.includes(lineByPrefix('WARDROBE TRANSLATION (only when selected)')),wardrobe!=='Off');
- assert.equal(prompt.includes(lineByPrefix('ANIME MODULE (only when selected)')),anime==='On');
- assert.equal(prompt.includes(lineByPrefix('ANIME STYLE:')),anime==='On');
- assert.equal(prompt.includes(canonicalPatriot),patriot==='On');
+ assert.equal(prompt.includes('DYSTOPIAN: Apply'),dystopia==='On');
+ assert.equal(prompt.includes('NOIR: Sin City'),noir==='On');
+ assert.equal(prompt.includes('NOIR COLOR MODE — STRICT MONOCHROME'),noir==='On'&&color==='Strict monochrome');
+ assert.equal(prompt.includes('NOIR COLOR MODE — SELECTIVE HUE RETENTION'),noir==='On'&&color==='Selective hue retention');
+ assert.equal(prompt.includes('WARDROBE TRANSLATION:'),wardrobe!=='Off');
+ assert.equal(prompt.includes('Rebuild the complete outfit'),wardrobe==='Full');
+ assert.equal(prompt.includes('Adapt selected garments'),wardrobe==='Partial');
+ assert.equal(prompt.includes('ANIME MODULE:'),anime==='On');
+ assert.equal(prompt.includes('07A — PATRIOTIC MODULE'),patriot==='On');
+ assert.equal(prompt.includes('07 — OPTIONAL STYLE MODULES'),[dystopia,noir,anime].includes('On')||wardrobe!=='Off');
+ assert.equal(prompt.includes('Expressive ink contours'),anime==='On');
+ assert.match(prompt,/01A — MOOD STABILIZER/);
+ assert.match(prompt,/EXACT: reproduce user wording exactly/);
+ assert.doesNotMatch(prompt,/RANDOM: choose one concise/);
+ assert.match(prompt,/CAST SCALE .*Small squads/);
+ longest=Math.max(longest,Array.from(prompt).length);
+ assert.ok(longest<=32000,'oversize '+longest+' for '+JSON.stringify(values));
  assert.equal(prompt.includes('HISTORICAL WARFARE ERA: World War I'),patriot==='On');
  if(patriot==='On')assert.match(prompt,/Homeland cast completion: preserve all supplied identities once/);
  api.state().format='Full master';
@@ -248,7 +264,7 @@ for(const patriot of ['Off','On']){
  scenarios++;
 }
 console.log('All-enabled example characters: full='+fullyEnabled.full+', optimized='+fullyEnabled.optimized+', reduction='+Math.round((1-fullyEnabled.optimized/fullyEnabled.full)*100)+'%');
-console.log('PASS: '+scenarios+' style/engine combinations preserve applicable canonical instructions, selections and reference safeguards.');
+console.log('PASS: '+scenarios+' style/engine combinations preserve active rules, selections and reference safeguards. Maximum length '+longest+'.');
 api.state().format='Optimized master';
 run('vals.patriot="On";vals.patriotCast="Scene symbolism only"');
 assert.match(api.output(),/Patriotic cast: Scene symbolism only/);
@@ -403,3 +419,56 @@ Object.assign(dir,{material:'Matte',surface:'entire figure'});
 api.restore(mixed);
 assert.doesNotMatch(api.reflectionRepair(),/stone arcade|60° left|studio bands/);
 console.log('PASS: optical angles, occlusion, separate materials, paired mask conditions, transparent visor and matte repair.');
+
+// Exercise the export controls, not just the compiler. Intercept browser writes in memory.
+async function testExports(){
+ run('reset();render()');
+ const out=get('out'),count=get('nhExportLength'),save=get('save'),copyButton=get('copy');
+ let clipboard='',file;
+ ctx.navigator.clipboard={writeText:async text=>{clipboard=text}};
+ ctx.URL={createObjectURL:blob=>{file=blob;return 'blob:test'},revokeObjectURL(){}};
+ ctx.setTimeout=fn=>fn();
+ const checkPreview=async()=>{
+  assert.equal(copyButton.disabled,false);assert.equal(save.disabled,false);
+  copyButton.click();save.click();
+  assert.equal(clipboard,out.value);
+  assert.equal(await file.text(),out.value);
+  assert.ok(!clipboard.includes('NH_CONFIG_JSON:'));
+ };
+ await checkPreview();
+ get('copyblock').click();assert.equal(clipboard,api.selectionExport());
+ const initial=api.configuration();
+ for(const format of ['Full master','Legacy Alpha 2f']){
+  api.state().format=format;run('update()');
+  assert.ok(copyButton.disabled&&save.disabled);
+  assert.equal(get('nhArchive').hidden,false);
+  assert.match(count.textContent,/over the 32,000 limit/);
+  get('nhShorter').click();
+  assert.equal(api.state().format,'Optimized master');
+  assert.equal(JSON.stringify(api.configuration()),JSON.stringify(initial));
+  await checkPreview();
+ }
+ run('vals.textmode="EXACT"; vals.exact=[""];update()');
+ assert.ok(copyButton.disabled&&save.disabled);
+ run('vals.exact=["🐾"];update()');
+ const remaining=32000-Array.from(out.value).length;
+ run('vals.exact[0]+="a".repeat('+remaining+');update()');
+ assert.match(count.textContent,/32,000 \/ 32,000/);await checkPreview();
+ run('vals.exact[0]+="b";update()');
+ assert.ok(copyButton.disabled&&save.disabled);
+ assert.match(count.textContent,/32,001/);
+ assert.ok(out.value.includes('🐾'+'a'.repeat(remaining)+'b'));
+ get('nhBackup').click();
+ const backup=JSON.parse(await file.text());
+ assert.equal(backup.values.exact[0],run('vals.exact[0]'));
+ api.restore(backup);
+ assert.equal(run('vals.exact[0]'),backup.values.exact[0]);
+ get('nhShorter').click();assert.equal(api.state().format,'Model-adaptive');await checkPreview();
+ run('vals.exact=["x".repeat(33000)];update()');
+ assert.ok(copyButton.disabled&&save.disabled&&get('copyblock').disabled);
+ api.restore(api.configuration());assert.equal(run('vals.exact[0].length'),33000);
+ api.state().format='JSON configuration';run('update()');await checkPreview();
+ run('reset();render()');await checkPreview();
+ console.log('PASS: preview, copy, TXT, separate JSON, recovery, legacy archives, required values and Unicode length boundaries.');
+}
+testExports().catch(err=>{console.error(err);process.exitCode=1});
