@@ -623,9 +623,10 @@ function findNavEntries(query,limit=40){
 function revealNavigationTarget(entry,fromPopup=false){
  let resolve=()=>entry.kind==='catalog'?$(entry.groupId):$(entry.toggleId||entry.id)||$(entry.id);
  let target=resolve();
+ if(!target){navigationEntries();target=resolve();}
  if(!target)return false;
  if(state.ui==='Beginner'&&target.closest('section[data-basic="false"],.field[data-basic="false"],.nh-advanced,.nh-expert-field')){
-  state.ui='Expert';render();target=resolve();if(!target)return false;
+  state.ui='Expert';render();navigationEntries();target=resolve();if(!target)return false;
  }
  for(let n=target;n;n=n.parentElement)if(n.tagName==='DETAILS')n.open=true;
  if(entry.kind==='catalog'){
@@ -643,18 +644,11 @@ function revealNavigationTarget(entry,fromPopup=false){
  return true;
 }
 function mountSettingsNavigation(){
- if($('nhSettingsNav'))return;
- const header=el('section',{class:'nh-settings-nav',id:'nhSettingsNav'});
- const head=el('div',{class:'nh-nav-head'},[el('h2',{text:'Settings index'}),btn('Open index in separate window',()=>openIndexWindow(),'Open a searchable index in a separate browser window')]);
- const indexDetails=el('details',{class:'nh-inline-index'},[el('summary',{text:'Browse all settings in this window'})]);
+ if($('nhFloatingSearch'))return;
+ const indexDetails=el('details',{class:'nh-inline-index',hidden:true},[el('summary',{text:'Settings index'})]);
  const indexBody=el('div',{class:'nh-index-groups'});
  indexDetails.append(indexBody);
- const categoryLinks=el('nav',{class:'nh-index-categories','aria-label':'Settings category index'},areas.map(([id,title])=>{
-  const a=el('a',{href:'#'+id,text:title});a.onclick=e=>{e.preventDefault();revealNavigationTarget({id,kind:'area'})};return a;
- }));
  const fallback=el('p',{class:'nh-nav-fallback',role:'status',hidden:true});
- header.append(head,categoryLinks,indexDetails,fallback);
- $('nhExpansion').before(header);
  const refreshInline=()=>{
   const entries=navigationEntries();
   indexBody.replaceChildren(...['Starting point',...areas.map(a=>a[1])].map(name=>{
@@ -665,11 +659,11 @@ function mountSettingsNavigation(){
    details.append(links);return details;
   }));
  };
- indexDetails.addEventListener('toggle',()=>{if(indexDetails.open)refreshInline()});
+ indexDetails.addEventListener('toggle',()=>{if(indexDetails.open)refreshInline();else{indexDetails.hidden=true;fallback.hidden=true}syncIndexButtons()});
  const floating=el('div',{class:'nh-floating-search',id:'nhFloatingSearch',role:'search','aria-label':'Search generation settings'});
  const results=el('div',{class:'nh-search-results',id:'nhSearchResults',hidden:true});
  const search=el('input',{id:'nhSettingSearch',type:'search',placeholder:'Find a setting…',autocomplete:'off','aria-label':'Find a setting','aria-controls':'nhSearchResults','aria-expanded':'false'});
- const pop=btn('↗ Index',()=>openIndexWindow(),'Open the full settings index in a separate window');pop.className='nh-search-popout';
+ const pop=btn('↗ Index',()=>toggleIndexWindow(),'Open the full settings index in a separate window');pop.className='nh-search-popout';pop.setAttribute('aria-expanded','false');
  function hideResults(){results.hidden=true;search.setAttribute('aria-expanded','false')}
  function jump(entry){hideResults();search.blur();revealNavigationTarget(entry)}
  function renderResults(){
@@ -688,23 +682,37 @@ function mountSettingsNavigation(){
   if(e.key==='Escape'){hideResults();search.focus();hideResults()}else if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();const next=i+(e.key==='ArrowDown'?1:-1);if(next<0)search.focus();else buttons[Math.min(next,buttons.length-1)]?.focus()}
  });
  document.addEventListener('pointerdown',e=>{if(!floating.contains(e.target))hideResults()});
- floating.append(results,el('div',{class:'nh-search-bar'},[search,pop]));document.body.append(floating);
+ floating.append(indexDetails,fallback,results,el('div',{class:'nh-search-bar'},[search,pop]));document.body.append(floating);
+ let popupWatch=null;
+ function syncIndexButtons(){
+  const open=Boolean((navigationPopup&&!navigationPopup.closed)||indexDetails.open);
+  pop.textContent=open?'× Close index':'↗ Index';pop.setAttribute('aria-expanded',String(open));pop.title=open?'Close the settings index':'Open the searchable settings index in a separate window';
+ }
+ function closeIndexWindow(){
+  if(navigationPopup&&!navigationPopup.closed)navigationPopup.close();navigationPopup=null;
+  if(popupWatch!==null){window.clearInterval(popupWatch);popupWatch=null;}
+  indexDetails.open=false;indexDetails.hidden=true;fallback.hidden=true;syncIndexButtons();
+ }
+ function toggleIndexWindow(){
+  if((navigationPopup&&!navigationPopup.closed)||indexDetails.open)closeIndexWindow();else openIndexWindow();
+ }
  function openIndexWindow(){
   hideResults();
   try{if(!navigationPopup||navigationPopup.closed)navigationPopup=window.open('','NHSettingsIndex','popup,width=560,height=800,resizable=yes,scrollbars=yes');}catch{navigationPopup=null}
-  if(!navigationPopup){fallback.hidden=false;fallback.textContent='Your browser blocked the separate window. The complete index is expanded below.';indexDetails.open=true;refreshInline();header.scrollIntoView({block:'start'});return;}
+  if(!navigationPopup){fallback.hidden=false;fallback.textContent='Your browser blocked the separate window. The complete index is open here instead.';indexDetails.hidden=false;indexDetails.open=true;refreshInline();syncIndexButtons();return;}
   fallback.hidden=true;
   const w=navigationPopup,d=w.document;
   d.title='Narrative Hallucinations — Settings index';
   const make=(tag,text,cls)=>{const n=d.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n};
   {
    const previousQuery=d.getElementById('nhPopupQuery')?.value||'';
-   const style=d.getElementById('nhPopupStyle')||make('style');style.id='nhPopupStyle';style.textContent='*{box-sizing:border-box}html{color-scheme:dark}body{margin:0;background:#101014;color:#f2efeb;font:14px system-ui}header{position:sticky;top:0;z-index:2;background:#171619;padding:19px 18px 14px;border-bottom:1px solid #54452f}h1{font-size:21px;margin:0 0 8px;color:#f4e9d6}p{margin:5px 0 12px;color:#b8b2a9;line-height:1.45}input{width:100%;padding:10px 12px;background:#222126;border:1px solid #79623c;border-radius:7px;color:#fff;font:inherit}main{padding:10px 18px 26px}section{border-bottom:1px solid #39342b;padding:13px 0}h2{font-size:14px;margin:0 0 9px;color:#e1bb74}a{display:inline-block;color:#e9e1d4;text-decoration:underline;text-decoration-color:#7f6b4a;text-underline-offset:3px;padding:4px 0;margin-right:12px}a:hover,a:focus-visible{color:#f9d28a;outline:2px solid #d9b575;outline-offset:2px}.results a{display:block;margin-right:0;padding:9px 4px;border-bottom:1px solid #302b24;text-decoration:none}.results small{display:block;color:#a6a4a5;margin-top:3px}';
+   const style=d.getElementById('nhPopupStyle')||make('style');style.id='nhPopupStyle';style.textContent='*{box-sizing:border-box}html{color-scheme:dark}body{margin:0;background:#101014;color:#f2efeb;font:14px system-ui}header{position:sticky;top:0;z-index:2;background:#171619;padding:19px 18px 14px;border-bottom:1px solid #54452f}h1{font-size:19px;margin:0 0 8px;color:#f4e9d6}.index-title-row{display:flex;align-items:flex-start;gap:8px;justify-content:space-between}.index-title-row button{flex:none;background:#30271c;border:1px solid #9e8050;color:#e8c98e;border-radius:6px;padding:7px 9px;font:inherit;cursor:pointer}p{margin:5px 0 12px;color:#b8b2a9;line-height:1.45}input{width:100%;padding:10px 12px;background:#222126;border:1px solid #79623c;border-radius:7px;color:#fff;font:inherit}main{padding:10px 18px 26px}section{border-bottom:1px solid #39342b;padding:13px 0}h2{font-size:14px;margin:0 0 9px;color:#e1bb74}a{display:inline-block;color:#e9e1d4;text-decoration:underline;text-decoration-color:#7f6b4a;text-underline-offset:3px;padding:4px 0;margin-right:12px}a:hover,a:focus-visible{color:#f9d28a;outline:2px solid #d9b575;outline-offset:2px}.results a{display:block;margin-right:0;padding:9px 4px;border-bottom:1px solid #302b24;text-decoration:none}.results small{display:block;color:#a6a4a5;margin-top:3px}';
    d.head.append(style);
    const top=make('header'),title=make('h1','Narrative Hallucinations — Settings index'),tip=make('p','Select any setting to jump to its control in the original workspace. Keep this window beside the app.');
+   const titleRow=make('div',null,'index-title-row'),close=make('button','Close index');close.type='button';close.onclick=()=>closeIndexWindow();titleRow.append(title,close);
    const input=make('input');input.type='search';input.placeholder='Search settings or art styles…';input.setAttribute('aria-label','Search settings or art styles');input.id='nhPopupQuery';input.value=previousQuery;
    const body=make('main');body.id='nhPopupIndex';
-   top.append(title,tip,input);d.body.replaceChildren(top,body);
+   top.append(titleRow,tip,input);d.body.replaceChildren(top,body);
    const paint=()=>{
     const q=input.value.trim(),entries=q?findNavEntries(q,100):navigationEntries(),groups=q?['Search results']:['Starting point',...areas.map(a=>a[1])];
     body.className=q?'results':'';body.replaceChildren();
@@ -722,6 +730,8 @@ function mountSettingsNavigation(){
    input.addEventListener('input',paint);input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();body.querySelector('a')?.click()}});
    w.onfocus=paint;paint();
   }
+  syncIndexButtons();
+  if(popupWatch===null)popupWatch=window.setInterval(()=>{if(!navigationPopup||navigationPopup.closed)closeIndexWindow()},350);
   try{w.focus()}catch{}
  }
 }
