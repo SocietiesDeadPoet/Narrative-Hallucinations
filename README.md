@@ -16,6 +16,8 @@ Narrative Hallucinations is a free, browser-side creative prompt designer. Combi
 
 Hover, focus or tap the gold information icons for guidance.
 
+The creative workspace groups the original controls with their corresponding 3.0 additions: creative direction and surrealism; character/camera/composition; typography and font interactions; art/media/rendering; fantasy and science fiction; cultural fusion, patriotism, factions and historical eras; and export/configuration. Each area can be collapsed or reached from the section navigation. Grouping does not change prompt rules or saved settings.
+
 ## Creative Convergence
 
 - 212 catalog entries across art movements, media, techniques, surrealism interpretations, fantasy, science fiction, cultural fusion, anime/comics and typography; searchable and expandable with custom entries.
