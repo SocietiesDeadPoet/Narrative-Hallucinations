@@ -288,6 +288,72 @@ const areas=[
  ['nhAreaExport','Export, saved settings & help','Target model, prompt language, copy, download and share']
 ];
 let legacyPanels=new Map();
+// Re-rendering replaces DOM nodes and can make the browser clamp or re-anchor its scroll.
+// Restore the interacted control at the same viewport offset, or the previous scroll position
+// if the control no longer exists (for example, removing a style).
+const viewportControls='button,input,select,textarea,summary';
+let viewportDepth=0,lastPointerControl=null;
+document.addEventListener('pointerdown',event=>{
+ const control=event.target?.closest?.(viewportControls);
+ lastPointerControl=control?{control,time:Date.now()}:null;
+},{capture:true,passive:true});
+function controlSignature(node){
+ const label=node.title||node.getAttribute?.('aria-label')||((node.tagName==='BUTTON'||node.tagName==='SUMMARY')?node.textContent:'')||'';
+ return node.tagName+'|'+String(label).replace(/^(?:Lock|Unlock) /i,'Lock ').trim();
+}
+function controlLocator(node){
+ if(!node||!node.getBoundingClientRect||!node.isConnected||node===document.body)return null;
+ const signature=controlSignature(node);
+ const scope=node.parentElement?.closest?.('[id]');
+ const peers=scope?[...scope.querySelectorAll(viewportControls)].filter(n=>controlSignature(n)===signature):[];
+ return {node,id:node.id||'',signature,scopeId:scope?.id||'',ordinal:peers.indexOf(node)};
+}
+function resolveControl(locator){
+ if(!locator)return null;
+ if(locator.node.isConnected)return locator.node;
+ const direct=locator.id?$(locator.id):null;
+ if(direct&&controlSignature(direct)===locator.signature)return direct;
+ const scope=locator.scopeId?$(locator.scopeId):null;
+ if(!scope||locator.ordinal<0)return null;
+ return [...scope.querySelectorAll(viewportControls)].filter(n=>controlSignature(n)===locator.signature)[locator.ordinal]||null;
+}
+function visibleAnchor(node){
+ if(!node?.isConnected||node===document.body||node===document.documentElement||!node.getBoundingClientRect)return false;
+ const rect=node.getBoundingClientRect();
+ return rect.height>0&&rect.bottom>=0&&rect.top<window.innerHeight;
+}
+function preserveViewport(action){
+ if(viewportDepth||typeof window.scrollTo!=='function'||!document.documentElement)return action();
+ viewportDepth++;
+ const html=document.documentElement,scrollX=window.scrollX,scrollY=window.scrollY;
+ const active=document.activeElement;
+ const focus=active!==document.body?controlLocator(active):null;
+ const pointer=lastPointerControl&&Date.now()-lastPointerControl.time<2000?lastPointerControl.control:null;
+ const anchorNode=visibleAnchor(active)?active:visibleAnchor(pointer)?pointer:null;
+ const anchor=controlLocator(anchorNode),anchorTop=anchor?anchorNode.getBoundingClientRect().top:null;
+ const oldAnchor=html.style.overflowAnchor,oldBehavior=html.style.scrollBehavior;
+ const oldHeight=html.style.minHeight;
+ // Avoid transient document shrink while the legacy panels are moved out and reinserted.
+ html.style.overflowAnchor='none';html.style.scrollBehavior='auto';
+ html.style.minHeight=Math.max(html.scrollHeight||0,scrollY+window.innerHeight)+'px';
+ try{return action()}
+ finally{
+  try{
+   html.style.minHeight=oldHeight;
+   const focusTarget=resolveControl(focus);
+   if(focusTarget&&!focusTarget.disabled&&focusTarget!==document.activeElement){
+    try{focusTarget.focus({preventScroll:true})}catch{/* Scroll is restored below even if focus is unsupported. */}
+   }
+   const anchorTarget=resolveControl(anchor);
+   const targetY=anchorTarget&&anchorTop!==null&&anchorTarget.getBoundingClientRect().height>0
+    ?window.scrollY+anchorTarget.getBoundingClientRect().top-anchorTop:scrollY;
+   window.scrollTo(scrollX,Math.max(0,targetY));
+  }finally{
+   html.style.overflowAnchor=oldAnchor;html.style.scrollBehavior=oldBehavior;
+   viewportDepth--;
+  }
+ }
+}
 function detailState(){
  const found=new Map();
  for(const root of [$('nhExpansion'),$('fields')])if(root)for(const d of root.querySelectorAll('details'))if(d.id)found.set(d.id,!!d.open);
@@ -302,7 +368,8 @@ function workspaceArea(area,children,details){
  const summary=el('summary',{},[el('span',{class:'nh-area-title',text:title}),el('span',{class:'nh-area-description',text:description})]);
  return el('details',{class:'nh-area',id,open},[summary,el('div',{class:'nh-area-content'},children.filter(Boolean))]);
 }
-function renderExpansion(previousDetails){
+function renderExpansion(previousDetails){return preserveViewport(()=>renderExpansionContents(previousDetails))}
+function renderExpansionContents(previousDetails){
  closeSettingHelp();const root=$('nhExpansion'),fields=$('fields');if(!root||!fields)return;
  const details=previousDetails instanceof Map?previousDetails:detailState();
  const openSet=new Set([...details].filter(([,open])=>open).map(([id])=>id));
@@ -370,7 +437,7 @@ update=function(){
  const w=warnings(),v=$('nhValidation');if(v){v.hidden=!w.length;v.textContent=w.map(m=>'• '+m).join('\n')}
  const label=$('nhExportLength');if(label)label.textContent=$('out').value.length.toLocaleString()+' characters · '+state.format;if(state.format==='JSON configuration'){$('copy').disabled=false;$('save').disabled=false}
 };
-render=function(){
+render=function(){return preserveViewport(()=>{
  const details=detailState();
  keepStaticPanels();
  original.render();
@@ -378,7 +445,7 @@ render=function(){
  legacyPanels=new Map([...$('fields').children].map(section=>[section.querySelector('h2')?.textContent||'',section]));
  renderExpansion(details);
  update();
-};
+})};
 reset=function(){original.reset();state=defaults()};
 block=function(){return isLegacy()?original.block():revisedBlock()};
 // The original update calls block as a global. Use the original block internally; exported text is replaced by update().
