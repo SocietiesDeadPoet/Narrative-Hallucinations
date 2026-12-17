@@ -1,0 +1,54 @@
+.nh-shell {margin:18px 0}
+.nh-top{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.nh-top section{margin:0}
+.nh-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}
+.nh-row>*{min-width:0}
+.nh-row select,.nh-row input[type=text]{flex:1;width:auto;min-width:120px}
+.nh-row label{font-size:13px;color:#e2d7c5}
+.nh-help{font-size:13px;color:#b8b2a9;line-height:1.5;margin:8px 0}
+.nh-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:24px 0 12px}
+.nh-heading h2{margin:0;font-size:20px;color:#f4e9d6}
+.nh-count{color:var(--gold);font-size:12px;font-weight:600}
+.nh-mod{border:1px solid var(--border);background:linear-gradient(145deg,#19181c,#141417);border-radius:10px;margin:8px 0;overflow:clip}
+.nh-mod>summary{padding:13px 15px;cursor:pointer;color:#f4e9d6;font-weight:650}
+.nh-mod>summary::marker{color:var(--gold)}
+.nh-mod>summary .nh-count{float:right}
+.nh-content{padding:0 15px 15px}
+.nh-catalog{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) auto auto;gap:8px;align-items:center;margin:10px 0}
+.nh-style{display:grid;grid-template-columns:24px minmax(120px,1.2fr) minmax(120px,1fr) 46px auto auto auto;gap:8px;align-items:center;padding:9px 0;border-top:1px solid #37342e}
+.nh-style input[type=range]{width:100%;padding:0;accent-color:var(--gold)}
+.nh-style input[type=checkbox],.nh-row input[type=checkbox]{accent-color:var(--gold)}
+.nh-style output{font-variant-numeric:tabular-nums;text-align:right;font-size:13px;color:#e1bb74}
+.nh-style button:not(.help-dot){padding:6px 8px}
+.nh-compact{font-size:13px}
+.nh-status{color:#e1bb74;font-size:13px;white-space:pre-wrap;line-height:1.5}
+.nh-option-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.nh-option-grid label{display:grid;gap:5px;font-size:13px;color:#d4c7b2}
+.nh-option-grid label>span{display:flex;align-items:center;gap:6px}
+.nh-option-grid input[type=number]{width:100%}
+.nh-font{display:grid;grid-template-columns:minmax(100px,1fr) minmax(100px,1.5fr) auto;gap:8px;padding:8px 0}
+.nh-font input,.nh-font select{min-width:0}
+.nh-beginner #fields section[data-basic="false"]{display:none}
+.nh-beginner #fields .nh-expert-field{display:none}
+.nh-beginner .nh-advanced{display:none}
+.nh-beginner #fields .field[data-basic="false"]{display:none}
+.nh-formats{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.nh-formats button[aria-pressed=true]{border-color:var(--gold);color:var(--gold);background:#30271c}
+#nhValidation{margin:10px 0;padding:10px 12px;background:#211d18;border-left:3px solid #b79960;white-space:pre-wrap;font-size:13px;color:#dcc8a4}
+#nhValidation[hidden]{display:none}
+.nh-shell [hidden]{display:none!important}
+#nhConfigStatus{min-height:18px;overflow-wrap:anywhere}
+.nh-light{color:#a8d1b7}
+@media(max-width:760px){
+.nh-top,.nh-option-grid{grid-template-columns:1fr}
+.nh-catalog{grid-template-columns:1fr 1fr}
+.nh-catalog input,.nh-catalog select{grid-column:1/-1}
+.nh-style{grid-template-columns:24px minmax(0,1fr) 48px auto auto}
+.nh-style .setting-label{grid-column:2/-1}
+.nh-style input[type=range]{grid-column:1/3}
+.nh-style output{grid-column:3}
+.nh-style .nh-remove{grid-column:4/6;justify-self:end}
+.nh-font{grid-template-columns:1fr auto}.nh-font input{grid-column:1/-1}
+}
+.nh-select-field{display:grid;gap:5px;font-size:13px;color:#d4c7b2;margin:4px 0}
+.nh-select-field select{width:100%}
