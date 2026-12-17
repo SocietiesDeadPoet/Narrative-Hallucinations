@@ -1,38 +1,46 @@
 # Narrative Hallucinations
 
-**Character × Typography × World**  
-*Where imagination rewrites reality.*
+**Alpha 3.0 — Creative Convergence** · MadHouse Creations
 
-Alpha 2f · Beta
+*Don't just imagine the world. Rewrite its rules.*
 
-Narrative Hallucinations is a configurable creative engine for building original image-generation prompts from character references, optional font specimens, narrative, and surreal world interactions.
+Narrative Hallucinations is a free, browser-side creative prompt designer. Combine character references, glyph specimens, visual direction, artistic techniques, culture, narrative and world interaction. The application does not generate images or make calls to an AI provider.
 
 ## Quick start
 
-1. Open `index.html` in a browser.
-2. Select the creative controls, or randomize the unlocked fields. Hover, focus, or tap a gold info icon next to a setting for an explanation.
-3. Lock settings you want to keep. Select EXACT and enter your wording, or use RANDOM for a scene-generated title.
-4. Copy the complete prompt or save it as a text file.
-5. In your image-generation tool, attach your character reference and optional glyph specimen with the prompt. The engine prepares the prompt; it does not generate the image itself.
+1. Open the app on GitHub Pages or download the repository and open `index.html`.
+2. Choose Beginner or Expert, a starter preset, and a target model. Adjust and lock any creative choices you want to preserve.
+3. Select artistic influences and their strengths. A disabled module or zero strength contributes no additional influence.
+4. Choose exact display text or scene-generated text, output format, and export structure.
+5. Copy the prompt and attach identity and optional glyph references to your image-generation tool. Describe reference roles by content, not filename.
 
-**Anime:** In Optional Styles, turn Anime module On, select 5–100% influence, and choose a rendering style (or Independent RANDOM). It is Off by default and combines with the existing style and narrative controls without replacing character identity, anatomy or typography.
+Hover, focus or tap the gold information icons for guidance.
 
-Saved text prompts can be imported to restore compatible generation settings. The current master prompt and mandatory anatomy/equipment constraints remain active after import.
+## Creative Convergence
 
-## Current module
+- 212 catalog entries across art movements, media, techniques, surrealism interpretations, fantasy, science fiction, cultural fusion, anime/comics and typography; searchable and expandable with custom entries.
+- Independent influence strength, module toggles, individual randomization and locks. Artistic rendering is independent of character anatomy.
+- Five distinct surrealism interpretations, plus a descriptive biomechanical nightmare subgenre. Symbolic atmospheric surrealism is a starter preset inspired by cross-platform experimentation.
+- Historical warfare eras and fictional faction/cast completion for the optional patriotic module.
+- Per-font roles, reciprocal typography direction and glyph property transfer. Existing Alpha 2f constraints remain in force.
+- Social media composition presets, custom ratios, preview, and multi-platform prompt downloads.
+- Nine creative starter directions plus Happy Little Landscapes and original Alpha 2f.
+- Accessible/Expert language, full master, model-adaptive, modular, selection, JSON and original Alpha 2f exports. Model adapters are experimental writing formats, not empirically validated optimizations.
+- Reference contracts, pre-flight warnings and troubleshooting. Actual images and dimensions depend on the chosen model.
+- Named browser-local configurations, downloadable JSON, share links and Alpha 2f text-prompt migration.
 
-- **Narrative Hallucinations (Alpha 2f)** — cinematic/surreal balance; reciprocal character, world and typography controls; independent camera and placement; mood stabilizer; multiple homeland entries; friend/foe and action intensity; optional noir, dystopian, anime, Prohibition wardrobe and patriotic modules; mandatory body-local anchor, visibility, pose-decoupling and equipment contact rules.
+## Export and import
 
-## Roadmap
+**Full master + Expert** keeps the original comprehensive master instructions, with new explicit creative overrides. Choose **Model-adaptive** for shorter instructions or **Modular** to copy sections. Accessible language compresses the lock wording without intentionally relaxing the rules. **Legacy Alpha 2f** omits new controls.
 
-Character Genesis is planned as a later module in the same project, after testing and validation. It is not included in this initial release.
+Download the text export to include reversible configuration metadata; copied model prompts omit that metadata to reduce length. JSON preserves all configuration fields and locks. Import older Alpha 2f text prompts to restore compatible settings, with new controls at default. Model-adaptive and full exported text may also be loaded using their compatible selection lines, but JSON/downloaded files are the exact restore path. Share links contain typed settings, not reference images; do not share private text or settings unintentionally.
 
-## Repository and deployment
+## Development and testing
 
-This project is intended to make creative prompt design more approachable. Use the browser application, inspect the implementation, and share the prompts it generates. No open-source software license has been selected yet.
+No installation, database, account or build step is required. The four source files (`index.html`, `catalog.js`, `convergence.js`, `convergence.css`) and existing `assets/` are required. Run `node test-engine.cjs` for the dependency-free engine smoke test. This uses a minimal DOM harness, not a full graphical browser. Manual graphical/browser and cross-model image generation tests are still needed.
 
-The app is a standalone browser-side HTML file and needs no build step. A hosted copy of the client-side application remains inspectable in the browser. The repository is ready for GitHub Pages deployment from the root of the main branch. Availability of a public site depends on GitHub Pages configuration.
+The original Alpha 2f anatomy, visibility, reference-pose and equipment contact rules remain active. No open-source software license has been selected yet. Use your own or authorized reference assets; style entries describe techniques and genres rather than implying affiliation with named artists or franchises.
 
-## Development
+Community gallery, comic page layout and future Character Genesis, Poetic Hallucinations and audio/visual translation modules remain future work.
 
-The current generation engine is based on the tested Alpha 2f randomizer. See [CHANGELOG.md](CHANGELOG.md) for updates.
+See [CHANGELOG.md](CHANGELOG.md).
