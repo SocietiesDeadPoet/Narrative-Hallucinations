@@ -1,5 +1,11 @@
 # Changelog
 
+## Alpha 2f — contextual help update
+
+- Add accessible info buttons for all 44 generation settings, with explanatory tooltips on hover, keyboard focus and tap.
+- Explain the individual mood, exact text and homeland fields, along with lock, randomization and prompt import/export actions.
+- Keep the generation engine, master prompt, branding and defaults unchanged.
+
 ## Alpha 2f — visual identity update
 
 - Replace the placeholder diamond NH emblem with the original Eye of Imagination monogram.

@@ -10,7 +10,7 @@ Narrative Hallucinations is a configurable creative engine for building original
 ## Quick start
 
 1. Open `index.html` in a browser.
-2. Select the creative controls, or randomize the unlocked fields.
+2. Select the creative controls, or randomize the unlocked fields. Hover, focus, or tap a gold info icon next to a setting for an explanation.
 3. Lock settings you want to keep. Select EXACT and enter your wording, or use RANDOM for a scene-generated title.
 4. Copy the complete prompt or save it as a text file.
 5. In your image-generation tool, attach your character reference and optional glyph specimen with the prompt. The engine prepares the prompt; it does not generate the image itself.
