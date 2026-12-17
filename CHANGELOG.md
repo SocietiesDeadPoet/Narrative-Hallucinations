@@ -1,5 +1,10 @@
 # Changelog
 
+## Alpha 2f — visual identity update
+
+- Replace the placeholder diamond NH emblem with the original Eye of Imagination monogram.
+- Add a matching browser favicon and mobile home-screen icon. Preserve the existing color scheme and generation engine.
+
 ## Alpha 2f — Anime module update
 
 - Add an independent optional Anime rendering module (Off by default).
