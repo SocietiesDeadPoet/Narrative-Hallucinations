@@ -2,6 +2,8 @@
 
 ## Alpha 3.0 — Creative Convergence (development preview)
 
+- Reorganize the editor into seven collapsible creative areas. Keep historical era directly adjacent to patriotism, and group the related cultural and faction controls. Place font roles, surrealism interpretation, social canvas presets, and output/export settings beside their corresponding original panels. Add section jump navigation and persist open panels across changes.
+
 - Add 212 descriptive catalog entries spanning movements, media, techniques, genre, culture, anime and glyph interpretation, with custom influences and independent controls.
 - Add aesthetic, structural, conceptual, typographic and narrative surrealism; fantasy and science-fiction influences; historical-era guidance; individual font roles.
 - Add beginner/expert interface modes, starter presets, experimental model-targeted export, compact language, modular prompts, legacy export, reference contracts and pre-flight guidance.
