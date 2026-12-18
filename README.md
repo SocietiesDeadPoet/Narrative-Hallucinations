@@ -35,6 +35,8 @@ The creative workspace groups the original controls with their corresponding 3.0
 
 **Optimized master** is the default. It combines selected values with the applicable rules for the chosen engine, title mode, cast, mood, color mode, wardrobe, anime and homeland settings. Explicit Off values stay visible. Identity, materials, anatomy, body-local motion, camera, typography and equipment safeguards remain active. Re-export after changing controls. If a source section changes, the compiler keeps its original wording until the condensed rule is reviewed.
 
+**Prompt Integrity Protocol V1.0** is always included in every generated prompt, including all export formats, reference contracts, isolated repair prompts, image analysis instructions, and Character Genesis full/selection exports. It preserves fixed styles, identities, parameters and app-randomized values while leaving delegated choices open. Only an explicit user instruction may override a restriction; the affected restriction is disclosed and unrelated settings remain intact. This is a prompt-level instruction, not an enforcement mechanism for external AI systems. Settings JSON remains unmodified.
+
 **Copy prompt** and **Download prompt TXT** use exactly the preview. The counter checks each prompt against 32,000 Unicode characters. If a prompt is too long, both actions pause and the editor shows how much to remove. It never cuts the prompt or changes formats automatically to fit the limit. Select a shorter format or edit the inputs. Other tools may impose different limits. In multi-platform collections, use one section at a time.
 
 **Full master** in Expert mode and **Legacy Alpha 2f** retain the original long rules for reference. Oversized reference versions have a separate archive download. Model-adaptive, Modular and Selection only are shorter options. Switching format preserves your controls.
@@ -43,7 +45,7 @@ The creative workspace groups the original controls with their corresponding 3.0
 
 ## Development and testing
 
-No installation, database, account or build step is required. The four source files (`index.html`, `catalog.js`, `convergence.js`, `convergence.css`) and existing `assets/` are required. Run `node test-engine.cjs` for the dependency-free engine smoke test. This uses a minimal DOM harness, not a full graphical browser. Manual graphical/browser and cross-model image generation tests are still needed.
+No installation, database, account or build step is required. Keep the app files together, including `index.html`, `catalog.js`, `convergence.js`, `convergence.css`, `prompt-integrity.js`, `genesis.html` and existing `assets/`. Run `node test-engine.cjs` for the dependency-free engine smoke test. This uses a minimal DOM harness, not a full graphical browser. Manual graphical/browser and cross-model image generation tests are still needed.
 
 The original Alpha 2f anatomy, visibility, reference-pose and equipment contact rules remain active. No open-source software license has been selected yet. Use your own or authorized reference assets; style entries describe techniques and genres rather than implying affiliation with named artists or franchises.
 

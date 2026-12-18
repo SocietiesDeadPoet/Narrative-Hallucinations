@@ -83,10 +83,11 @@ button.suite-info-button:focus-visible{outline:2px solid #7cd4b8;outline-offset:
 <p class="g-subhead">Paste the prompt into your AI. Attach any images directly there. To create a narrative artwork later, attach the resulting dossier alongside your Narrative Hallucinations prompt. This tool generates prompts, not artwork.</p>
 <div class="g-output-actions"><button class="g-primary" id="g-copy">Copy complete prompt</button><button id="g-save">Save prompt (.txt)</button><button id="g-copy-block">Copy selection block only</button></div>
 <div id="g-status" class="g-output-status" role="status" aria-live="polite"></div><p id="g-error" class="g-error" role="alert" hidden></p>
+<p class="g-subhead">Prompt Integrity is always active. Only you may authorize changes; AI compliance is not guaranteed.</p>
 <textarea id="g-output" class="g-output" readonly aria-label="Complete Character Genesis prompt"></textarea>
 </section>
 </main>
-<script>
+<script src="./prompt-integrity.js?v=1.0"></script><script>
 // Shared, UI-only contextual help for both engines. Never included in exported prompts.
 const suiteHelp=(()=>{
 'use strict';
@@ -426,7 +427,7 @@ function selectionLines(includeBrief=true){
 }
 function snapshot(){return JSON.stringify({schema:1,values:vals,locks,customs,evolve:[...evolveKeys]})}
 function selectionBlock(){
- return 'CHARACTER GENESIS V1.3 — GENERATION-SPECIFIC SELECTION BLOCK\nThese concrete values override defaults. Resolve only RANDOM, REFERENCE DERIVED and OPTIONAL as described.\n\n'+selectionLines().join('\n')+'\nADDITIONAL INSTRUCTIONS:\n'+vals.notes.trim()+'\n\nGENESIS SETTINGS JSON: '+snapshot()+'\nEND GENESIS SELECTION BLOCK';
+ return nhWithIntegrity('CHARACTER GENESIS V1.3 — GENERATION-SPECIFIC SELECTION BLOCK\nThese concrete values override defaults. Resolve only RANDOM, REFERENCE DERIVED and OPTIONAL as described.\n\n'+selectionLines().join('\n')+'\nADDITIONAL INSTRUCTIONS:\n'+vals.notes.trim()+'\n\nGENESIS SETTINGS JSON: '+snapshot()+'\nEND GENESIS SELECTION BLOCK');
 }
 function completePrompt(){
  const settings='## CUSTOMIZATION\n\n'+selectionLines(false).join('  \n')+'\n\nADDITIONAL INSTRUCTIONS:\n'+vals.notes.trim()+'\n\n'+semantics+'\n\n';

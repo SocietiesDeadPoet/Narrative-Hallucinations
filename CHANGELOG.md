@@ -1,5 +1,11 @@
 # Changelog
 
+## Alpha 3.0 — Prompt Integrity V1.0
+
+- Add a shared, always-active user-authority protocol to all generation prompt formats, selection exports, reference contracts, repair and analysis instructions, and Character Genesis.
+- Preserve locked art styles, identities and application-randomized values. Leave delegated creative choices to the designated generator. Only explicit user requests authorize changes; identify affected restrictions and preserve unrelated settings.
+- Keep existing creative rules and settings JSON unchanged. Prompt-level protection cannot guarantee external AI adherence. Add regression coverage for all formats and Genesis modes.
+
 ## Alpha 3.0 — Prompt export update
 
 - Make Optimized master the default. Include applicable instructions and consolidate repeated safeguards. Keep the original full and legacy versions as reference archives.

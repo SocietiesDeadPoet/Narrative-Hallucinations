@@ -31,6 +31,19 @@ registry.get('nhCompositionPreview').append(preview);preview.append(registry.get
 const local=new Map();
 const ctx=vm.createContext({document:doc,window:win,console,location:{hash:'',href:'https://example.test/'},Intl,Math,URL,Blob,setTimeout,localStorage:{getItem:k=>local.get(k),setItem:(k,v)=>local.set(k,v)},navigator:{},confirm:()=>true});
 function run(src){return vm.runInContext(src,ctx)}
+const integritySource=fs.readFileSync('prompt-integrity.js','utf8');
+run(integritySource);
+const integrity=run('NH_PROMPT_INTEGRITY');
+const protocolPrefix=integrity+'\n\n';
+function checkIntegrity(prompt){
+ assert.ok(prompt.startsWith(protocolPrefix),'prompt must start with the shared protocol');
+ assert.equal(prompt.split(integrity).length-1,1,'exactly one protocol per prompt');
+ assert.match(integrity,/unless explicitly directed otherwise by the user/);
+ assert.match(integrity,/identify the affected restriction/);
+ assert.match(integrity,/preserve all other settings/);
+ assert.match(integrity,/Leave RANDOM, reference-derived and other delegated choices/);
+}
+assert.ok(html.indexOf('src="./prompt-integrity.js')<html.indexOf('<script>'));
 run(source);
 run(fs.readFileSync('catalog.js','utf8'));
 let ext=fs.readFileSync('convergence.js','utf8').replace(/\}\)\(\);\s*$/, 'globalThis.test={mirrorRay,reflectionRepair,studyConfig,densityVariant,output,configuration,restore,addInfluence,applyPreset,state:()=>state,activeInfluences,warnings,referenceContract,selectionExport,optimizedRules,optimizedSelection,revisedBlock,catalog,renderExpansion};})();');
@@ -94,7 +107,7 @@ assert.match(get('out').value,/ALPHA 3.0/);
 assert.match(get('out').value,/MANDATORY ANATOMICAL INTEGRITY/);
 assert.ok(api.catalog.size>=200);console.log('catalog entries',api.catalog.size);
 api.state().format='Legacy Alpha 2f';
-assert.equal(api.output(),run('block()+"\\n\\n"+MASTER'));
+assert.equal(api.output(),protocolPrefix+run('block()+"\\n\\n"+MASTER'));
 api.state().format='Model-adaptive';
 api.applyPreset('Symbolic atmospheric surrealism');
 assert.match(api.output(),/Aesthetic 95%/);
@@ -114,6 +127,7 @@ api.state().era='World War I';
 assert.match(api.output(),/HISTORICAL WARFARE ERA: World War I/);
 assert.ok(api.warnings().some(x=>x.includes('no homeland')));
 api.state().format='JSON configuration';const json=api.output();
+assert.ok(!json.includes(integrity));
 run('reset();render()');
 api.restore(JSON.parse(json));
 assert.equal(api.output(),json);
@@ -149,10 +163,16 @@ for(const format of ['Full master','Optimized master','Model-adaptive','Modular'
    api.state().model=model;
    checkReferenceOverride(api.output(),format!=='Legacy Alpha 2f');
    checkReferenceOverride(api.selectionExport(),format!=='Legacy Alpha 2f');
+   checkIntegrity(api.output());checkIntegrity(api.selectionExport());
   }
  }
 }
 checkReferenceOverride(api.referenceContract());
+checkIntegrity(api.referenceContract());
+checkIntegrity(api.reflectionRepair());
+checkIntegrity(get('nhImage').querySelectorAll('textarea').find(n=>n['aria-label']==='Vision analysis instructions').value);
+checkIntegrity(api.densityVariant('Balanced').prompt);
+assert.ok(!JSON.stringify(api.configuration()).includes(integrity));
 assert.ok(api.warnings().some(x=>x.includes('Environment-only is a fallback')));
 api.state().reference='Use supplied references if available';api.state().format='Full master';
 checkReferenceOverride(api.output(),false);assert.doesNotMatch(api.output(),fallbackPattern);
@@ -471,4 +491,23 @@ async function testExports(){
  run('reset();render()');await checkPreview();
  console.log('PASS: preview, copy, TXT, separate JSON, recovery, legacy archives, required values and Unicode length boundaries.');
 }
+// Genesis: execute its actual prompt compiler without constructing the page UI.
+const genesis=fs.readFileSync('genesis.html','utf8');
+assert.ok(genesis.indexOf('src="./prompt-integrity.js')<genesis.indexOf('<script>'));
+const genesisScript=[...genesis.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>m[1]).find(x=>x.includes('const master='));
+const genesisCore=genesisScript.slice(0,genesisScript.indexOf('const startingPoint=$g('));
+const genCtx=vm.createContext({console,Math});
+vm.runInContext(integritySource,genCtx);
+vm.runInContext(genesisCore+'\nglobalThis.genTest={completePrompt,selectionBlock,importText,reset,vals:()=>vals,setMode:mode=>{vals.inheritance=mode},setNotes:notes=>{vals.notes=notes}};})();',genCtx);
+const gen=genCtx.genTest;
+for(const mode of ['DISABLED','ENABLED','EVOLUTION','REINCARNATION']){
+ gen.reset();gen.setMode(mode);gen.setNotes('Use charcoal as specified; keep the character independent.');
+ const prompt=gen.completePrompt(),selection=gen.selectionBlock();
+ for(const p of [prompt,selection]){
+  checkIntegrity(p);assert.match(p,new RegExp('IDENTITY INHERITANCE: '+mode));
+  assert.ok(p.includes('Use charcoal as specified; keep the character independent.'));
+ }
+ gen.reset();gen.importText(prompt);assert.equal(gen.completePrompt(),prompt);
+}
+console.log('PASS: shared integrity protocol in all prompt formats, repair, reference contracts, analysis, density variants and all four Genesis identity modes; settings imports and JSON unchanged.');
 testExports().catch(err=>{console.error(err);process.exitCode=1});
