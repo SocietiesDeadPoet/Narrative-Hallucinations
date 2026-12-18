@@ -21,7 +21,7 @@ The creative workspace groups the original controls with their corresponding 3.0
 ## Creative Convergence
 
 - 212 catalog entries across art movements, media, techniques, surrealism interpretations, fantasy, science fiction, cultural fusion, anime/comics and typography; searchable and expandable with custom entries.
-- Independent influence strength, module toggles, individual randomization and locks. Artistic rendering is independent of character anatomy.
+- Independent influence strength, module toggles, individual randomization and locks. Strength is scoped: 100% is maximum within its own category, not authority over other controls. Artistic rendering cannot replace selected story, setting, composition, identity, active genre modules or typography interactions. The 3.0 exports include a final scope check; external image-model adherence is not guaranteed.
 - Five distinct surrealism interpretations, plus a descriptive biomechanical nightmare subgenre. Symbolic atmospheric surrealism is a starter preset inspired by cross-platform experimentation.
 - Historical warfare eras and fictional faction/cast completion for the optional patriotic module.
 - Per-font roles, reciprocal typography direction and glyph property transfer. Existing Alpha 2f constraints remain in force.

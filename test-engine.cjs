@@ -9,6 +9,9 @@ class Element {
  constructor(tag){this.tagName=tag.toUpperCase();this.children=[];this.dataset={};this.style={};this.value='';this.textContent='';this.className='';this.hidden=false;this.checked=false;this.disabled=false;this.classList={toggle(){},add(){},remove(){}};}
  set id(v){this._id=v;registry.set(v,this)}get id(){return this._id||''}
  append(...xs){for(const x of xs){if(x&&typeof x==='object'){if(x.parentElement)x.parentElement.children=x.parentElement.children.filter(n=>n!==x);x.parentElement=this}this.children.push(x)}} appendChild(x){this.append(x);return x}
+ replaceWith(n){if(!this.parentElement)return;const p=this.parentElement,i=p.children.indexOf(this);p.children[i]=n;n.parentElement=p;this.parentElement=null}
+ after(n){if(!this.parentElement)return;const p=this.parentElement,i=p.children.indexOf(this);p.children.splice(i+1,0,n);n.parentElement=p}
+ before(n){if(!this.parentElement)return;const p=this.parentElement,i=p.children.indexOf(this);p.children.splice(i,0,n);n.parentElement=p}
  replaceChildren(...xs){for(const x of this.children)if(x&&typeof x==='object')x.parentElement=null;this.children=[];this.append(...xs);if(this.id==='fields'&&simulateClamp){win.scrollY=0;if(shiftAtRebuild){layoutY.set(shiftAtRebuild.id,shiftAtRebuild.y);shiftAtRebuild=null}}}
  setAttribute(k,v){this[k]=v} getAttribute(k){return this[k]??null} removeAttribute(k){delete this[k]}
  addEventListener(){} remove(){if(this.parentElement){this.parentElement.children=this.parentElement.children.filter(n=>n!==this);this.parentElement=null}} closest(s){let n=this;while(n){if(s==='[id]'&&n.id)return n;if(s.split(',').includes(n.tagName.toLowerCase()))return n;n=n.parentElement}return null} get isConnected(){let n=this;while(n){if(n===doc.body||n===doc.documentElement)return true;n=n.parentElement}return false} getBoundingClientRect(){const top=(layoutY.get(this.id||this.title)||50)-win.scrollY;return {top,bottom:top+28,height:28}} focus(){doc.activeElement=this} scrollIntoView(){} click(){if(this.onclick)this.onclick({target:this})}
@@ -19,11 +22,11 @@ class Element {
  if(s==='input[id^=v_],select[id^=v_]')return all.filter(n=>['INPUT','SELECT'].includes(n.tagName)&&n.id.startsWith('v_'));
  if(s==='.nh-platform-check:checked')return all.filter(n=>n.className==='nh-platform-check'&&n.checked);
  return all.filter(n=>n.tagName===s.toUpperCase())}
- querySelector(s){return this.querySelectorAll(s)[0]||null}
+ querySelector(s){if(s.startsWith('#'))return this.querySelectorAll('input').concat(this.querySelectorAll('textarea')).find(n=>n.id===s.slice(1))||null;return this.querySelectorAll(s)[0]||null}
 }
-const doc={documentElement:new Element('html'),activeElement:null,createElement:t=>new Element(t),createTextNode:s=>s,getElementById:id=>registry.get(id)||null,querySelector:s=>s==='.preview'?preview:null,querySelectorAll:()=>[],body:new Element('body'),addEventListener(){}};
+const doc={documentElement:new Element('html'),activeElement:null,createElement:t=>new Element(t),createTextNode:s=>s,getElementById:id=>['nhTheme','nhScripture'].includes(id)?doc.body.querySelectorAll('section').find(n=>n.id===id)||null:registry.get(id)||null,querySelector:s=>s==='.preview'?preview:s==='main > header'?mockHeader:null,querySelectorAll:()=>[],body:new Element('body'),addEventListener(){}};
 for(const m of html.matchAll(/id="([^"]+)"/g)){const x=new Element('div');x.id=m[1]}
-const preview=new Element('div');
+const preview=new Element('div'),mockHeader=new Element('header');doc.body.append(mockHeader);
 const staticHome=registry.get('nhStaticHome');
 doc.documentElement.scrollHeight=6000;doc.documentElement.append(doc.body);doc.activeElement=doc.body;doc.body.append(registry.get('nhExpansion'),registry.get('fields'),staticHome);
 staticHome.append(registry.get('nhRatioNote'),registry.get('nhCompositionPreview'),registry.get('nhGenerationExport'));
@@ -46,7 +49,7 @@ function checkIntegrity(prompt){
 assert.ok(html.indexOf('src="./prompt-integrity.js')<html.indexOf('<script>'));
 run(source);
 run(fs.readFileSync('catalog.js','utf8'));
-let ext=fs.readFileSync('convergence.js','utf8').replace(/\}\)\(\);\s*$/, 'globalThis.test={mirrorRay,reflectionRepair,studyConfig,densityVariant,output,configuration,restore,addInfluence,applyPreset,state:()=>state,activeInfluences,warnings,referenceContract,selectionExport,optimizedRules,optimizedSelection,revisedBlock,catalog,renderExpansion};})();');
+let ext=fs.readFileSync('convergence.js','utf8').replace(/\}\)\(\);\s*$/, 'globalThis.test={mirrorRay,reflectionRepair,studyConfig,densityVariant,output,configuration,restore,addInfluence,applyPreset,state:()=>state,activeInfluences,warnings,referenceContract,selectionExport,optimizedRules,optimizedSelection,revisedBlock,materialSelection,catalog,renderExpansion};})();');
 run(ext);
 const api=ctx.test;
 const get=id=>registry.get(id);
@@ -107,7 +110,7 @@ assert.match(get('out').value,/ALPHA 3.0/);
 assert.match(get('out').value,/MANDATORY ANATOMICAL INTEGRITY/);
 assert.ok(api.catalog.size>=200);console.log('catalog entries',api.catalog.size);
 api.state().format='Legacy Alpha 2f';
-assert.equal(api.output(),protocolPrefix+run('block()+"\\n\\n"+MASTER')+'\n\n'+api.referenceContract().split('\n\n').at(-1));
+assert.equal(api.output(),protocolPrefix+api.materialSelection()+'\n\n'+run('MASTER')+'\n\n'+api.referenceContract().slice(api.referenceContract().indexOf('FINAL CAST CHECK —')));
 api.state().format='Model-adaptive';
 api.applyPreset('Symbolic atmospheric surrealism');
 assert.match(api.output(),/Aesthetic 95%/);
@@ -282,7 +285,7 @@ for(const patriot of ['Off','On']){
  checkReferenceOverride(prompt);
  assert.equal(prompt.includes(lineByPrefix('Default engine: NARRATIVE SYMBOLIC')),engine==='Narrative symbolic');
  assert.equal(prompt.includes(lineByPrefix('Alternative engine: CONCEPTUAL EXPERIMENT')),engine==='Conceptual experiment');
- assert.equal(prompt.includes('DYSTOPIAN: Apply'),dystopia==='On');
+ assert.equal(prompt.includes('DYSTOPIAN: Make'),dystopia==='On');
  assert.equal(prompt.includes('NOIR: Sin City'),noir==='On');
  assert.equal(prompt.includes('NOIR COLOR MODE — STRICT MONOCHROME'),noir==='On'&&color==='Strict monochrome');
  assert.equal(prompt.includes('NOIR COLOR MODE — SELECTIVE HUE RETENTION'),noir==='On'&&color==='Selective hue retention');
@@ -327,6 +330,51 @@ assert.equal(api.optimizedRules(masterSource.replace('02A —','NEW SECTION —'
 console.log('PASS: optimized export preserves full master, explicit text, mood, anchors, font roles, creative influences, source-drift fallback and saved configuration.');
 
 console.log('PASS: original and extension scripts executed, core/legacy output, presets, module toggle, aspect, era, warning, JSON roundtrip, legacy parse, accessible and modular exports, multi-font roles, grouped layout, open-state persistence, scroll/focus restoration.');
+
+// Stress-test 100% anime + 90% paint + 65% biblical influence at 100% per axis.
+{
+ const initial=api.configuration();
+ run('reset();render();Object.assign(vals,{balance:70,dystopia:"On",anime:"On",animeStrength:65,cx:85,cy:55,tx:50,ty:75,azimuth:35,inclination:-10,distance:50,world:95,cw:55,tw:75,ct:40,pose:"Walking or moving",ratio:"16:9"})');
+ const state=api.state();
+ api.addInfluence(api.catalog.get('Anime and comics/Retro 1980s anime'),100);
+ state.direction.paintOn=true;state.direction.paint=90;
+ Object.assign(state.theme,{enabled:true,book:'Psalms',passage:'23',strength:65});
+ for(const k of Object.keys(state.theme.axes))state.theme.axes[k]=100;
+ Object.assign(state.scripture,{enabled:true,approved:false,mode:'User-Specified Reference',version:'KJV',reference:'Psalm 23:1-3',quote:"The Lord is my shepherd; I shall not want. He maketh me to lie down in green pastures: he leadeth me beside the still waters. He restoreth my soul: he leadeth me in the paths of righteousness for his name's sake."});
+ api.renderExpansion();
+ assert.equal(get('nhApproveVerse').disabled,false,'range can be approved');
+ get('nhApproveVerse').click();assert.equal(state.scripture.approved,true);
+ const assertScope=prompt=>{
+  assert.equal(prompt.split('SCOPE LOCK —').length,2,'exactly one scope lock');
+  assert.equal(prompt.split('FINAL INFLUENCE CHECK —').length,2,'exactly one final scope check');
+  assert.match(prompt,/100% is maximum local emphasis, never global precedence/);
+  assert.match(prompt,/Retro 1980s anime 100% \(very strong within scope\)/);
+  assert.match(prompt,/PAINTERLY TEXTURE 90%/);
+  assert.match(prompt,/Anime influence: 65%/);
+  assert.match(prompt,/BIBLICAL INFLUENCE.*65% overall strength.*Environment 100%/);
+  assert.match(prompt,/Dystopian On requires unmistakable visual evidence/);
+  assert.match(prompt,/Cinematic \/ Surreal: 70% \/ 30%/);
+  assert.match(prompt,/Character screen-space anchor X\/Y: 85% \/ 55%/);
+  assert.match(prompt,/World-to-Type \/ Type-to-World: 95% \/ 5%/);
+  assert.match(prompt,/Typography \/ World interaction: 75%/);
+  assert.match(prompt,/APPROVED SCRIPTURE — Required in addition to the title/);
+  assert.ok(prompt.includes(state.scripture.quote));
+  assert.doesNotMatch(prompt,/\(dominant\)|takes precedence over creative defaults/);
+  assert.ok(prompt.indexOf('SCOPE LOCK —')<prompt.indexOf('Retro 1980s anime 100%'));
+ };
+ for(const format of ['Optimized master','Full master','Model-adaptive','Modular','Selection only']){
+  state.format=format;
+  const before=JSON.stringify(api.configuration());
+  assertScope(api.output());assertScope(api.selectionExport());
+  assert.equal(JSON.stringify(api.configuration()),before,'export must not modify settings or locked values');
+ }
+ run('vals.dystopia="Off"');
+ assert.doesNotMatch(api.output(),/Dystopian On requires unmistakable visual evidence/);
+ state.format='Legacy Alpha 2f';
+ assert.doesNotMatch(api.output(),/SCOPE LOCK —|FINAL INFLUENCE CHECK —|Retro 1980s anime 100%/);
+ api.restore(initial);
+}
+console.log('PASS: independent influence scope, high-weight coexistence, all modern export formats, approved Scripture and unchanged values.');
 
 // Transformation is opt-in, uses enabled media only and round-trips with configurations.
 const prior=api.configuration();

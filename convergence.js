@@ -95,7 +95,7 @@ function rollDirection(key){
 function directionRules(){
  const d=state.direction,rows=[];
  if(d.focusOn)rows.push('FOCAL CLARITY '+d.focus+'%: '+(d.focus>=70?'Separate the subject with sharp key edges, local contrast, controlled highlights and quieter depth planes.':d.focus>=35?'Keep clear visual hierarchy with moderate edge transitions across depth.':'Blend edges across planes and diffuse the contrast while retaining required details.')+' Keep the selected visual density and readable lettering.');
- if(d.paintOn)rows.push('PAINTERLY TEXTURE '+d.paint+'%: '+(d.paint>=70?'Visible directional brushwork, broken color, layered pigment and raised strokes model the forms.':d.paint>=35?'Interleave selective brush marks with smooth modeled transitions.':'Use smooth surfaces with fine traces of paint in transitions.')+' Respect the chosen medium, material response and letterforms.');
+ if(d.paintOn)rows.push('PAINTERLY TEXTURE '+d.paint+'%: '+(d.paint>=70?'Visible directional brushwork, broken color, layered pigment and raised strokes model the forms.':d.paint>=35?'Interleave selective brush marks with smooth modeled transitions.':'Use smooth surfaces with fine traces of paint in transitions.')+' Surface treatment only; preserve all other controls, composition, palette, material response and legible letterforms.');
  if(d.drama){
   const pair=d.motif==='Paired masks';
   const values=eligibleDrama(d).filter(k=>k!=='polarity').map(k=>{
@@ -336,7 +336,7 @@ function themeRule(){
  const active=themeAxes.filter(k=>s.axes[k]);
  if(!s.enabled||!s.strength||!active.length||themeIssue(s))return '';
  const source=themeSources.includes(s.book)?'one random book from '+(s.book===themeSources[0]?'either testament':s.book):[s.book,s.passage.trim()].filter(Boolean).join(' ');
- return 'BIBLICAL INFLUENCE — Visual theme only. Draw meaning from '+source+' at '+s.strength+'% overall strength. Apply only to these aspects at relative strengths: '+active.map(k=>k+' '+s.axes[k]+'%').join(', ')+'. Express the theme through existing creative settings. Preserve identity, genre, medium, composition, locked and randomized choices. Do not reenact a Bible scene or change the setting. '+(s.explicit?'Overt religious imagery is optional.':'Keep the influence implicit. Add no overt religious imagery. Preserve existing reference details.')+' Never render this source, citation, quotation or explanation on the artwork or use it as a title. Keep independently authorized wording and Scripture Integration separate and unchanged.\n';
+ return 'BIBLICAL INFLUENCE — Visual theme only. Draw meaning from '+source+' at '+s.strength+'% overall strength. Apply only to these aspects at relative strengths: '+active.map(k=>k+' '+s.axes[k]+'%').join(', ')+'. Each aspect scales the overall influence; 100% on an aspect is not 100% of the scene. Express the meaning through the selected world and narrative; do not override setting, mood, dystopia, surrealism, pose, camera, palette, interactions, typography, locked or randomized choices. Do not reenact a Bible scene or replace the selected setting with literal scriptural scenery. '+(s.explicit?'Overt religious imagery is optional.':'Keep the influence implicit. Add no overt religious imagery. Preserve existing reference details.')+' Theme alone authorizes no displayed citation, quote or title. Always render independently authorized wording and approved Scripture, even when it uses the same passage.\n';
 }
 function renderTheme(){
  const s=state.theme;
@@ -420,7 +420,7 @@ function verseRule(){
  return [
  'APPROVED SCRIPTURE — Required in addition to the title. Render this complete verse verbatim: '+JSON.stringify(s.quote.trim()),
  'Print this reference and translation alongside the verse: '+JSON.stringify(s.reference.trim()+' ('+s.version+')')+'. Never replace, omit, paraphrase, truncate or resample the verse.',
- 'Build the scene around its meaning within the selected settings. For RANDOM titles, create a fresh verse-inspired title in the selected form. Avoid character names, epithets and recurring character themes as title shortcuts. Preserve any EXACT title.',
+ 'Let the verse inform the scene’s meaning, within all selected settings; do not replace or weaken the chosen setting, dystopia, surrealism, interactions, pose, style or camera. For RANDOM titles, create a fresh verse-inspired title in the selected form. Avoid character names, epithets and recurring character themes as title shortcuts. Preserve any EXACT title.',
 
 
  'Placement: '+s.placement+'. '+s.size+' but subordinate to the title. '+s.treatment+'. '+(s.color==='Custom'?s.ink:s.color)+'. '+(s.weight?face+' at '+s.weight+'% typography influence.':'Use plain neutral lettering.')+(s.readable?' Readability lock: simplify ornament, ensure strong contrast, wrap intact words in clear space and avoid overlap.':''),
@@ -455,18 +455,18 @@ function renderScripture(){
   grid.append(el('div',{},[labelInfo(label,help,id),out,range(id,s[k],0,100,v=>{s[k]=v;out.textContent=v+'%';changed()})]));
  }
  function ready(){
-  const m=s.reference.trim().match(/^(.+?)\s+[1-9]\d*:[1-9]\d*$/);
+  const m=s.reference.trim().match(/^(.+?)\s+[1-9]\d*:([1-9]\d*)(?:\s*[-–]\s*([1-9]\d*))?$/);
   const books=themeBooks[s.testament]&&s.mode===verseChoices.mode[0]?themeBooks[s.testament]:Object.values(themeBooks).flat();
-  return !!m&&books.some(b=>b.toLowerCase()===m[1].toLowerCase().replace(/^psalm$/,'psalms'))&&!!s.quote.trim();
+  return !!m&&(!m[3]||(+m[3]>=+m[2]&&s.mode!==verseChoices.mode[0]))&&books.some(b=>b.toLowerCase()===m[1].toLowerCase().replace(/^psalm$/,'psalms'))&&!!s.quote.trim();
  }
  panel.append(el('div',{class:'nh-heading',style:'margin:0'},[el('h2',{text:'Scripture Integration'}),checkbox('nhVerse_enabled',s.enabled,v=>{s.enabled=v;s.approved=false;changed(true)}),el('label',{htmlFor:'nhVerse_enabled',text:'Enable Scripture'})]));
  if(s.enabled){
-  panel.append(el('p',{class:'nh-help',text:s.approved?'Verse approved. The artwork prompt includes the full verse, reference and translation.':'Copy the review prompt into a chat with source access. Check the verse against the linked edition, then enter the verified wording and reference here. Approval unlocks the artwork prompt.'}),grid);
+  panel.append(el('p',{class:'nh-help',text:s.approved?'Verse approved. The artwork prompt includes the full approved passage, reference and translation.':'Copy the review prompt into a chat with source access. Check the verse against the linked edition, then enter the verified wording and reference here. Approval unlocks the artwork prompt.'}),grid);
   menu('mode','Verse selection','Random selection ignores the character and scene. Changing the selection clears the review.',true);
   menu('version','Bible translation','King James Version, World English Bible or American Standard Version (1901). Changing editions clears the review.',true);
   if(s.mode===verseChoices.mode[0])menu('testament','Testament','Limit the random draw to these books.',true);
   field('reference','Book, chapter and verse (e.g. Mark 7:16)',100);
-  field('quote','Full verse in '+s.version,1800);
+  field('quote','Full verse or passage in '+s.version,1800);
   const actions=el('div',{class:'nh-row'});
   if(s.approved){
    for(const k of ['reference','quote'])grid.querySelector('#nhVerse_'+k).readOnly=true;
@@ -525,7 +525,7 @@ const currentRatio=()=>state.formatPreset==='Custom ratio'?state.ratioWidth+':'+
 const isLegacy=()=>state.format==='Legacy Alpha 2f';
 const selectedRatioOptions=[...new Set([...by.ratio[3],...Object.values(profiles).map(x=>x[0])])];
 by.ratio[3].splice(0,by.ratio[3].length,...selectedRatioOptions);
-const safeWeight=n=>n>=85?'dominant':n>=65?'strong':n>=40?'moderate':n>=15?'subtle':'trace';
+const safeWeight=n=>n>=85?'very strong within scope':n>=65?'strong':n>=40?'moderate':n>=15?'subtle':'trace';
 function addInfluence(row,strength=50){
  if(!row||state.influences.some(r=>r.id===row.id))return;
  state.groups[row.group]=true;
@@ -550,7 +550,8 @@ function imagePrompt(body){
  const center=Number(cx)===50&&Number(cy)===50?' Center the subject directly on the intersection of the horizontal and vertical midlines, with equal space on opposite sides.':'';
  const edge=tx<10||tx>90||ty<15||ty>85?' At the typography anchor, move the wording inward only as far as necessary to keep every glyph visible.':'';
  const frame=`FRAME CHECK — If characters are present, place the visible center of the character or cast at X ${cx}% from the left and Y ${cy}% from the top of the full canvas.${center} Measure the body independently of equipment, reflections, scenery and text. Keep the typography at its own anchor. Adjust framing before rendering.${edge}`;
- const suffix='\n\n'+themeRule()+verseRule()+TURNAROUND_CHECK+'\n'+frame;
+ const scopeCheck=isLegacy()?'':'FINAL INFLUENCE CHECK — Restore overridden controls locally. '+(vals.dystopia==='On'?'Dystopian On requires unmistakable visual evidence of oppression, deprivation, decay or instability, even with hope or bright art. ':'')+(state.scripture.enabled?'Render the entire approved quotation as well as title, reference and translation; reserve sufficient readable space. ':'')+'Do not print this check.\n';
+ const suffix='\n\n'+themeRule()+verseRule()+scopeCheck+TURNAROUND_CHECK+'\n'+frame;
  return signedPrompt(body.endsWith(suffix)?body:body+suffix);
 }
 function referenceContract(standalone=true){
@@ -566,9 +567,10 @@ function referenceContract(standalone=true){
  return standalone?imagePrompt(lines.join('\n')):lines.join('\n');
 }
 function expansion(){
- const lines=['ALPHA 3.0 — CREATIVE CONVERGENCE (explicit optional overrides; takes precedence over creative defaults of the 2f master)','Creative weights are independent qualitative influence strengths, not pixel quotas or calibrated model controls. 0 means no added influence; 100 means strongest emphasis. Do not resample explicit values. Blend active influences into one original coherent composition. Artistic movement, rendering medium, subject genre, cultural tradition, and physical surrealism are separate axes; never change an established character’s intrinsic anatomy just to match a style.'];
+ const lines=['ALPHA 3.0 — CREATIVE CONVERGENCE / INDEPENDENT INFLUENCE SCOPE',
+  'SCOPE LOCK — 100% is maximum local emphasis, never global precedence. Resolve story, setting, pose, anchors, camera, balance and interactions independently first. Styles affect rendering; themes/genres enrich that world. Never normalize, cancel, resample or replace another control. Every active module and interaction stays visible.'];
  for(const g of Object.keys(NH_CATALOG)){const list=activeInfluences().filter(r=>r.group===g);if(!list.length)continue;
- lines.push(g.toUpperCase()+': '+list.map(influenceLine).join('; ')+'.');
+ lines.push(g.toUpperCase()+': '+(g==='Anime and comics'?'Rendering only; preserve the separate Anime strength/substyle. ':'')+list.map(influenceLine).join('; ')+'.');
  if(g===NH_SURREAL_GROUP)lines.push('The cinematic/surreal balance remains the overall creative balance. The selected interpretations determine how surrealism manifests, rather than automatically increasing structural impossibility.');
  if(g===NH_TYPE_GROUP)lines.push('The reciprocal World-to-Type / Type-to-World controls still set directional authority; these settings select which properties are eligible for transfer. Preserve readable exact text and identity; no unwanted motifs from filenames.');
  if(g==='Cultural fusion')lines.push('Blend selected cultures through material, setting, craft and original design coherently, not a collage of stereotypes. Specific cultures are not fictional allies or enemies by default. Avoid sacred or restricted motifs unless appropriate to explicit context.');
@@ -665,7 +667,7 @@ function castRules(v){
 }
 function styleRules(v){
  const lines=[];
- if(v.dystopia==='On')lines.push('DYSTOPIAN: Apply oppression, decay, instability or unease through the selected setting and story. No automatic industrial or wasteland scenery.');
+ if(v.dystopia==='On')lines.push('DYSTOPIAN: Make oppression, deprivation, decay or systemic instability visible in the chosen world and story; dark mood alone is insufficient. No default wasteland.');
  if(v.noir==='On'){
   lines.push('NOIR: Sin City graphic cinematography, ink-black masses, sharp whites, sculpted shadows, hard directional contrast, striking negative space and tactile realism. Limit gray to identity and depth. Exclude sepia and global tints.');
   lines.push(v.color==='Strict monochrome'?'NOIR COLOR MODE — STRICT MONOCHROME: Keep every object, person and effect achromatic.':'NOIR COLOR MODE — SELECTIVE HUE RETENTION: Keep only the selected hue family in its natural values across all relevant matching surfaces. If unspecified, choose one identity- or concept-defining hue. Everything else stays achromatic. Use the hue wherever it belongs. No second hue or global wash.');
@@ -897,7 +899,7 @@ function renderGroup(g,openSet){
  Fantasy:'Independent fantastical world influence; it does not have to violate physical reality.',
  'Science fiction':'Speculative technologies, worlds and genres independent of fantasy and surrealism.',
  'Cultural fusion':'Blend cultural traditions intentionally. The module does not determine nationality or faction alignment.',
- 'Anime and comics':'Demographic, thematic and visual influences supplement the existing anime toggle, without replacing identity.',
+ 'Anime and comics':'Anime influences control rendering within the Anime module’s selected strength; even 100% does not override the world, pose, story or other settings.',
  'Typography interpretation':'Select properties that transfer between font references and the world; reciprocal direction remains controlled by the original sliders.'
  }[g];
  const enabled=checkbox(id+'Enabled',state.groups[g],checked=>{state.groups[g]=checked;update()});
@@ -977,7 +979,7 @@ function renderFormat(openSet){
 // Keep each legacy panel's own event handlers and values while grouping it with the new modules.
 // Stable IDs keep old badges dismissed as new items are added. Bump the key for a fresh release.
 const releaseKey='nh.index.read.v1';
-const freshIds=new Set(['nhDramaOn','nhSubjectOnly','nhMaterial','nhPreset','nhStudies','nhGallery','nhFinish','nhDrama','nhReflection','nhImage','nhGenesis','nhIntent','nhScene','nhFaithful','nhContinuity','nhIdentity','nhPhoto','nhGroup0','nhGroup1','nhGroup4','nhGroup6','nhTransformStyle',...NH_NEW_STYLES]);
+const freshIds=new Set(['nhAreaArt','nhDramaOn','nhSubjectOnly','nhMaterial','nhPreset','nhStudies','nhGallery','nhFinish','nhDrama','nhReflection','nhImage','nhGenesis','nhIntent','nhScene','nhFaithful','nhContinuity','nhIdentity','nhPhoto','nhGroup0','nhGroup1','nhGroup4','nhGroup6','nhTransformStyle',...NH_NEW_STYLES]);
 function readIndexState(){
  try{
   const ids=JSON.parse(localStorage.getItem(releaseKey)||'[]');
@@ -1045,7 +1047,7 @@ function transformationRule(target){
  const craft=Object.hasOwn(techniques,target)?techniques[target]:/biomech/i.test(target)?
   'Integrate load-bearing joints, conduits and articulated surfaces into the existing anatomy. Show how the parts move together.':
   'Build forms using the chosen tradition’s native techniques, shapes, edges, textures and handling of light.';
- return 'COMPLETE ARTISTIC STYLE TRANSFORMATION — '+target+'. Rebuild the entire composition in this medium or style, beyond surface effects. References define identity. Translate faces, anatomy, clothing, equipment, setting and any requested lettering into one visual language. Preserve age, likeness, species, limb counts, defining material cues, markings and fixed details. '+craft+' Derive gesture and ornament from the subject and scene. Respect the chosen composition, palette and style weights.';
+ return 'COMPLETE ARTISTIC STYLE TRANSFORMATION — '+target+'. Rebuild the entire composition in this medium or style, beyond surface effects. References define identity. Translate faces, anatomy, clothing, equipment, setting and any requested lettering into one visual language. Preserve age, likeness, species, limb counts, defining material cues, markings and fixed details. '+craft+' Derive gesture and ornament from the subject and scene. Respect the chosen composition, palette, style weights, world, narrative, interactions and active modules. This opt-in transformation changes the visual medium only, never the other controls.';
 }
 function creativeRules(){
  const rows=directionRules();
@@ -1520,7 +1522,7 @@ function renderExpansionContents(previousDetails){
  const guide=el('details',{class:'nh-mod',id:'nhGuide',open:openSet.has('nhGuide')},[el('summary',{text:'Quick guide & troubleshooting'})]);
  const guideContent=el('div',{class:'nh-content'},[
  el('p',{text:'1. Choose a starter preset, desired output canvas and target model. 2. Attach the appropriate character and optional glyph references in the image model with their roles. 3. Copy the prompt and generate. 4. If the result fails, isolate one error and regenerate or refine only that element.'}),
- el('p',{text:'Missing character: attach the identity sheet; the character-reference override takes priority over the environment-only fallback. Missing appendage or wrong pose: widen framing, keep roots fixed, request a fresh pose. Incorrect shield grip: repair rear support and wrist contact, preserving everything else. Wrong text: choose EXACT and supply wording; use a model or later editing step that supports legible typography. Excess density: reduce strong influences. Model ignores percentages: use the compact model-adaptive descriptive export.'}),
+ el('p',{text:'Missing character: attach the identity sheet; the character-reference override takes priority over the environment-only fallback. Missing appendage or wrong pose: widen framing, keep roots fixed, request a fresh pose. Incorrect shield grip: repair rear support and wrist contact, preserving everything else. Wrong text: choose EXACT and supply wording; use a model or later editing step that supports legible typography. Influence scope: 100% is full strength within its category, not control of the image. No other setting is reduced or replaced. If a model ignores controls, try the compact Model-adaptive export.'}),
  el('p',{text:'Glossary: body-local root = the physical attachment on the character; pose decoupling = identity stays but pose changes; Type-to-World = glyph properties influence reality; World-to-Type = the world shapes letterforms; aesthetic versus structural surrealism = visual dreamlike treatment versus changed geometry or physical laws.'}),
  el('p',{class:'nh-help',text:'This is a prompt design tool, not an image generator. No model-specific performance scores or identical images are promised. Use original or authorized references, and follow applicable platform policies.'})
  ]);guide.append(guideContent);

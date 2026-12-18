@@ -1,5 +1,11 @@
 # Changelog
 
+## Alpha 3.0 — Independent Influence Scope
+
+- Scope all creative strengths to their own categories; remove global dominance wording and override precedence. Keep every selected value, random choice, interaction and active module intact at any influence strength.
+- Keep biblical symbolism and approved Scripture inside the chosen world/story; reserve space for the entire verified quotation and allow user-specified same-chapter verse ranges in review. Require visible dystopian evidence when enabled, without imposing specific scenery.
+- Apply the scope guard to all 3.0 generation exports, including compact and selection-only prompts. Preserve settings and legacy 2f archive behavior. Add regression coverage for high-strength mixed influences.
+
 ## Alpha 3.0 — Prompt Integrity V1.0
 
 - Add a shared, always-active user-authority protocol to all generation prompt formats, selection exports, reference contracts, repair and analysis instructions, and Character Genesis.
