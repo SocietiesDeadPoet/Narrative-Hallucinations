@@ -262,6 +262,7 @@ function reflectionRepair(){
  const surfaces=[...d.parts.filter(x=>x.surface.trim())];
  if(!surfaces.length||d.surface.trim()||d.light.trim()||d.reflected.trim()||d.angleOn||d.onlySubject||d.facing!==facingChoices[0]||d.material!==materialModes[0])surfaces.push(d);
  if(surfaces.some(x=>x.material!=='Matte')){
+  lines.push(REFLECTION_DIRECTION);
   lines.push('Replace any generic studio bands or stale reference reflections with the current scene. Trace the view from the camera across the actual surface normals. Preserve mirror reversal. Wrap reflected shapes tightly around convex edges, stretch them into narrow ribbons along ridges and change their direction abruptly at hard folds. No separate picture, engraving, decal, new relief, extra facial features or enlargement of the reflecting object.');
   if(surfaces.some(x=>x.material==='True mirror'||x.material===materialModes[0]))lines.push('Check each mirror region separately. Cover the strongest reflection mentally: the rest of the surface must still read unmistakably as a mirror.');
  }
