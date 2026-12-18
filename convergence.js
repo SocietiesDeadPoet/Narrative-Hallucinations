@@ -311,6 +311,62 @@ function materialPanel(){
 
 }
 
+const themeBooks={
+ 'Old Testament':'Genesis|Exodus|Leviticus|Numbers|Deuteronomy|Joshua|Judges|Ruth|1 Samuel|2 Samuel|1 Kings|2 Kings|1 Chronicles|2 Chronicles|Ezra|Nehemiah|Esther|Job|Psalms|Proverbs|Ecclesiastes|Song of Solomon|Isaiah|Jeremiah|Lamentations|Ezekiel|Daniel|Hosea|Joel|Amos|Obadiah|Jonah|Micah|Nahum|Habakkuk|Zephaniah|Haggai|Zechariah|Malachi'.split('|'),
+ 'New Testament':'Matthew|Mark|Luke|John|Acts|Romans|1 Corinthians|2 Corinthians|Galatians|Ephesians|Philippians|Colossians|1 Thessalonians|2 Thessalonians|1 Timothy|2 Timothy|Titus|Philemon|Hebrews|James|1 Peter|2 Peter|1 John|2 John|3 John|Jude|Revelation'.split('|')
+};
+const themeSources=['Random book','Old Testament','New Testament'];
+const themeAxes=['Environment','Lighting','Narrative','Symbolism','Atmosphere','Typography','Wardrobe'];
+function themeSettings(raw){
+ const s=raw||{};
+ const percent=(v,d)=>Number.isInteger(v)?Math.max(0,Math.min(100,v)):d;
+ return {enabled:s.enabled===true,explicit:s.explicit===true,
+ book:[...themeSources,...Object.values(themeBooks).flat()].includes(s.book)?s.book:themeSources[0],
+ passage:typeof s.passage==='string'?s.passage.slice(0,24):'',
+ strength:percent(s.strength,35),axes:Object.fromEntries(themeAxes.map(k=>[k,percent(s.axes?.[k],100)]))};
+}
+function themeIssue(s){
+ if(!s.enabled||!s.strength||themeSources.includes(s.book)||!s.passage.trim())return '';
+ const m=/^([1-9]\d{0,2})(?::([1-9]\d{0,2})(?:\s*[-–]\s*([1-9]\d{0,2}))?)?$/.exec(s.passage.trim());
+ return m&&(!m[3]||+m[3]>=+m[2])?'':'Enter a chapter (19), verse (19:25), or range (19:25–27), or leave blank.';
+}
+function themeRule(){
+ const s=state.theme;
+ const active=themeAxes.filter(k=>s.axes[k]);
+ if(!s.enabled||!s.strength||!active.length||themeIssue(s))return '';
+ const source=themeSources.includes(s.book)?'one random book from '+(s.book===themeSources[0]?'either testament':s.book):[s.book,s.passage.trim()].filter(Boolean).join(' ');
+ return 'BIBLICAL INFLUENCE — Visual theme only. Draw meaning from '+source+' at '+s.strength+'% overall strength. Apply only to these aspects at relative strengths: '+active.map(k=>k+' '+s.axes[k]+'%').join(', ')+'. Express the theme through existing creative settings. Preserve identity, genre, medium, composition, locked and randomized choices. Do not reenact a Bible scene or change the setting. '+(s.explicit?'Overt religious imagery is optional.':'Keep the influence implicit. Add no overt religious imagery. Preserve existing reference details.')+' Never render this source, citation, quotation or explanation on the artwork or use it as a title. Keep independently authorized wording and Scripture Integration separate and unchanged.\n';
+}
+function renderTheme(){
+ const s=state.theme;
+ const panel=el('section',{id:'nhTheme'});
+ const toggle=(key,label)=>el('label',{},[checkbox('nhTheme_'+key,s[key],v=>{s[key]=v;if(key==='enabled')renderTheme();update()}),' '+label]);
+ panel.append(el('div',{class:'nh-heading',style:'margin:0'},[el('h2',{text:'Biblical Influence'}),toggle('enabled','Enable biblical themes')]));
+ if(s.enabled){
+  const notice=el('p',{class:'nh-help',role:'status',text:themeIssue(s)});
+  const refresh=()=>{notice.textContent=themeIssue(s);update()};
+  const grid=()=>el('div',{class:'nh-option-grid',style:'grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))'});
+  const main=grid(),axes=grid();
+  const passage=el('input',{id:'nhTheme_passage',type:'text',placeholder:'19 or 19:25 or 19:25–27',maxLength:24,value:s.passage,disabled:themeSources.includes(s.book),oninput:e=>{s.passage=e.target.value;refresh()}});
+  const book=select('nhTheme_book',themeSources,s.book,v=>{
+   s.book=v;s.passage=passage.value='';passage.disabled=themeSources.includes(v);refresh();
+  });
+  for(const [label,books] of Object.entries(themeBooks))book.append(el('optgroup',{label},books.map(text=>el('option',{text,value:text}))));
+  book.value=s.book;
+  main.append(el('div',{},[labelInfo('Theme source','Choose a book to enable the optional chapter and verse field.',book.id),book]),el('label',{text:'Chapter and verse (optional)'},[passage]));
+  function slider(container,obj,key,label){
+   const id='nhTheme_'+key,out=el('output',{text:obj[key]+'%'});
+   container.append(el('div',{},[el('label',{htmlFor:id,text:label+' '}),out,range(id,obj[key],0,100,v=>{obj[key]=v;out.textContent=v+'%';refresh()})]));
+  }
+  slider(main,s,'strength','Overall influence');
+  for(const k of themeAxes)slider(axes,s.axes,k,k);
+  panel.append(el('p',{class:'nh-help',text:'Visual inspiration only. Leave the passage blank for the whole book. To display a verse, use Scripture Integration separately.'}),main,notice,
+   el('details',{class:'nh-mod'},[el('summary',{text:'Adjust individual influences'}),el('p',{class:'nh-help',text:'Each slider scales the overall influence. Set an aspect to 0% to leave it unchanged.'}),axes,toggle('explicit','Allow explicit religious imagery')]));
+ }
+ const old=$('nhTheme');
+ if(old)old.replaceWith(panel);else $('nhScripture').before(panel);
+}
+
 const verseChoices={
  mode:['Contextual Random','Completely Random','User-Specified Reference','User-Supplied Scripture'],
  version:['KJV','NKJV','ESV','NIV','NLT','NASB 1995','NASB 2020','CSB','HCSB','WEB','Geneva Bible','ASV','AMP','BSB','CEB','CEV','CJB','Douay-Rheims','ERV','GNT','ISV','JPS 1917','LSB','MSG','NABRE','NET','NRSV','NRSVue','RSV','YLT','Other translation'],
@@ -410,7 +466,7 @@ function renderScripture(){
  const old=$('nhScripture');
  if(old)old.replaceWith(panel);else document.querySelector('main > header').after(panel);
 }
-const defaults=()=>({scripture:verseSettings(),direction:directionDefaults(),scene:'',identity:'',faithful:false,continuity:false,transformStyle:false,groups:Object.fromEntries(Object.keys(NH_CATALOG).map(g=>[g,false])),influences:[],ui:'Expert',language:'Expert',model:'Universal',format:'Optimized master',reference:referenceModes[0],fontMode:fontModes[0],fonts:[],era:eras[0],eraMode:interpretations[0],accuracy:85,eraLocked:false,formatPreset:'Manual ratio',ratioWidth:4,ratioHeight:5,formatLocked:true});
+const defaults=()=>({theme:themeSettings(),scripture:verseSettings(),direction:directionDefaults(),scene:'',identity:'',faithful:false,continuity:false,transformStyle:false,groups:Object.fromEntries(Object.keys(NH_CATALOG).map(g=>[g,false])),influences:[],ui:'Expert',language:'Expert',model:'Universal',format:'Optimized master',reference:referenceModes[0],fontMode:fontModes[0],fonts:[],era:eras[0],eraMode:interpretations[0],accuracy:85,eraLocked:false,formatPreset:'Manual ratio',ratioWidth:4,ratioHeight:5,formatLocked:true});
 let state=defaults();
 const clone=x=>JSON.parse(JSON.stringify(x));
 const clamp=x=>Math.max(0,Math.min(100,Math.round(Number(x)||0)));
@@ -456,7 +512,7 @@ function imagePrompt(body){
  const center=Number(cx)===50&&Number(cy)===50?' Center the subject directly on the intersection of the horizontal and vertical midlines, with equal space on opposite sides.':'';
  const edge=tx<10||tx>90||ty<15||ty>85?' At the typography anchor, move the wording inward only as far as necessary to keep every glyph visible.':'';
  const frame=`FRAME CHECK — If characters are present, place the visible center of the character or cast at X ${cx}% from the left and Y ${cy}% from the top of the full canvas.${center} Measure the body independently of equipment, reflections, scenery and text. Keep the typography at its own anchor. Adjust framing before rendering.${edge}`;
- const suffix='\n\n'+verseRule()+TURNAROUND_CHECK+'\n'+frame;
+ const suffix='\n\n'+themeRule()+verseRule()+TURNAROUND_CHECK+'\n'+frame;
  return signedPrompt(body.endsWith(suffix)?body:body+suffix);
 }
 function referenceContract(standalone=true){
@@ -517,8 +573,8 @@ function refreshExportControls(){
  $('nhShorter').hidden=!over||(!reference&&state.format!=='Optimized master');
  $('nhShorter').textContent=reference?'Use Optimized master':'Use Model-adaptive';
  // Original update already checked required inputs for copy, save and selection.
- $('copy').disabled=$('save').disabled=!json&&(!!verseIssue(state.scripture)||over||$('copy').disabled);
- $('copyblock').disabled=$('copyblock').disabled||selectionOver||!!verseIssue(state.scripture);
+ $('copy').disabled=$('save').disabled=!json&&(!!themeIssue(state.theme)||!!verseIssue(state.scripture)||over||$('copy').disabled);
+ $('copyblock').disabled=$('copyblock').disabled||selectionOver||!!themeIssue(state.theme)||!!verseIssue(state.scripture);
  $('copy').textContent=json?'Copy JSON':'Copy prompt';
  $('save').textContent=json?'Download JSON':'Download prompt TXT';
  $('nhBackup').hidden=json;
@@ -684,6 +740,7 @@ function compilePrompt(){
 }
 function warnings(){
  const w=[];
+ if(themeIssue(state.theme))w.push(themeIssue(state.theme));
  if(verseIssue(state.scripture))w.push(verseIssue(state.scripture));
  const d=state.direction;
  if(d.parts.some(p=>!p.surface.trim()))w.push('Name each extra surface to include it in your prompt.');
@@ -715,6 +772,7 @@ function normalizeConfig(raw){
   nv[k]=value;nl[k]=typeof raw.locks?.[k]==='boolean'?raw.locks[k]:!!locked;
  }
  const ns=defaults(),e=raw.expansion||{};
+ ns.theme=themeSettings(e.theme);
  ns.scripture=verseSettings(e.scripture);
  ns.direction=restoreDirection(e.direction);
  ns.scene=textValue(e.scene,2400);ns.identity=textValue(e.identity,2400);
@@ -1406,6 +1464,7 @@ function renderExpansionContents(previousDetails){
  labelSelect('nhExport','Export structure','Full master keeps the long original rules in Expert language. Optimized master consolidates repeated rules and includes applicable modules while preserving all selected settings and detailed safeguards. Model-adaptive and Modular are compact. Selection and JSON are configuration exports. Legacy retains the original 2f structure. Every prompt export includes the shared user-authority protocol; JSON remains settings data.',formats,state.format,v=>set('format',v))
  ]),el('p',{class:'nh-help',text:'Optimized master includes active rules and selected settings. The 32,000 character check applies to each prompt. Full master in Expert mode and Legacy Alpha 2f remain available as reference archives.'})]);
  renderScripture();
+ renderTheme();
  root.append(quick);
  const jumps=areas.map(([id,title])=>btn(title,()=>{const area=$(id);if(area){area.open=true;area.scrollIntoView({behavior:'smooth',block:'start'})}},'Jump to '+title));
  root.append(el('div',{class:'nh-heading'},[el('h2',{text:'Creative workspace'}),el('span',{class:'nh-count',id:'nhActiveCount'})]),el('nav',{class:'nh-area-nav','aria-label':'Creative workspace sections'},jumps));
@@ -1536,6 +1595,7 @@ function navSectionId(section){
 function navigationEntries(includeCatalog=false){
  const entries=[],seen=new Set();
  function add(entry){if(!entry.id||seen.has(entry.id))return;seen.add(entry.id);entries.push(entry)}
+ add({id:'nhTheme',name:'Biblical Influence · Bible book, chapter and verse',area:'Starting point',context:'Theme',kind:'section'});
  add({id:'nhScripture',name:'Scripture Integration · Bible verse & typography',area:'Starting point',context:'Scripture',kind:'section'});
  for(const id of ['nhMode','nhPreset','nhReferences']){
   const input=$(id);if(!input)continue;
