@@ -1,5 +1,5 @@
 /* Narrative Hallucinations 3.0 — browser-only extension of Alpha 2f.
-   No requests to AI providers, no account, no tracking, no external dependencies. */
+   No requests to AI providers, no account, optional public activity counters on the hosted site. */
 (()=>{
 'use strict';
 const VERSION='3.0';
@@ -636,7 +636,7 @@ function normalizeConfig(raw){
 function restore(raw){
  const {nv,nl,ns,moods}=normalizeConfig(raw);vals=nv;locks=nl;state=ns;loadMoods(moods);render();
 }
-function download(name,data,type='text/plain'){const url=URL.createObjectURL(new Blob([data],{type})),a=el('a',{href:url,download:name});a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+function download(name,data,type='text/plain'){const url=URL.createObjectURL(new Blob([data],{type})),a=el('a',{href:url,download:name});a.click();if(name.endsWith('.txt')&&name!=='Image_Settings.txt')activity('downloads');setTimeout(()=>URL.revokeObjectURL(url),1000)}
 function configStatus(message){const n=$('nhConfigStatus');if(n)n.textContent=message}
 function savedConfigs(){try{const raw=JSON.parse(localStorage.getItem('nh3-configs')||'{}');return raw&&typeof raw==='object'&&!Array.isArray(raw)?raw:{}}catch{return {}}}
 function saveNamed(){const name=$('nhConfigName').value.trim();if(!name){configStatus('Enter a configuration name.');return}try{const c=Object.assign(Object.create(null),savedConfigs());if(Object.hasOwn(c,name)&&!confirm('Replace the saved configuration “'+name+'”?'))return;c[name]=configuration();localStorage.setItem('nh3-configs',JSON.stringify(c));renderExpansion();configStatus('Saved locally: '+name)}catch{configStatus('Browser storage unavailable. Download a JSON configuration instead.')}}
@@ -1397,12 +1397,12 @@ $('all').onclick=()=>{
  if(d.focusOn)rollDirection('focus');
  if(d.paintOn)rollDirection('paint');
  if(d.drama)rollDrama();
- for(const d of defs)if(d[0]!=='ratio'||state.formatPreset==='Manual ratio')rand(d[0]);for(const g of Object.keys(state.groups))if(state.groups[g])groupRandom(g);if(vals.patriot==='On'&&!state.eraLocked&&state.era!==eras[0]){state.era=pick(eras.slice(2));state.eraMode=pick(interpretations);state.accuracy=roll()}if(!state.formatLocked&&state.formatPreset!=='Manual ratio'){state.formatPreset=pick(Object.keys(profiles));vals.ratio=profiles[state.formatPreset][0]}render()};
+ for(const d of defs)if(d[0]!=='ratio'||state.formatPreset==='Manual ratio')rand(d[0]);for(const g of Object.keys(state.groups))if(state.groups[g])groupRandom(g);if(vals.patriot==='On'&&!state.eraLocked&&state.era!==eras[0]){state.era=pick(eras.slice(2));state.eraMode=pick(interpretations);state.accuracy=roll()}if(!state.formatLocked&&state.formatPreset!=='Manual ratio'){state.formatPreset=pick(Object.keys(profiles));vals.ratio=profiles[state.formatPreset][0]}render();if(state.format!=='JSON configuration')activity('rolls')};
 $('lock').onclick=()=>{for(const k of Object.keys(directionFields))state.direction.locked[k]=true;for(let k in locks)locks[k]=true;state.influences.forEach(r=>r.locked=true);state.eraLocked=true;state.formatLocked=true;render()};
 $('unlock').onclick=()=>{state.direction.locked={};for(let k in locks)locks[k]=false;state.influences.forEach(r=>r.locked=false);state.eraLocked=false;state.formatLocked=false;render()};
 $('reset').onclick=()=>{reset();render()};
-$('copyblock').onclick=()=>{if(!$('copyblock').disabled)copy(selectionExport())};
-$('copy').onclick=()=>{if(!$('copy').disabled)copy($('out').value)};
+$('copyblock').onclick=()=>{if(!$('copyblock').disabled)copy(selectionExport()).then(ok=>ok&&activity('copies'))};
+$('copy').onclick=()=>{if(!$('copy').disabled)copy($('out').value).then(ok=>ok&&state.format!=='JSON configuration'&&activity('copies'))};
 $('save').onclick=()=>{
  if($('save').disabled)return;
  if(state.format==='JSON configuration')return backupSettings();
@@ -1655,4 +1655,58 @@ function mountSettingsNavigation(){
 
 try{if(location.hash.startsWith('#nh3=')){const shared=JSON.parse(decodeURIComponent(location.hash.slice(5)));restore(shared);configStatus('Shared creative configuration loaded.')}else render()}catch(e){render();configStatus('Invalid shared configuration. Defaults loaded.')}
 mountSettingsNavigation();
+
+let activity=()=>{};
+function mountActivity(){
+ if(location.origin!=='https://societiesdeadpoet.github.io'||!location.pathname.startsWith('/Narrative-Hallucinations/'))return;
+ const panel=document.createElement('section');
+ panel.id='nhStats';
+ panel.style.marginTop='24px';
+ panel.innerHTML=`<h2 style="margin:0 0 14px">Community activity</h2>
+ <dl style="display:grid;grid-template-columns:repeat(auto-fit,minmax(142px,1fr));gap:16px"></dl>
+ <details><summary>How counting works</summary>
+ <p>Visits count page loads. Browsers are estimated using a local flag. Shared devices, cleared storage and blockers affect the totals. Randomizations count “Randomize all unlocked”. Copies count successful prompt and selection copies. TXT counts prompt download requests.</p>
+ <p>Public estimates can be altered. CountAPI receives event keys and connection information including your IP address. No artwork, prompts, settings or visitor IDs are sent. Do Not Track and Global Privacy Control disable requests.</p>
+ <button type="button"></button></details>`;
+ document.querySelector('main').append(panel);
+ const cells={}, ns='nh_sdp_904b831_';
+ for(const [key,label] of Object.entries({views:'Visits',browsers:'Est. browsers',rolls:'Randomizations',copies:'Prompt copies',downloads:'TXT downloads'})){
+  const item=document.createElement('div');
+  item.innerHTML='<dt style="color:#aab0bf">'+label+'</dt><dd style="margin:4px 0;font-size:21px;font-weight:600">…</dd>';
+  cells[key]=item.lastChild;panel.querySelector('dl').append(item);
+ }
+ const button=panel.querySelector('button');
+ const privacy=navigator.globalPrivacyControl||navigator.doNotTrack==='1';
+ let off=false,known=true,stored=true;
+ try{off=localStorage.getItem(ns+'off')==='1';known=localStorage.getItem(ns+'seen')==='1'}catch{stored=false}
+ button.disabled=privacy||!stored;
+ button.onclick=()=>{try{localStorage.setItem(ns+'off',off?'0':'1');off=!off;show(false)}catch{button.textContent='Storage unavailable'}};
+ let epoch=0;
+ function show(initial){
+  const version=++epoch;
+  button.textContent=privacy?'Counting disabled by browser':!stored?'Storage unavailable':off?'Enable counting':'Disable counting on this browser';
+  activity=()=>{};
+  for(const cell of Object.values(cells))cell.textContent=privacy||off?'Off':'…';
+  if(privacy||off)return;
+  async function request(key,hit){
+   const cell=cells[key];
+   const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),8000);
+   try{
+    const res=await fetch('https://countapi.mileshilliard.com/api/v1/'+(hit?'hit/':'get/')+ns+key,{credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',signal:ctrl.signal});
+    const data=await res.json();
+    const value=!hit&&res.status===404&&data.error==='Key not found'?0:Number(data.value);
+    if((!res.ok&&res.status!==404)||!Number.isSafeInteger(value)||value<0)throw Error();
+    if(epoch!==version)return;
+    if(hit&&key==='browsers'){known=true;try{localStorage.setItem(ns+'seen','1')}catch{}}
+    cell.dataset.count=Math.max(value,Number(cell.dataset.count||0));
+    cell.textContent=Number(cell.dataset.count).toLocaleString();
+   }catch{if(epoch===version&&!cell.dataset.count){cell.textContent='—';cell.title='Counter unavailable'}}
+   finally{clearTimeout(timer)}
+  }
+  activity=key=>request(key,true);
+  for(const key of Object.keys(cells))request(key,initial&&(key==='views'||(key==='browsers'&&!known)));
+ }
+ show(true);
+}
+mountActivity();
 })();
