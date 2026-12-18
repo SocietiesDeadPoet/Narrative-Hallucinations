@@ -138,6 +138,27 @@ assert.match(api.output(),/shield hand stays behind/);
 api.state().format='Modular';assert.match(api.output(),/MODULE 1/);assert.match(api.output(),/MODULE 3/);
 api.state().fontMode='Individual font roles';api.state().fonts=[{label:'A',role:'Structural geometry'},{label:'B',role:'Displayed glyphs / fidelity'}];assert.match(api.output(),/Glyph reference 1 \(A\) → Structural geometry/);
 for(const name of ['Creative convergence','Structural hallucination','Cinematic fantasy','Conceptual abstraction','Quiet reverent moment','High action ensemble','Dense dystopian heritage','Extreme surreal solo','Anime-cinematic hybrid','Happy little landscapes']){api.applyPreset(name);assert.ok(api.activeInfluences().length>0,name)}
+{
+ const original=api.configuration();
+ api.state().format='Optimized master';
+ for(const [x,y] of [[0,100],[100,0],[98,96],[50,85]]){
+  run(`Object.assign(vals,{cx:50,cy:50,tx:${x},ty:${y}})`);
+  const prompt=api.output();
+  assert.ok(prompt.includes('Character screen-space anchor X/Y: 50% / 50%'));
+  assert.ok(prompt.includes('intersection of the horizontal and vertical midlines'));
+  assert.ok(prompt.includes(`Typography screen-space anchor X/Y: ${x}% / ${y}%`));
+  const parsed=run('parseSavedPrompt('+JSON.stringify(prompt)+').values');
+  assert.equal(parsed.tx,x);assert.equal(parsed.ty,y);
+  run(`vals.cx=${x};vals.cy=${y}`);
+  const saved=api.configuration();
+  run('vals.cx=25;vals.cy=35;vals.tx=20;vals.ty=30');
+  api.restore(saved);assert.equal(run('vals.cx'),x);assert.equal(run('vals.cy'),y);assert.equal(run('vals.tx'),x);assert.equal(run('vals.ty'),y);
+ }
+ run('vals.cx=37;vals.cy=57');
+ assert.match(api.output(),/X 37% from the left and Y 57% from the top/);
+ assert.doesNotMatch(api.output(),/intersection of the horizontal and vertical midlines/);
+ api.restore(original);
+}
 // Supplied character references take precedence even with an inherited environment-only setting.
 const priorReference=api.state().reference,priorFormat=api.state().format,priorLanguage=api.state().language,priorModel=api.state().model;
 api.state().reference='No character (environment / typography only)';
