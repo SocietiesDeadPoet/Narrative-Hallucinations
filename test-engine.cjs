@@ -107,7 +107,7 @@ assert.match(get('out').value,/ALPHA 3.0/);
 assert.match(get('out').value,/MANDATORY ANATOMICAL INTEGRITY/);
 assert.ok(api.catalog.size>=200);console.log('catalog entries',api.catalog.size);
 api.state().format='Legacy Alpha 2f';
-assert.equal(api.output(),protocolPrefix+run('block()+"\\n\\n"+MASTER'));
+assert.equal(api.output(),protocolPrefix+run('block()+"\\n\\n"+MASTER')+'\n\n'+api.referenceContract().split('\n\n').at(-1));
 api.state().format='Model-adaptive';
 api.applyPreset('Symbolic atmospheric surrealism');
 assert.match(api.output(),/Aesthetic 95%/);
@@ -145,6 +145,9 @@ const overridePattern=/MANDATORY CHARACTER REFERENCE OVERRIDE — ALWAYS ACTIVE/
 const fallbackPattern=/Environment\/typography-only fallback: only when no character reference is supplied and no character is otherwise requested/;
 function checkReferenceOverride(prompt,expectFallback=true){
  assert.match(prompt,overridePattern);
+ assert.equal(prompt.split('FINAL CAST CHECK — TURNAROUND SHEETS').length-1,1);
+ assert.match(prompt,/Exactly ONE body in the entire scene/);
+ assert.match(prompt,/multiple distinct identities/);
  assert.equal(prompt.split('MATERIAL INTEGRITY — Dynamic reflections.').length-1,1);
  assert.match(prompt,/visibly reflect the current scene/);
  assert.match(prompt,/Never copy sample reflections or invent faces/);

@@ -344,6 +344,11 @@ function groupRandom(g){
 function influenceLine(r){return r.name+' '+r.value+'% ('+safeWeight(r.value)+'): '+r.description}
 const CORE_LOCKS='Preserve each intended character once: identity, face, gender presentation, species, intrinsic anatomy and materials, proportions, limb and appendage counts, laterality, and distinguishing equipment. Repeated reference views are the same identity. Ignore reference filename, sheet layout and pose; generate a new suitable pose. Fix anatomical and mechanical attachment roots in body-local space. Each paired structure has its own left/right root; scapular structures attach at their actual shoulder-blade mounts, not the neck or same side. Body posture and parent motion determine attachment orientation; rigid mounts stay rigid, joints and flexible structures articulate within their limits. Wings, tails, limbs, prostheses and carried equipment remain attached and anatomically supported; retain visibility through camera/framing, never duplicated or relocated anatomy. Establish functional grips, support points, hand anatomy, wrist alignment and front/back orientation before composing; hands stay behind a held shield at its rear contact, never through the face. Keep projected items attached to their source without inventing hardware. Preserve natural occlusion and coherent contact. New art influences never override identity, anatomical roots, equipment integrity, explicit exact wording or strict noir color restrictions.';
 const ACCESS_LOCKS='Keep each character recognizable and present once. Keep their face, species, gender presentation, body materials, proportions, limbs and equipment. Make a new pose, not a copy of the reference pose. Fix the roots and count of every body part. Left and right paired structures stay on their own sides; shoulder-mounted appendages follow their real shoulder-blade attachments. Let posture and movement guide attached parts. Rigid mounts stay fixed; flexible or jointed parts move naturally. Show important anatomy by adjusting framing, not by adding, moving or duplicating body parts. Keep all grips, wrists, hands and equipment supports physically correct. A shield hand stays behind the shield, never through it. Projected equipment stays linked to its source. Preserve exact text and strict noir color rules. No style may change these rules.';
+const TURNAROUND_CHECK="FINAL CAST CHECK — TURNAROUND SHEETS: If the references show one identity in multiple views and no additional cast is requested, paint a solitary subject. Exactly ONE body in the entire scene. Leave the background unpopulated. The portrait, front, three-quarter, side, rear, scale silhouettes and detail panels are observations of that same body. Merge them into one mental model, discard the sheet layout, then stage one new pose from one camera. Never reproduce the row of figures, even as tiny distant copies, followers, echoes or stages of transformation. Show simultaneous states through changes to the world instead. For multiple distinct identities apply this once per identity, preserving explicitly requested participants. Count bodies across all depths before rendering and remove duplicates. Keep only optically required reflections of actual subjects.";
+function imagePrompt(body){
+ const suffix='\n\n'+TURNAROUND_CHECK;
+ return nhWithIntegrity(body.endsWith(suffix)?body:body+suffix);
+}
 function referenceContract(standalone=true){
  const lines=[CHARACTER_REFERENCE_OVERRIDE,'Reference contract: Identify attachments by their visual content or explicit roles, never filenames. Character references establish identity, not pose or setting. A glyph specimen supplies type design, not exact wording unless specified. Multiple versions of one identity are not multiple people. References are optional when original identities are authorized.'];
  // All selection blocks already carry the material rule, including legacy exports.
@@ -354,7 +359,7 @@ function referenceContract(standalone=true){
  if(state.model==='GPT-Image / ChatGPT')lines.push('Attach identity and glyph images in the same conversation and explicitly identify their roles; if refining, specify the single fault to repair and preserve other details.');
  if(state.model==='Grok')lines.push('Attach reference images with or before the prompt, explicitly identify their roles, then request the image and refine specific faults without redesigning unrelated elements.');
  if(['FLUX','Midjourney','Stable Diffusion','Ideogram'].includes(state.model))lines.push('Use the target interface’s available image-reference mechanism; this export does not assume a particular syntax or upload feature.');
- return standalone?nhWithIntegrity(lines.join('\n')):lines.join('\n');
+ return standalone?imagePrompt(lines.join('\n')):lines.join('\n');
 }
 function expansion(){
  const lines=['ALPHA 3.0 — CREATIVE CONVERGENCE (explicit optional overrides; takes precedence over creative defaults of the 2f master)','Creative weights are independent qualitative influence strengths, not pixel quotas or calibrated model controls. 0 means no added influence; 100 means strongest emphasis. Do not resample explicit values. Blend active influences into one original coherent composition. Artistic movement, rendering medium, subject genre, cultural tradition, and physical surrealism are separate axes; never change an established character’s intrinsic anatomy just to match a style.'];
@@ -416,7 +421,7 @@ function compactSelection(){
  return revisedBlock().split('\n').filter(line=>!/^Mandatory anatomical integrity|^Universal body-local anchor|^Reference pose decoupling|^Equipment contact \/ grip integrity|^ALPHA 3.0 — GENERATION-SPECIFIC|^These settings are explicit|^All remaining variable parameters/.test(line)).join('\n')
 }
 function selectionExport(){
- return nhWithIntegrity(isLegacy()?CHARACTER_REFERENCE_OVERRIDE+'\n\n'+materialSelection():referenceContract(false)+'\n\n'+revisedBlock());
+ return imagePrompt(isLegacy()?CHARACTER_REFERENCE_OVERRIDE+'\n\n'+materialSelection():referenceContract(false)+'\n\n'+revisedBlock());
 }
 
 // Optimized master is a configuration-specific compiler, not a replacement for MASTER.
@@ -536,7 +541,7 @@ function optimizedMaster(selection,contract){
 
 function output(){
  if(state.format==='JSON configuration')return JSON.stringify(configuration(),null,2);
- return nhWithIntegrity(compilePrompt());
+ return imagePrompt(compilePrompt());
 }
 function compilePrompt(){
  if(isLegacy())return materialSelection()+'\n\n'+MASTER;
