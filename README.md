@@ -16,6 +16,8 @@ Narrative Hallucinations is a free, browser-side creative prompt designer. Combi
 
 Hover, focus or tap the gold information icons for guidance.
 
+In Artistic movements, media & rendering, Anime and Comics uses one master switch, an overall strength, and weighted specific types. The default style applies only when no specific types are active. Off disables the whole module without deleting its selections. Older separately enabled anime catalog settings migrate to the unified switch.
+
 In Composition and camera, enable Random Placement to delegate each unlocked X/Y axis independently, or Center All to temporarily set both anchor pairs to 50/50. The toggles are mutually exclusive. Turn either off to restore your manual positions; 50% is exact center in manual mode. JSON settings preserve both the mode and the underlying sliders and locks.
 
 The creative workspace groups the original controls with their corresponding 3.0 additions: creative direction and surrealism; character/camera/composition; typography and font interactions; art/media/rendering; fantasy and science fiction; cultural fusion, patriotism, factions and historical eras; and export/configuration. Each area can be collapsed or reached from the section navigation. Grouping does not change prompt rules or saved settings.

@@ -1,5 +1,11 @@
 # Changelog
 
+## Alpha 3.0 — Consolidated Anime and Comics
+
+- Group the single Anime master switch, overall rendering influence and type controls in one section. Eliminate independent catalog enable/disable state; selected anime and comic types all obey the master switch.
+- When specific weighted types are active, omit the default/random anime substyle from modern generation prompts. Their relative weights remain within the selected overall Anime strength. When none are active, fall back to the existing default style.
+- Retain weighted types and slider choices when switched off; migrate older saved catalog configurations without losing active selections. Legacy 2f remains the original baseline rendering format.
+
 ## Alpha 3.0 — Placement modes
 
 - Add mutually exclusive Random Placement and Center All toggles for character and typography X/Y. Manual 50% remains exact center; Random Placement delegates each unlocked axis independently while locked axes stay fixed. Center All temporarily targets all four at 50%.

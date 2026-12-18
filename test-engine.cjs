@@ -438,6 +438,46 @@ console.log('PASS: original and extension scripts executed, core/legacy output, 
 }
 console.log('PASS: independent influence scope, high-weight coexistence, all modern export formats, approved Scripture and unchanged values.');
 
+// Unified Anime and comics: one master gate, one overall strength, typed blend or fallback.
+{
+ const initial=api.configuration();
+ run('reset();render()');
+ const groupId='nhGroup'+run('Object.keys(NH_CATALOG).indexOf("Anime and comics")');
+ assert.ok(within('v_anime',groupId));assert.ok(within('v_animeStrength',groupId));assert.ok(within('v_animeStyle',groupId));
+ assert.equal(get(groupId+'Enabled'),undefined,'no second anime switch');
+ run('Object.assign(vals,{anime:"On",animeStrength:65,animeStyle:"Manga ink"});render()');
+ assert.match(api.output(),/Anime style: Manga ink/);
+ assert.match(api.output(),/Expressive ink contours/);
+ api.addInfluence(api.catalog.get('Anime and comics/Retro 1980s anime'),100);run('render()');
+ for(const format of ['Optimized master','Full master','Model-adaptive','Modular','Selection only']){
+  api.state().format=format;
+  const prompt=api.output();
+  assert.match(prompt,/Anime module: On/);assert.match(prompt,/Anime influence: 65%/);
+  assert.match(prompt,/Retro 1980s anime 100%/);
+  assert.doesNotMatch(prompt,/^Anime style: /m,'no redundant fallback substyle');
+  assert.doesNotMatch(prompt,/ANIME STYLE: Independent RANDOM resolves/);
+  assert.match(prompt,/Relative type mix within the overall Anime influence/);
+ }
+ assert.ok(get('nhGroup'+run('Object.keys(NH_CATALOG).indexOf("Anime and comics")')));
+ const selectedConfig=api.configuration();
+ api.restore(selectedConfig);assert.equal(JSON.stringify(api.configuration()),JSON.stringify(selectedConfig));
+ run('vals.anime="Off";render()');
+ assert.match(api.output(),/Anime module: Off/);assert.doesNotMatch(api.output(),/Retro 1980s anime 100%|Anime influence: 65%/);
+ assert.equal(api.state().influences.find(r=>r.name==='Retro 1980s anime').value,100);
+ run('vals.anime="On";render()');
+ assert.match(api.output(),/Retro 1980s anime 100%/);
+ api.state().influences.find(r=>r.name==='Retro 1980s anime').enabled=false;run('update()');
+ assert.match(api.output(),/Anime style: Manga ink/);assert.doesNotMatch(api.output(),/Retro 1980s anime 100%/);
+ // Old independent catalog configurations migrate the originally active types to the new master.
+ const old=JSON.parse(JSON.stringify(selectedConfig));delete old.expansion.animeUnified;old.values.anime='Off';old.expansion.groups['Anime and comics']=true;
+ api.restore(old);assert.equal(run('vals.anime'),'On');assert.match(api.output(),/Retro 1980s anime 100%/);
+ old.expansion.groups['Anime and comics']=false;old.values.anime='On';
+ api.restore(old);assert.equal(api.state().influences.find(r=>r.name==='Retro 1980s anime').enabled,false);
+ assert.match(api.output(),/Anime style: Manga ink/);
+ api.restore(initial);
+}
+console.log('PASS: consolidated anime module, master gating, scoped type mix, fallback exclusion, preserved weights, legacy configuration migration and live UI grouping.');
+
 // Transformation is opt-in, uses enabled media only and round-trips with configurations.
 const prior=api.configuration();
 delete prior.expansion.transformStyle;

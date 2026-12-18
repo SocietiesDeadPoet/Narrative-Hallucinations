@@ -519,7 +519,10 @@ const labelSelect=(id,label,desc,options,value,fn)=>el('div',{class:'nh-select-f
 const range=(id,value,min,max,fn)=>el('input',{id,type:'range',min,max,value,step:1,oninput:e=>fn(+e.target.value)});
 const checkbox=(id,checked,fn)=>el('input',{id,type:'checkbox',checked,onchange:e=>fn(e.target.checked)});
 const set=(k,v)=>{state[k]=v;update()};
-const activeInfluences=()=>state.influences.filter(r=>state.groups[r.group]&&r.enabled&&r.value>0);
+const ANIME_GROUP='Anime and comics';
+ const groupEnabled=g=>g===ANIME_GROUP?vals.anime==='On':state.groups[g];
+ const activeInfluences=()=>state.influences.filter(r=>groupEnabled(r.group)&&r.enabled&&r.value>0);
+ const hasAnimeTypes=()=>!isLegacy()&&activeInfluences().some(r=>r.group===ANIME_GROUP);
 const groupCount=g=>activeInfluences().filter(r=>r.group===g).length;
 const currentRatio=()=>state.formatPreset==='Custom ratio'?state.ratioWidth+':'+state.ratioHeight:profiles[state.formatPreset]?.[0]||vals.ratio;
 const isLegacy=()=>state.format==='Legacy Alpha 2f';
@@ -528,10 +531,11 @@ by.ratio[3].splice(0,by.ratio[3].length,...selectedRatioOptions);
 const safeWeight=n=>n>=85?'very strong within scope':n>=65?'strong':n>=40?'moderate':n>=15?'subtle':'trace';
 function addInfluence(row,strength=50){
  if(!row||state.influences.some(r=>r.id===row.id))return;
- state.groups[row.group]=true;
+ state.groups[row.group]=true;if(row.group===ANIME_GROUP)vals.anime='On';
  state.influences.push({...row,value:strength,enabled:true,locked:false});
 }
 function groupRandom(g){
+ if(g===ANIME_GROUP)vals.anime='On';
  if(!state.groups[g])state.groups[g]=true;
  const rows=state.influences.filter(r=>r.group===g);
  if(!rows.length){const pool=NH_CATALOG_ROWS.filter(r=>r.group===g);addInfluence(pick(pool),roll())}
@@ -571,7 +575,7 @@ function expansion(){
  const lines=['ALPHA 3.0 — CREATIVE CONVERGENCE / INDEPENDENT INFLUENCE SCOPE',
   'SCOPE LOCK — 100% is maximum local emphasis, never global precedence. Resolve story, setting, pose, anchors, camera, balance and interactions independently first. Styles affect rendering; themes/genres enrich that world. Never normalize, cancel, resample or replace another control. Every active module and interaction stays visible.'];
  for(const g of Object.keys(NH_CATALOG)){const list=activeInfluences().filter(r=>r.group===g);if(!list.length)continue;
- lines.push(g.toUpperCase()+': '+(g==='Anime and comics'?'Rendering only; preserve the separate Anime strength/substyle. ':'')+list.map(influenceLine).join('; ')+'.');
+ lines.push(g.toUpperCase()+': '+(g===ANIME_GROUP?'Relative type mix within the overall Anime influence; no additional anime style. Rendering only. ':'')+list.map(influenceLine).join('; ')+'.');
  if(g===NH_SURREAL_GROUP)lines.push('The cinematic/surreal balance remains the overall creative balance. The selected interpretations determine how surrealism manifests, rather than automatically increasing structural impossibility.');
  if(g===NH_TYPE_GROUP)lines.push('The reciprocal World-to-Type / Type-to-World controls still set directional authority; these settings select which properties are eligible for transfer. Preserve readable exact text and identity; no unwanted motifs from filenames.');
  if(g==='Cultural fusion')lines.push('Blend selected cultures through material, setting, craft and original design coherently, not a collage of stereotypes. Specific cultures are not fictional allies or enemies by default. Avoid sacred or restricted motifs unless appropriate to explicit context.');
@@ -586,7 +590,8 @@ function expansion(){
  return lines.join('\n')
 }
 function configuration(){
- return {schema:'narrative-hallucinations',version:VERSION,values:clone(vals),locks:clone(locks),moods:clone(moodProfile()),expansion:clone(state)};
+ const expansion=clone(state);expansion.groups[ANIME_GROUP]=groupEnabled(ANIME_GROUP);expansion.animeUnified=true;
+ return {schema:'narrative-hallucinations',version:VERSION,values:clone(vals),locks:clone(locks),moods:clone(moodProfile()),expansion};
 }
 // Count the actual prompt in Unicode code points. Settings backups are data.
 function promptLength(text){return Array.from(text).length}
@@ -622,7 +627,7 @@ function refreshExportControls(){
  $('nhBackup').hidden=json;
 }
 function revisedBlock(){
- const base=materialSelection();
+ const base=hasAnimeTypes()?materialSelection().replace(/^Anime style: .*\n/m,''):materialSelection();
  return base.replace('ALPHA 2f — GENERATION-SPECIFIC SELECTION BLOCK','ALPHA 3.0 — GENERATION-SPECIFIC SELECTION BLOCK').replace(/^Aspect ratio: .*$/m,'Aspect ratio: '+currentRatio()).replace('All remaining variable parameters: RANDOM. Generate directly once essential inputs are present.',()=>expansion()+'\nAll remaining variable parameters: RANDOM. Generate directly once essential inputs are present.')
 }
 function compactSelection(){
@@ -684,8 +689,8 @@ function styleRules(v){
    'Cyberpunk anime':'Precise graphic light and technical rendering without imposing a futuristic setting.',
    'Manga ink':'Expressive ink contours, hatching and screentone-like texture.'
   };
-  lines.push('ANIME MODULE: Apply the selected strength and substyle to drawing, contour, shading, lighting and motion. At low strength retain subtle influence, at high strength make the selected language unmistakable. Resolve Independent RANDOM with one original coherent substyle. Preserve age, proportions, anatomy, equipment, grip, glyphs and palette. Avoid franchise copies, automatic chibi, extra characters, panels or cultural changes.');
-  if(substyle[v.animeStyle])lines.push(substyle[v.animeStyle]);
+  lines.push('ANIME MODULE: Apply the overall strength to drawing, contour, shading, lighting and motion. '+(hasAnimeTypes()?'Blend only the selected anime/comic types at their relative weights.':'Use the selected substyle; Independent RANDOM resolves one original compatible substyle.')+' Preserve age, proportions, anatomy, equipment, grip, glyphs and palette. Avoid franchise copies, automatic chibi, extra characters, panels or cultural changes.');
+  if(!hasAnimeTypes()&&substyle[v.animeStyle])lines.push(substyle[v.animeStyle]);
  }
  if(!lines.length)return '';
  if(lines.length>1)lines.push('Combine enabled treatments while respecting the selected palette, wardrobe, mood and body-local constraints.');
@@ -751,16 +756,17 @@ function output(){
  if(state.format==='JSON configuration')return JSON.stringify(configuration(),null,2);
  return imagePrompt(compilePrompt());
 }
-function compilePrompt(){
+function masterForExport(){return hasAnimeTypes()?MASTER.replace(/^ANIME STYLE: .*$/m,'ANIME STYLE: Use only the selected anime/comic type blend at its relative weights within overall Anime influence. Do not add a separate fallback or random anime style.'):MASTER}
+ function compilePrompt(){
  if(isLegacy())return materialSelection()+'\n\n'+MASTER;
  const locksText=state.language==='Accessible'?ACCESS_LOCKS:CORE_LOCKS;
  const contract=referenceContract(false);
  const selection=revisedBlock();
  if(state.format==='Selection only')return selectionExport();
- if(state.format==='Optimized master')return optimizedMaster(selection,contract)||('NARRATIVE HALLUCINATIONS — ALPHA 3.0 / CREATIVE CONVERGENCE\n'+contract+'\n'+CORE_LOCKS+'\n\n'+selection+'\n\n'+MASTER);
+ if(state.format==='Optimized master')return optimizedMaster(selection,contract)||('NARRATIVE HALLUCINATIONS — ALPHA 3.0 / CREATIVE CONVERGENCE\n'+contract+'\n'+CORE_LOCKS+'\n\n'+selection+'\n\n'+masterForExport());
  const preamble='NARRATIVE HALLUCINATIONS — ALPHA 3.0 / CREATIVE CONVERGENCE\nCreate one original unified image. Generate directly when essential inputs are available. Do not print settings or analysis in the art.\n'+contract+'\n'+locksText;
  if(state.format==='Full master'&&state.language==='Expert'){
- return preamble+'\n\n'+selection+'\n\n'+MASTER
+ return preamble+'\n\n'+selection+'\n\n'+masterForExport()
  }
  if(state.format==='Modular'){
  return ['MODULE 1 — IDENTITY AND ANATOMY (always include)\n'+preamble,'MODULE 2 — CREATIVE SELECTION, STYLE, CAMERA AND TYPOGRAPHY\n'+compactSelection(),'MODULE 3 — FINAL CHECK\nConfirm recognizability, anatomical laterality, roots, equipment contact, readable exact wording, visible required participants, coherent composition and aspect ratio. Do not show control labels. Produce only the image when possible.'].join('\n\n')
@@ -828,6 +834,9 @@ function normalizeConfig(raw){
   if(!d||d.group!==r.group||seen.has(d.id))continue;seen.add(d.id);
   ns.influences.push({...d,value:clamp(r.value),enabled:r.enabled!==false,locked:r.locked===true})
  }}
+ // Upgrade old independently enabled Anime catalog without dropping its selected types.
+ if(e.animeUnified!==true){const oldCatalog=e.groups?.[ANIME_GROUP]===true;if(oldCatalog&&ns.influences.some(r=>r.group===ANIME_GROUP&&r.enabled&&r.value>0))nv.anime='On';else if(nv.anime==='On'&&!oldCatalog)for(const r of ns.influences)if(r.group===ANIME_GROUP)r.enabled=false}
+ ns.groups[ANIME_GROUP]=nv.anime==='On';
  ns.ui=choice(e.ui,['Beginner','Expert'],ns.ui);ns.language=choice(e.language,['Accessible','Expert'],ns.language);ns.model=choice(e.model,models,ns.model);ns.format=choice(e.format,formats,ns.format);ns.reference=choice(e.reference,referenceModes,ns.reference);ns.fontMode=choice(e.fontMode,fontModes,ns.fontMode);
  if(Array.isArray(e.fonts))ns.fonts=e.fonts.slice(0,20).filter(f=>f&&fontRoles.includes(f.role)).map(f=>({label:textValue(f.label,120),role:f.role}));
  ns.era=choice(e.era,eras,ns.era);ns.eraMode=choice(e.eraMode,interpretations,ns.eraMode);ns.accuracy=Number.isFinite(e.accuracy)?clamp(e.accuracy):85;ns.eraLocked=e.eraLocked===true;
@@ -892,7 +901,7 @@ function renderInfluence(row){
  box.append(tick,label,slider,out,dice,lock,remove);return box
 }
 function renderGroup(g,openSet){
- const id='nhGroup'+Object.keys(NH_CATALOG).indexOf(g),ct=el('span',{class:'nh-count',id:id+'Count',text:groupCount(g)?groupCount(g)+' active':state.groups[g]?'On':'Off'});
+ const id='nhGroup'+Object.keys(NH_CATALOG).indexOf(g),ct=el('span',{class:'nh-count',id:id+'Count',text:groupCount(g)?groupCount(g)+' active':groupEnabled(g)?'On':'Off'});
  const det=el('details',{class:'nh-mod',id,open:openSet.has(id)},[el('summary',{},[document.createTextNode(g+' '),ct])]);
  const description={
  'Art movements':'Art movements and related methods shape composition and visual design; multiple traditions can coexist.',
@@ -901,26 +910,28 @@ function renderGroup(g,openSet){
  Fantasy:'Independent fantastical world influence; it does not have to violate physical reality.',
  'Science fiction':'Speculative technologies, worlds and genres independent of fantasy and surrealism.',
  'Cultural fusion':'Blend cultural traditions intentionally. The module does not determine nationality or faction alignment.',
- 'Anime and comics':'Anime influences control rendering within the Anime module’s selected strength; even 100% does not override the world, pose, story or other settings.',
+ 'Anime and comics':'One master switch controls all anime/comic types. Overall strength blends the selected types into the artwork; individual weights shape their mix only. Without added types, use the default style.',
  'Typography interpretation':'Select properties that transfer between font references and the world; reciprocal direction remains controlled by the original sliders.'
  }[g];
- const enabled=checkbox(id+'Enabled',state.groups[g],checked=>{state.groups[g]=checked;update()});
- const toggle=el('label',{},[enabled,document.createTextNode(' Enable module')]);
+ const enabled=g===ANIME_GROUP?null:checkbox(id+'Enabled',state.groups[g],checked=>{state.groups[g]=checked;update()});
+ const toggle=enabled?el('label',{},[enabled,document.createTextNode(' Enable module')]):null;
+ const redraw=()=>{if(g===ANIME_GROUP)render();else{renderExpansion();update()}};
  const groupRows=NH_CATALOG_ROWS.filter(r=>r.group===g);
  const content=el('div',{class:'nh-content'},[
  el('p',{class:'nh-help',text:description}),
- el('div',{class:'nh-row'},[toggle,info(g,description),btn('Randomize unlocked',()=>{groupRandom(g);renderExpansion();update()},'Randomize selected unlocked influences, or add one random influence if empty'),btn('Add random style',()=>{const available=groupRows.filter(r=>!state.influences.some(s=>s.id===r.id));if(available.length)addInfluence(pick(available),roll());renderExpansion();update()},'Add one unselected catalog influence')])
+ ...(g===ANIME_GROUP?animeLegacyRows:[]),
+ el('div',{class:'nh-row'},[...(toggle?[toggle]:[]),info(g,description),btn('Randomize unlocked',()=>{groupRandom(g);redraw()},'Randomize selected unlocked influences, or add one random influence if empty'),btn('Add random style',()=>{const available=groupRows.filter(r=>!state.influences.some(s=>s.id===r.id));if(available.length)addInfluence(pick(available),roll());redraw()},'Add one unselected catalog influence')])
  ]);
  const search=el('input',{type:'text',placeholder:'Search styles or subgenres…','aria-label':'Search '+g});
  const list=el('select',{'aria-label':'Choose '+g+' influence'});
  function populate(){const query=search.value.toLowerCase();list.replaceChildren();const rows=groupRows.filter(r=>[r.name,r.family,r.description].join(' ').toLowerCase().includes(query)&&!state.influences.some(s=>s.id===r.id));for(const family of [...new Set(rows.map(r=>r.family))]){let opt=el('optgroup',{label:family});for(const row of rows.filter(r=>r.family===family))opt.append(el('option',{value:row.id,text:row.name}));list.append(opt)}if(!rows.length)list.append(el('option',{value:'',text:'No matching unselected styles'}))}
  search.oninput=populate;populate();
- const add=btn('Add',()=>{if(list.value){addInfluence(catalog.get(list.value));renderExpansion();update()}},'Add selected influence with its own strength slider');
+ const add=btn('Add',()=>{if(list.value){addInfluence(catalog.get(list.value));redraw()}},'Add selected influence with its own strength slider');
  const custom=btn('Custom',()=>{const panel=$('custom'+id);panel.hidden=!panel.hidden},'Add an original custom influence');
  content.append(el('div',{class:'nh-catalog'},[search,list,add,custom]));
  const cname=el('input',{type:'text',placeholder:'Custom name','aria-label':'Custom influence name',maxLength:120});
  const desc=el('input',{type:'text',placeholder:'Describe visual effect','aria-label':'Custom visual effect',maxLength:300});
- const cpanel=el('div',{class:'nh-row',id:'custom'+id,hidden:true},[cname,desc,btn('Add custom',()=>{const name=cname.value.trim(),description=desc.value.trim();if(!name||!description){if(!name)cname.reportValidity();else desc.reportValidity();return}addInfluence({id:'custom:'+g+'/'+name.toLowerCase(),group:g,family:'Custom',name,description});renderExpansion();update()})]);desc.required=true;cname.required=true;content.append(cpanel);
+ const cpanel=el('div',{class:'nh-row',id:'custom'+id,hidden:true},[cname,desc,btn('Add custom',()=>{const name=cname.value.trim(),description=desc.value.trim();if(!name||!description){if(!name)cname.reportValidity();else desc.reportValidity();return}addInfluence({id:'custom:'+g+'/'+name.toLowerCase(),group:g,family:'Custom',name,description});redraw()})]);desc.required=true;cname.required=true;content.append(cpanel);
  for(const row of state.influences.filter(r=>r.group===g))content.append(renderInfluence(row));
  if(g===NH_TYPE_GROUP)content.append(renderFontRoles());
  det.append(content);return det
@@ -981,7 +992,7 @@ function renderFormat(openSet){
 // Keep each legacy panel's own event handlers and values while grouping it with the new modules.
 // Stable IDs keep old badges dismissed as new items are added. Bump the key for a fresh release.
 const releaseKey='nh.index.read.v1';
-const freshIds=new Set(['nhRandomPlacement','nhCenterAll','nhAreaComposition','nhAreaArt','nhDramaOn','nhSubjectOnly','nhMaterial','nhPreset','nhStudies','nhGallery','nhFinish','nhDrama','nhReflection','nhImage','nhGenesis','nhIntent','nhScene','nhFaithful','nhContinuity','nhIdentity','nhPhoto','nhGroup0','nhGroup1','nhGroup4','nhGroup6','nhTransformStyle',...NH_NEW_STYLES]);
+const freshIds=new Set(['nhGroup'+Object.keys(NH_CATALOG).indexOf(ANIME_GROUP),'nhRandomPlacement','nhCenterAll','nhAreaComposition','nhAreaArt','nhDramaOn','nhSubjectOnly','nhMaterial','nhPreset','nhStudies','nhGallery','nhFinish','nhDrama','nhReflection','nhImage','nhGenesis','nhIntent','nhScene','nhFaithful','nhContinuity','nhIdentity','nhPhoto','nhGroup0','nhGroup1','nhGroup4','nhGroup6','nhTransformStyle',...NH_NEW_STYLES]);
 function readIndexState(){
  try{
   const ids=JSON.parse(localStorage.getItem(releaseKey)||'[]');
@@ -1406,7 +1417,7 @@ const areas=[
  ['nhAreaPatriot','Cultural fusion, patriotism & factions','Homelands, cultural traditions, historical eras, relationships and squad scale'],
  ['nhAreaExport','Export, saved settings & help','Target model, prompt language, copy, download and share']
 ];
-let legacyPanels=new Map();
+let legacyPanels=new Map(),animeLegacyRows=[];
 // Re-rendering replaces DOM nodes and can make the browser clamp or re-anchor its scroll.
 // Restore the interacted control at the same viewport offset, or the previous scroll position
 // if the control no longer exists (for example, removing a style).
@@ -1566,8 +1577,9 @@ update=function(){
    isLegacy()?'Choose a 3.0 export to include the transformation.':
    target?'Using '+target+'. Other influences keep their strengths.':'Choose a medium or art style below to activate the transformation.';
  }
- const count=$('nhActiveCount');if(count)count.textContent=activeInfluences().length+' active influences';
- for(const[g,i]of Object.keys(NH_CATALOG).map((g,i)=>[g,i])){const n=$('nhGroup'+i+'Count');if(n)n.textContent=groupCount(g)?groupCount(g)+' active':state.groups[g]?'On':'Off'}
+ const fallbackRow=animeLegacyRows.find(row=>row.querySelector('input[id^=v_],select[id^=v_]')?.id==='v_animeStyle');if(fallbackRow)fallbackRow.hidden=hasAnimeTypes();
+  const count=$('nhActiveCount');if(count)count.textContent=activeInfluences().length+' active influences';
+ for(const[g,i]of Object.keys(NH_CATALOG).map((g,i)=>[g,i])){const n=$('nhGroup'+i+'Count');if(n)n.textContent=groupCount(g)?groupCount(g)+' active':groupEnabled(g)?'On':'Off'}
  const w=warnings(),v=$('nhValidation');if(v){v.hidden=!w.length;v.textContent=w.map(m=>'• '+m).join('\n')}
  refreshExportControls();
 };
@@ -1577,6 +1589,7 @@ render=function(){return preserveViewport(()=>{
  original.render();
  tagBasic();
  legacyPanels=new Map([...$('fields').children].map(section=>[section.querySelector('h2')?.textContent||'',section]));
+  animeLegacyRows=Array.from(legacyPanels.get('Optional styles')?.children||[]).filter(row=>['v_anime','v_animeStrength','v_animeStyle'].includes(row.querySelector('input[id^=v_],select[id^=v_]')?.id));
  renderExpansion(details);
  update();
 })};
@@ -1601,7 +1614,7 @@ $('all').onclick=()=>{
  if(d.focusOn)rollDirection('focus');
  if(d.paintOn)rollDirection('paint');
  if(d.drama)rollDrama();
- for(const d of defs)if(d[0]!=='ratio'||state.formatPreset==='Manual ratio')rand(d[0]);for(const g of Object.keys(state.groups))if(state.groups[g])groupRandom(g);if(vals.patriot==='On'&&!state.eraLocked&&state.era!==eras[0]){state.era=pick(eras.slice(2));state.eraMode=pick(interpretations);state.accuracy=roll()}if(!state.formatLocked&&state.formatPreset!=='Manual ratio'){state.formatPreset=pick(Object.keys(profiles));vals.ratio=profiles[state.formatPreset][0]}render()};
+ for(const d of defs)if(d[0]!=='ratio'||state.formatPreset==='Manual ratio')rand(d[0]);for(const g of Object.keys(state.groups))if(groupEnabled(g)&& (g!==ANIME_GROUP||state.influences.some(r=>r.group===g)))groupRandom(g);if(vals.patriot==='On'&&!state.eraLocked&&state.era!==eras[0]){state.era=pick(eras.slice(2));state.eraMode=pick(interpretations);state.accuracy=roll()}if(!state.formatLocked&&state.formatPreset!=='Manual ratio'){state.formatPreset=pick(Object.keys(profiles));vals.ratio=profiles[state.formatPreset][0]}render()};
 $('lock').onclick=()=>{for(const k of Object.keys(directionFields))state.direction.locked[k]=true;for(let k in locks)locks[k]=true;state.influences.forEach(r=>r.locked=true);state.eraLocked=true;state.formatLocked=true;render()};
 $('unlock').onclick=()=>{state.direction.locked={};for(let k in locks)locks[k]=false;state.influences.forEach(r=>r.locked=false);state.eraLocked=false;state.formatLocked=false;render()};
 $('reset').onclick=()=>{reset();render()};
@@ -1655,7 +1668,7 @@ function navigationEntries(includeCatalog=false){
   for(const group of area.querySelectorAll('details.nh-mod')){
    const i=Object.keys(NH_CATALOG).findIndex((_,n)=>group.id==='nhGroup'+n);
    const name=i>=0?Object.keys(NH_CATALOG)[i]:group.querySelector('summary')?.textContent?.trim();
-   if(name)add({id:group.id,name,area:title,context:i>=0?'Style module':'Section',kind:'module',toggleId:i>=0?group.id+'Enabled':null});
+   if(name)add({id:group.id,name,area:title,context:i>=0?'Style module':'Section',kind:'module',toggleId:i>=0&&Object.keys(NH_CATALOG)[i]!==ANIME_GROUP?group.id+'Enabled':null});
   }
   for(const label of area.querySelectorAll('label[for]')){
    const id=label.htmlFor,input=$(id);if(!input||input.closest('[hidden]'))continue;
