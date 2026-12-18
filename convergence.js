@@ -546,10 +546,11 @@ function imagePrompt(body){
  if(body.endsWith(PROMPT_FOOTER))body=body.slice(0,-PROMPT_FOOTER.length);
  if(state.scripture.enabled)body=body.replace('Render only the authorized EXACT display blocks or the one scene-relevant RANDOM title.', 'Render the approved Scripture, reference and translation together with the authorized EXACT display blocks or the one verse-inspired RANDOM title.');
  if(body.endsWith(PROMPT_FOOTER))body=body.slice(0,-PROMPT_FOOTER.length);
- const {cx,cy,tx,ty}=vals;
- const center=Number(cx)===50&&Number(cy)===50?' Center the subject directly on the intersection of the horizontal and vertical midlines, with equal space on opposite sides.':'';
- const edge=tx<10||tx>90||ty<15||ty>85?' At the typography anchor, move the wording inward only as far as necessary to keep every glyph visible.':'';
- const frame=`FRAME CHECK — If characters are present, place the visible center of the character or cast at X ${cx}% from the left and Y ${cy}% from the top of the full canvas.${center} Measure the body independently of equipment, reflections, scenery and text. Keep the typography at its own anchor. Adjust framing before rendering.${edge}`;
+ const [cx,cy,tx,ty]=anchorKeys.map(anchorTarget);
+ const random=anchorKeys.some(k=>anchorTarget(k)===null);
+ const center=cx===50&&cy===50?' Center the subject directly on the intersection of the horizontal and vertical midlines, with equal space on opposite sides.':'';
+ const edge=(tx!==null&&(tx<10||tx>90))||(ty!==null&&(ty<15||ty>85))?' At the typography anchor, move the wording inward only as far as necessary to keep every glyph visible.':'';
+ const frame=`FRAME CHECK — If characters are present, place the visible center of the character or cast at X ${anchorLabel('cx')} from the left and Y ${anchorLabel('cy')} from the top of the full canvas.${center} Measure the body independently of equipment, reflections, scenery and text. Keep the typography at its own anchor. Adjust framing before rendering.${edge}${random?' Resolve each Independent RANDOM axis independently once per generation before staging; retain fixed coordinates and avoid default centering.':''}${vals.anchorMode==='Center'?' Both character and typography target X/Y 50% / 50%; preserve readability and identity through layering.':''}`;
  const scopeCheck=isLegacy()?'':'FINAL INFLUENCE CHECK — Restore overridden controls locally. '+(vals.dystopia==='On'?'Dystopian On requires unmistakable visual evidence of oppression, deprivation, decay or instability, even with hope or bright art. ':'')+(state.scripture.enabled?'Render the entire approved quotation as well as title, reference and translation; reserve sufficient readable space. ':'')+'Do not print this check.\n';
  const suffix='\n\n'+themeRule()+verseRule()+scopeCheck+TURNAROUND_CHECK+'\n'+frame;
  return signedPrompt(body.endsWith(suffix)?body:body+suffix);
@@ -790,7 +791,7 @@ function warnings(){
  if(isLegacy()&&creativeRules().length)w.push('Choose a 3.0 export to include creative, material and expression controls.');
  if(state.reference===referenceModes[3])w.push('Environment-only is a fallback: character sheets attached to the image-generation request automatically require every distinct referenced character to appear.');
  if(vals.patriot==='On'&&!countryProfile().length)w.push('Patriotism is on but no homeland is selected. Specify the country or the image model will be instructed to ask.');
- if(state.reference!==referenceModes[3]&&(vals.distance<25||vals.cx<20||vals.cx>80||vals.cy<22||vals.cy>78)&&['Broadly extended','Elevated / lifted','Partially extended'].includes(vals.articulation))w.push('Close framing or an edge anchor may hide extended appendages. Consider moving the anchor inward or increasing camera distance.');
+ if(state.reference!==referenceModes[3]&&(vals.distance<25||(anchorTarget('cx')!==null&&(anchorTarget('cx')<20||anchorTarget('cx')>80))||(anchorTarget('cy')!==null&&(anchorTarget('cy')<22||anchorTarget('cy')>78)))&&['Broadly extended','Elevated / lifted','Partially extended'].includes(vals.articulation))w.push('Close framing or an edge anchor may hide extended appendages. Consider moving the anchor inward or increasing camera distance.');
  if(vals.density==='Dense'&&(vals.balance<=25||activeInfluences().length>7))w.push('Dense visuals plus many strong influences may compete. Try fewer or lower-weight influences if the output becomes cluttered.');
  if(vals.noir==='On'&&activeInfluences().some(r=>/Chromatic|Fauvism|Pop Art|Psychedelic/.test(r.name)))w.push('Strict/selective noir color takes priority over color-rich artistic influences.');
  if(state.formatPreset==='Custom ratio'&&(!Number.isInteger(state.ratioWidth)||!Number.isInteger(state.ratioHeight)||state.ratioWidth<1||state.ratioHeight<1))w.push('Choose positive integer custom ratio values.');
@@ -812,6 +813,7 @@ function normalizeConfig(raw){
   if((k==='country'||k==='exact')&&!value.length)value=clone(def);
   nv[k]=value;nl[k]=typeof raw.locks?.[k]==='boolean'?raw.locks[k]:!!locked;
  }
+ nv.anchorMode=choice(raw.values.anchorMode,['Manual','Random','Center'],'Manual');
  const ns=defaults(),e=raw.expansion||{};
  ns.theme=themeSettings(e.theme);
  ns.scripture=verseSettings(e.scripture);
@@ -979,7 +981,7 @@ function renderFormat(openSet){
 // Keep each legacy panel's own event handlers and values while grouping it with the new modules.
 // Stable IDs keep old badges dismissed as new items are added. Bump the key for a fresh release.
 const releaseKey='nh.index.read.v1';
-const freshIds=new Set(['nhAreaArt','nhDramaOn','nhSubjectOnly','nhMaterial','nhPreset','nhStudies','nhGallery','nhFinish','nhDrama','nhReflection','nhImage','nhGenesis','nhIntent','nhScene','nhFaithful','nhContinuity','nhIdentity','nhPhoto','nhGroup0','nhGroup1','nhGroup4','nhGroup6','nhTransformStyle',...NH_NEW_STYLES]);
+const freshIds=new Set(['nhRandomPlacement','nhCenterAll','nhAreaComposition','nhAreaArt','nhDramaOn','nhSubjectOnly','nhMaterial','nhPreset','nhStudies','nhGallery','nhFinish','nhDrama','nhReflection','nhImage','nhGenesis','nhIntent','nhScene','nhFaithful','nhContinuity','nhIdentity','nhPhoto','nhGroup0','nhGroup1','nhGroup4','nhGroup6','nhTransformStyle',...NH_NEW_STYLES]);
 function readIndexState(){
  try{
   const ids=JSON.parse(localStorage.getItem(releaseKey)||'[]');
@@ -1624,7 +1626,7 @@ for(const [id,help] of Object.entries({copy:'Copy the exact preview',save:'Downl
 $('nhRatioNote').textContent='The aspect ratio in Composition and camera applies when Manual ratio is selected. A social media preset or custom ratio takes priority.';
 
 /* Search and browse the live settings without changing prompt state. */
-const navAliases={nhPreset:'infernal romanticism cinematic epic realism',nhStudies:'grok japan iran heritage echoes let freedom ring visual density test comparison',nhGallery:'community gallery generation archive pin settings match share import export',nhDrama:'tragedy comedy expressions mask symbolism emotional contrast',nhReflection:'chrome true mirror material direction reflection fix repair mask angle calculator viewpoint',nhGenesis:'create from anything character creation random images references blank scratch inspiration evolution',nhTransformStyle:'craft material medium complete artistic style transformation',v_noir:'black white monochrome grayscale selective colour sin city',v_color:'noir monochrome selective color colour',v_dystopia:'dystopian dark oppressive',v_patriot:'patriotic nationalism country homeland flag',v_wardrobe:'prohibition vintage 1920s 1930s clothing',v_anime:'animation manga',v_castScale:'squad battlefield ensemble team',v_textmode:'exact random wording title display text',v_world:'world to type type to world font',nhPlatform:'aspect ratio instagram social media output canvas',nhExport:'prompt length optimized compact full master',nhReferences:'character sheet reference identity'};
+const navAliases={nhRandomPlacement:'random x y anchors position placement',nhCenterAll:'center all anchors x y midpoint exact 50',nhPreset:'infernal romanticism cinematic epic realism',nhStudies:'grok japan iran heritage echoes let freedom ring visual density test comparison',nhGallery:'community gallery generation archive pin settings match share import export',nhDrama:'tragedy comedy expressions mask symbolism emotional contrast',nhReflection:'chrome true mirror material direction reflection fix repair mask angle calculator viewpoint',nhGenesis:'create from anything character creation random images references blank scratch inspiration evolution',nhTransformStyle:'craft material medium complete artistic style transformation',v_noir:'black white monochrome grayscale selective colour sin city',v_color:'noir monochrome selective color colour',v_dystopia:'dystopian dark oppressive',v_patriot:'patriotic nationalism country homeland flag',v_wardrobe:'prohibition vintage 1920s 1930s clothing',v_anime:'animation manga',v_castScale:'squad battlefield ensemble team',v_textmode:'exact random wording title display text',v_world:'world to type type to world font',nhPlatform:'aspect ratio instagram social media output canvas',nhExport:'prompt length optimized compact full master',nhReferences:'character sheet reference identity'};
 let navigationPopup=null;
 const navNormalize=value=>String(value||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 function navSectionId(section){

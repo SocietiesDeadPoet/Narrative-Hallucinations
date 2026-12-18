@@ -162,6 +162,68 @@ for(const name of ['Creative convergence','Structural hallucination','Cinematic 
  assert.doesNotMatch(api.output(),/intersection of the horizontal and vertical midlines/);
  api.restore(original);
 }
+// Placement toggles leave manual coordinates and individual locks intact.
+{
+ const original=api.configuration();
+ run('reset();render();Object.assign(vals,{cx:50,cy:65,tx:82,ty:50});Object.assign(locks,{cx:true,cy:false,tx:false,ty:true});render()');
+ const base=api.configuration();
+ const setToggle=(id,checked)=>{const toggle=get(id);toggle.checked=checked;toggle.onchange({target:toggle})};
+ const coordinates=()=>run('anchorKeys.map(k=>vals[k]).join("/")');
+ assert.equal(coordinates(),'50/65/82/50');
+ assert.match(api.output(),/Character screen-space anchor X\/Y: 50% \/ 65%/);
+ assert.ok(!get('nhRandomPlacement').checked&&!get('nhCenterAll').checked);
+ setToggle('nhRandomPlacement',true);
+ assert.ok(get('nhRandomPlacement').checked&&!get('nhCenterAll').checked);
+ assert.ok(!get('v_cx').disabled&&get('v_cy').disabled&&get('v_tx').disabled&&!get('v_ty').disabled);
+ assert.equal(get('cDot').textContent,'Character · RANDOM Y');
+ assert.equal(get('tDot').textContent,'Type · RANDOM X');
+ assert.equal(coordinates(),'50/65/82/50');
+ run('locks.cx=false;locks.ty=false;render()');assert.equal(get('cDot').textContent,'Character + Type · RANDOM XY independently');assert.equal(get('tDot').hidden,true);
+ run('locks.cx=true;locks.ty=true;render()');
+ run('rand("cy");rand("tx")');assert.equal(coordinates(),'50/65/82/50');
+ for(const format of ['Optimized master','Full master','Model-adaptive','Modular','Selection only','Legacy Alpha 2f']){
+  api.state().format=format;
+  const prompt=api.output();
+  assert.match(prompt,/Character screen-space anchor X\/Y: 50% \/ Independent RANDOM/);
+  assert.match(prompt,/Typography screen-space anchor X\/Y: Independent RANDOM \/ 50%/);
+  assert.match(prompt,/Anchor placement mode: Random Placement/);
+  assert.match(prompt,/FRAME CHECK.*X 50% from the left and Y Independent RANDOM/);
+  assert.match(prompt,/Resolve each Independent RANDOM axis independently once per generation/);
+  assert.doesNotMatch(prompt,/intersection of the horizontal and vertical midlines/);
+  assert.equal(coordinates(),'50/65/82/50');
+  const parsed=run('parseSavedPrompt('+JSON.stringify(prompt)+')');
+  assert.equal(parsed.values.anchorMode,'Random');assert.equal(parsed.values.cx,50);assert.equal(parsed.values.ty,50);
+  assert.equal(parsed.anchorLocks.cx,true);assert.equal(parsed.anchorLocks.cy,false);
+  assert.equal(parsed.anchorLocks.tx,false);assert.equal(parsed.anchorLocks.ty,true);
+ }
+ const randomConfig=api.configuration();api.restore(randomConfig);
+ assert.ok(get('nhRandomPlacement').checked&&!get('nhCenterAll').checked);
+ setToggle('nhCenterAll',true);
+ assert.ok(get('nhCenterAll').checked&&!get('nhRandomPlacement').checked);
+ assert.ok(['cx','cy','tx','ty'].every(k=>get('v_'+k).disabled&&+get('v_'+k).value===50));
+ assert.equal(get('cDot').textContent,'Character + Type');assert.equal(get('tDot').hidden,true);
+ for(const format of ['Optimized master','Full master','Model-adaptive','Modular','Selection only','Legacy Alpha 2f']){
+  api.state().format=format;
+  const prompt=api.output();
+  assert.match(prompt,/Character screen-space anchor X\/Y: 50% \/ 50%/);
+  assert.match(prompt,/Typography screen-space anchor X\/Y: 50% \/ 50%/);
+  assert.match(prompt,/Anchor placement mode: Center All/);
+  assert.match(prompt,/FRAME CHECK.*X 50% from the left and Y 50%/);
+  assert.match(prompt,/intersection of the horizontal and vertical midlines/);
+  assert.doesNotMatch(prompt,/Resolve each Independent RANDOM axis independently/);
+ }
+ assert.equal(coordinates(),'50/65/82/50');
+ const centerConfig=api.configuration();api.restore(centerConfig);
+ assert.ok(get('nhCenterAll').checked);
+ setToggle('nhCenterAll',false);
+ assert.equal(coordinates(),'50/65/82/50');
+ assert.equal(JSON.stringify(api.configuration().locks),JSON.stringify(base.locks));
+ assert.ok(['cx','cy','tx','ty'].every(k=>!get('v_'+k).disabled));
+ assert.match(api.output(),/Typography screen-space anchor X\/Y: 82% \/ 50%/);
+ api.restore(original);
+}
+console.log('PASS: exact 50% manual, random unlocked axes, center-all override, mutual exclusion, preview, all exports, TXT migration, JSON persistence and manual restoration.');
+
 // Supplied character references take precedence even with an inherited environment-only setting.
 const priorReference=api.state().reference,priorFormat=api.state().format,priorLanguage=api.state().language,priorModel=api.state().model;
 api.state().reference='No character (environment / typography only)';

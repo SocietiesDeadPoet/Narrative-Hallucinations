@@ -1,5 +1,10 @@
 # Changelog
 
+## Alpha 3.0 — Placement modes
+
+- Add mutually exclusive Random Placement and Center All toggles for character and typography X/Y. Manual 50% remains exact center; Random Placement delegates each unlocked axis independently while locked axes stay fixed. Center All temporarily targets all four at 50%.
+- Preserve manual slider values and locks; restore them on switching off. JSON preserves the placement mode and underlying values; text imports restore effective coordinates and random-axis locks. Canvas preview distinguishes random axes from fixed targets.
+
 ## Alpha 3.0 — Independent Influence Scope
 
 - Scope all creative strengths to their own categories; remove global dominance wording and override precedence. Keep every selected value, random choice, interaction and active module intact at any influence strength.
