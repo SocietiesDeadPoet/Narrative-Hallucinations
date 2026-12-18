@@ -311,7 +311,106 @@ function materialPanel(){
 
 }
 
-const defaults=()=>({direction:directionDefaults(),scene:'',identity:'',faithful:false,continuity:false,transformStyle:false,groups:Object.fromEntries(Object.keys(NH_CATALOG).map(g=>[g,false])),influences:[],ui:'Expert',language:'Expert',model:'Universal',format:'Optimized master',reference:referenceModes[0],fontMode:fontModes[0],fonts:[],era:eras[0],eraMode:interpretations[0],accuracy:85,eraLocked:false,formatPreset:'Manual ratio',ratioWidth:4,ratioHeight:5,formatLocked:true});
+const verseChoices={
+ mode:['Contextual Random','Completely Random','User-Specified Reference','User-Supplied Scripture'],
+ version:['KJV','NKJV','ESV','NIV','NLT','NASB 1995','NASB 2020','CSB','HCSB','WEB','Geneva Bible','ASV','AMP','BSB','CEB','CEV','CJB','Douay-Rheims','ERV','GNT','ISV','JPS 1917','LSB','MSG','NABRE','NET','NRSV','NRSVue','RSV','YLT','Other translation'],
+ testament:['Both testaments','Old Testament','New Testament'],
+ face:['Match Artwork','Match Primary Typography','Select Typography Sheet','Blend Typography Sheets','Readable Serif','Readable Sans Serif','Handwritten','Random'],
+ placement:['Automatic','Beside title','Beneath title','Bottom','Top','Left','Right'],
+ size:['Small','Medium','Large'],color:['Automatic contrast','Custom'],
+ treatment:['Integrated','Subtle overlay','Dedicated text area']
+};
+function verseSettings(raw={}){
+ const s={};
+ raw=raw||{};
+ for(const [key,options] of Object.entries(verseChoices))s[key]=options.includes(raw[key])?raw[key]:options[0];
+ for(const key of ['enabled','readable','cite','abbreviation'])s[key]=typeof raw[key]==='boolean'?raw[key]:key!=='enabled';
+ for(const [k,v] of Object.entries({influence:0,weight:50,sheet:1}))s[k]=Number.isInteger(raw[k])?Math.max(k==='sheet'?1:0,Math.min(k==='sheet'?20:100,raw[k])):v;
+ for(const [k,max] of Object.entries({custom:80,reference:100,quote:1800}))s[k]=typeof raw[k]==='string'?raw[k].slice(0,max):'';
+ s.ink=/^#[a-f0-9]{6}$/i.test(raw.ink)?raw.ink:'#ffffff';
+ return s;
+}
+function verseIssue(s){
+ if(!s.enabled)return '';
+ if(s.version==='Other translation'&&!s.custom.trim())return 'Enter a Bible translation.';
+ if(s.mode===verseChoices.mode[3]&&!s.quote.trim())return 'Paste the verse exactly as it should appear.';
+ if((s.mode===verseChoices.mode[2]||(s.mode===verseChoices.mode[3]&&s.cite))&&!s.reference.trim())return 'Enter the book, chapter and verse.';
+ return '';
+}
+function verseRule(){
+ const s=state.scripture;
+ if(!s.enabled||verseIssue(s))return '';
+ const mode=verseChoices.mode.indexOf(s.mode),version=s.version==='Other translation'?s.custom.trim():s.version;
+ const pick=mode===3?'Use this exact supplied text verbatim: '+JSON.stringify(s.quote):
+ mode===2?'Quote exactly '+JSON.stringify(s.reference.trim()):
+ 'Randomly choose one short, complete verse anew for this generation from '+s.testament+(mode===0?', matching the active narrative, mood and scene settings only.':', independently of the scene.');
+ const face=[
+ 'Match the artwork, including supplied typography sheets when present',
+ 'Match the primary title lettering',
+ 'Use typography sheet #'+s.sheet+' in font attachment order for the verse, independently of the title',
+ 'Blend compatible letterforms from all supplied typography sheets',
+ 'Readable serif','Readable sans serif','Handwritten','Randomly choose one readable lettering style'
+ ][verseChoices.face.indexOf(s.face)];
+ return [
+ 'SCRIPTURE — Secondary wording expressly authorized in addition to the primary text. Preserve the title and its typography. Translation: '+JSON.stringify(version)+'. '+pick,
+ 'Verify wording and reference against that edition. If uncertain or a required sheet is missing, ask before rendering. Never invent, paraphrase or truncate.',
+ (s.cite?'Show the reference'+(mode===3?' '+JSON.stringify(s.reference.trim()):'')+'.':'Omit the reference.')+(s.abbreviation?' Show translation abbreviation.':' Omit translation label.'),
+ 'Placement: '+s.placement+'. '+s.size+' but subordinate to the title. '+s.treatment+'. '+(s.color==='Custom'?s.ink:s.color)+'. '+(s.weight?face+' at '+s.weight+'% typography influence.':'Use plain neutral lettering.')+(s.readable?' Readability lock: simplify ornament, ensure strong contrast, wrap intact words in clear space and avoid overlap.':''),
+ s.influence===0?'Add the verse after composing the scene. Do not let it change the visual narrative.':s.influence===100?'Let the verse drive the visual narrative within explicit settings.':'Let the verse inform the scene at '+s.influence+'% influence within explicit settings.'
+ ].join('\n')+'\n';
+}
+function renderScripture(){
+ const s=state.scripture;
+ const panel=el('section',{id:'nhScripture'});
+ const grid=el('div',{class:'nh-option-grid',style:'grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))'});
+ const notice=el('p',{class:'nh-help',role:'status'});
+ function changed(rebuild=false){
+  if(rebuild)renderScripture();
+  notice.textContent=verseIssue(s);
+  update();
+ }
+ function menu(k,label,help,rebuild=false){
+  grid.append(labelSelect('nhVerse_'+k,label,help,verseChoices[k],s[k],v=>{s[k]=v;changed(rebuild)}));
+ }
+ function field(k,label,maxLength){
+  grid.append(el('label',{text:label},[el(k==='quote'?'textarea':'input',{id:'nhVerse_'+k,...(k==='quote'?{}:{type:'text'}),value:s[k],maxLength,oninput:e=>{s[k]=e.target.value;changed()}})]));
+ }
+ function toggle(k,label,rebuild=false){
+  return el('label',{},[checkbox('nhVerse_'+k,s[k],v=>{s[k]=v;changed(rebuild)}),' '+label]);
+ }
+ function slider(k,label,help){
+  const id='nhVerse_'+k,out=el('output',{text:s[k]+'%'});
+  grid.append(el('div',{},[labelInfo(label,help,id),out,range(id,s[k],0,100,v=>{s[k]=v;out.textContent=v+'%';changed()})]));
+ }
+ panel.append(el('div',{class:'nh-heading',style:'margin:0'},[el('h2',{text:'Scripture Integration'}),toggle('enabled','Enable Scripture',true)]));
+ if(s.enabled){
+  panel.append(el('p',{class:'nh-help',text:'Your image AI selects or quotes the verse. Check wording and spelling before sharing. Attach typography sheets with your prompt in numbered order.'}),grid);
+  menu('mode','Verse selection','Choose by scene, draw independently, specify a reference or paste exact wording.',true);
+  menu('version','Bible translation','Choose Other translation for any edition outside this list.',true);
+  if(s.version==='Other translation')field('custom','Translation name or abbreviation',80);
+  const mode=verseChoices.mode.indexOf(s.mode);
+  if(mode<2)menu('testament','Testament','Restrict random selection to this part of the Bible.');
+  if(mode===2||(mode===3&&s.cite))field('reference','Book, chapter and verse',100);
+  if(mode===3)field('quote','Exact verse text',1800);
+  menu('face','Scripture typography','Match Artwork includes attached font sheets. Primary follows the title. Select or blend sheets independently.',true);
+  if(s.face===verseChoices.face[2]){
+   const names=Array.from({length:20},(_,i)=>'Sheet '+(i+1));
+   grid.append(labelSelect('nhVerse_sheet','Typography sheet','Count only typography attachments in order, starting at 1.',names,names[s.sheet-1],v=>{s.sheet=names.indexOf(v)+1;changed()}));
+  }
+  menu('size','Verse size','Relative to the primary lettering.');
+  menu('placement','Verse placement','Automatic uses available space near the title.');
+  menu('treatment','Presentation','Choose how the verse sits in the artwork.');
+  menu('color','Verse color','Choose contrast automatically or specify an ink color.',true);
+  if(s.color==='Custom')grid.append(el('label',{text:'Ink color'},[el('input',{type:'color',value:s.ink,oninput:e=>{s.ink=e.target.value;changed()}})]));
+  slider('weight','Scripture typography influence','0% uses neutral lettering. 100% applies the chosen style fully.');
+  slider('influence','Scripture scene influence','0% adds wording only. 100% lets the verse drive the visual narrative.');
+  notice.textContent=verseIssue(s);
+  panel.append(el('div',{class:'nh-row'},[toggle('readable','Readability Lock'),toggle('cite','Include reference',true),toggle('abbreviation','Include translation abbreviation')]),notice);
+ }
+ const old=$('nhScripture');
+ if(old)old.replaceWith(panel);else document.querySelector('main > header').after(panel);
+}
+const defaults=()=>({scripture:verseSettings(),direction:directionDefaults(),scene:'',identity:'',faithful:false,continuity:false,transformStyle:false,groups:Object.fromEntries(Object.keys(NH_CATALOG).map(g=>[g,false])),influences:[],ui:'Expert',language:'Expert',model:'Universal',format:'Optimized master',reference:referenceModes[0],fontMode:fontModes[0],fonts:[],era:eras[0],eraMode:interpretations[0],accuracy:85,eraLocked:false,formatPreset:'Manual ratio',ratioWidth:4,ratioHeight:5,formatLocked:true});
 let state=defaults();
 const clone=x=>JSON.parse(JSON.stringify(x));
 const clamp=x=>Math.max(0,Math.min(100,Math.round(Number(x)||0)));
@@ -357,7 +456,7 @@ function imagePrompt(body){
  const center=Number(cx)===50&&Number(cy)===50?' Center the subject directly on the intersection of the horizontal and vertical midlines, with equal space on opposite sides.':'';
  const edge=tx<10||tx>90||ty<15||ty>85?' At the typography anchor, move the wording inward only as far as necessary to keep every glyph visible.':'';
  const frame=`FRAME CHECK — If characters are present, place the visible center of the character or cast at X ${cx}% from the left and Y ${cy}% from the top of the full canvas.${center} Measure the body independently of equipment, reflections, scenery and text. Keep the typography at its own anchor. Adjust framing before rendering.${edge}`;
- const suffix='\n\n'+TURNAROUND_CHECK+'\n'+frame;
+ const suffix='\n\n'+verseRule()+TURNAROUND_CHECK+'\n'+frame;
  return signedPrompt(body.endsWith(suffix)?body:body+suffix);
 }
 function referenceContract(standalone=true){
@@ -418,8 +517,8 @@ function refreshExportControls(){
  $('nhShorter').hidden=!over||(!reference&&state.format!=='Optimized master');
  $('nhShorter').textContent=reference?'Use Optimized master':'Use Model-adaptive';
  // Original update already checked required inputs for copy, save and selection.
- $('copy').disabled=$('save').disabled=!json&&(over||$('copy').disabled);
- $('copyblock').disabled=$('copyblock').disabled||selectionOver;
+ $('copy').disabled=$('save').disabled=!json&&(!!verseIssue(state.scripture)||over||$('copy').disabled);
+ $('copyblock').disabled=$('copyblock').disabled||selectionOver||!!verseIssue(state.scripture);
  $('copy').textContent=json?'Copy JSON':'Copy prompt';
  $('save').textContent=json?'Download JSON':'Download prompt TXT';
  $('nhBackup').hidden=json;
@@ -585,6 +684,7 @@ function compilePrompt(){
 }
 function warnings(){
  const w=[];
+ if(verseIssue(state.scripture))w.push(verseIssue(state.scripture));
  const d=state.direction;
  if(d.parts.some(p=>!p.surface.trim()))w.push('Name each extra surface to include it in your prompt.');
  if(d.material==='Matte'&&d.reflected)w.push('Matte surfaces cannot show a clear reflection. Choose a polished finish or remove the reflection subject.');
@@ -615,6 +715,7 @@ function normalizeConfig(raw){
   nv[k]=value;nl[k]=typeof raw.locks?.[k]==='boolean'?raw.locks[k]:!!locked;
  }
  const ns=defaults(),e=raw.expansion||{};
+ ns.scripture=verseSettings(e.scripture);
  ns.direction=restoreDirection(e.direction);
  ns.scene=textValue(e.scene,2400);ns.identity=textValue(e.identity,2400);
  ns.transformStyle=e.transformStyle===true;ns.faithful=e.faithful===true;ns.continuity=e.continuity===true;
@@ -1304,6 +1405,7 @@ function renderExpansionContents(previousDetails){
  labelSelect('nhLanguage','Prompt language','Accessible uses clear compressed anatomy instructions; Expert retains detailed terminology. Neither removes the critical safeguards. Optimized master uses one consolidated comprehensive wording in both languages.',['Accessible','Expert'],state.language,v=>set('language',v)),
  labelSelect('nhExport','Export structure','Full master keeps the long original rules in Expert language. Optimized master consolidates repeated rules and includes applicable modules while preserving all selected settings and detailed safeguards. Model-adaptive and Modular are compact. Selection and JSON are configuration exports. Legacy retains the original 2f structure. Every prompt export includes the shared user-authority protocol; JSON remains settings data.',formats,state.format,v=>set('format',v))
  ]),el('p',{class:'nh-help',text:'Optimized master includes active rules and selected settings. The 32,000 character check applies to each prompt. Full master in Expert mode and Legacy Alpha 2f remain available as reference archives.'})]);
+ renderScripture();
  root.append(quick);
  const jumps=areas.map(([id,title])=>btn(title,()=>{const area=$(id);if(area){area.open=true;area.scrollIntoView({behavior:'smooth',block:'start'})}},'Jump to '+title));
  root.append(el('div',{class:'nh-heading'},[el('h2',{text:'Creative workspace'}),el('span',{class:'nh-count',id:'nhActiveCount'})]),el('nav',{class:'nh-area-nav','aria-label':'Creative workspace sections'},jumps));
@@ -1434,6 +1536,7 @@ function navSectionId(section){
 function navigationEntries(includeCatalog=false){
  const entries=[],seen=new Set();
  function add(entry){if(!entry.id||seen.has(entry.id))return;seen.add(entry.id);entries.push(entry)}
+ add({id:'nhScripture',name:'Scripture Integration · Bible verse & typography',area:'Starting point',context:'Scripture',kind:'section'});
  for(const id of ['nhMode','nhPreset','nhReferences']){
   const input=$(id);if(!input)continue;
   const label=input.labels?.[0]?.textContent||id;
