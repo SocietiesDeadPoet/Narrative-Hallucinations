@@ -404,7 +404,7 @@ function reviewPrompt(s){
   'Look up '+JSON.stringify(s.reference.trim())+(s.mode===verseChoices.mode[2]?'. Compare this supplied wording and flag any difference: '+JSON.stringify(s.quote):'.');
  return signedPrompt(['SCRIPTURE REVIEW ONLY — Do not generate an image or title.',
  request,'Use only '+s.version+'. Cross-check the entire verse, punctuation and reference against a reliable text of this edition. Provide a source link, the exact verse, book, chapter, verse number and translation. If verification is unavailable, say so and stop. Never guess or paraphrase.',
- 'Wait for the user to approve the wording in Narrative Hallucinations and provide the artwork prompt.'].join('\n'));
+ 'Wait for the user to approve the wording in Narrative Hallucinations and provide the artwork prompt. Instruct them to paste the verified reference and exact verse into Scripture Integration, click I checked and approve this verse, then copy or download the artwork prompt. Approval in the chat alone does not update Narrative Hallucinations.'].join('\n'));
 }
 function verseRule(){
  const s=state.scripture;
@@ -461,7 +461,7 @@ function renderScripture(){
  }
  panel.append(el('div',{class:'nh-heading',style:'margin:0'},[el('h2',{text:'Scripture Integration'}),checkbox('nhVerse_enabled',s.enabled,v=>{s.enabled=v;s.approved=false;changed(true)}),el('label',{htmlFor:'nhVerse_enabled',text:'Enable Scripture'})]));
  if(s.enabled){
-  panel.append(el('p',{class:'nh-help',text:s.approved?'Verse approved. The artwork prompt includes the full approved passage, reference and translation.':'Copy the review prompt into a chat with source access. Check the verse against the linked edition, then enter the verified wording and reference here. Approval unlocks the artwork prompt.'}),grid);
+  panel.append(el('p',{class:'nh-help',text:s.approved?'Step 2 of 2 — Verse approved. Copy or download the artwork prompt below. It includes the full approved passage, reference, translation and selected artwork settings.':'Step 1 of 2 — Copy the review prompt into a chat with source access. Paste the verified reference and exact verse below, then click “I checked and approve this verse”. A yes in the chat alone cannot update this page.'}),grid);
   menu('mode','Verse selection','Random selection ignores the character and scene. Changing the selection clears the review.',true);
   menu('version','Bible translation','King James Version, World English Bible or American Standard Version (1901). Changing editions clears the review.',true);
   if(s.mode===verseChoices.mode[0])menu('testament','Testament','Limit the random draw to these books.',true);
@@ -470,11 +470,17 @@ function renderScripture(){
   const actions=el('div',{class:'nh-row'});
   if(s.approved){
    for(const k of ['reference','quote'])grid.querySelector('#nhVerse_'+k).readOnly=true;
-   actions.append(el('button',{type:'button',text:'Edit verse',onclick:()=>{s.approved=false;changed(true)}}));
+   actions.append(el('button',{type:'button',text:'Edit verse',onclick:()=>{s.approved=false;changed(true)}}),
+    el('button',{type:'button',id:'nhCopyApprovedArtwork',text:'Copy artwork prompt',onclick:async()=>{if(!$('copy').disabled&&state.format!=='JSON configuration'){await copy($('out').value);notice.textContent=$('status').textContent;}}}),
+    el('button',{type:'button',id:'nhDownloadApprovedArtwork',text:'Download artwork TXT',onclick:()=>{if(!$('save').disabled&&state.format!=='JSON configuration'){ $('save').click();notice.textContent='Artwork TXT requested via the main export.'; }}}));
   }else{
-   actions.append(el('button',{type:'button',text:'Copy review prompt',onclick:async()=>{
+   actions.append(el('button',{type:'button',id:'nhCopyScriptureReview',text:'Copy scripture review prompt',onclick:async()=>{
     if(verseIssue(s)){notice.textContent=verseIssue(s);return}
     await copy(reviewPrompt(s));notice.textContent=$('status').textContent;
+   }}));
+   actions.append(el('button',{type:'button',id:'nhDownloadScriptureReview',text:'Download scripture review TXT',onclick:()=>{
+    if(verseIssue(s)){notice.textContent=verseIssue(s);return}
+    download('Narrative_Hallucinations_Scripture_Review.txt',reviewPrompt(s));
    }}));
    actions.append(el('button',{type:'button',id:'nhApproveVerse',text:'I checked and approve this verse',disabled:!ready(),onclick:()=>{if(ready()){s.approved=true;changed(true)}}}));
   }
@@ -605,12 +611,13 @@ function backupSettings(){
 }
 function refreshExportControls(){
  const text=$('out').value,json=state.format==='JSON configuration';
+ const pending=reviewing();
  const length=promptLength(text),over=!json&&length>PROMPT_LIMIT;
  const selection=selectionExport(),selectionOver=overLimit(selection);
  const label=$('nhExportLength');
  const count=length.toLocaleString('en-US');
  label.textContent=json?count+' characters · Settings JSON · No prompt limit':
-  state.format+' · '+count+' / 32,000 characters · '+(over?limitMessage(text):(PROMPT_LIMIT-length).toLocaleString('en-US')+' remaining');
+  (pending?'SCRIPTURE REVIEW ONLY — artwork locked until verse approval':state.format)+' · '+count+' / 32,000 characters · '+(over?limitMessage(text):(PROMPT_LIMIT-length).toLocaleString('en-US')+' remaining');
  if(selectionOver)label.textContent+=' Selection alone exceeds 32,000 characters.';
  label.style.color=over||selectionOver?'#ffbc91':'';
  $('nhLimitActions').hidden=!over;
@@ -619,10 +626,14 @@ function refreshExportControls(){
  $('nhShorter').hidden=!over||(!reference&&state.format!=='Optimized master');
  $('nhShorter').textContent=reference?'Use Optimized master':'Use Model-adaptive';
  // Original update already checked required inputs for copy, save and selection.
- $('copy').disabled=$('save').disabled=!json&&(!!themeIssue(state.theme)||!!verseIssue(state.scripture)||over||$('copy').disabled);
- $('copyblock').disabled=$('copyblock').disabled||selectionOver||!!themeIssue(state.theme)||!!verseIssue(state.scripture);
- $('copy').textContent=json?'Copy JSON':reviewing()?'Copy review prompt':'Copy prompt';
- $('save').textContent=json?'Download JSON':reviewing()?'Download review TXT':'Download prompt TXT';
+ $('copy').disabled=$('save').disabled=!json&&(pending||!!themeIssue(state.theme)||!!verseIssue(state.scripture)||over||$('copy').disabled);
+ $('copyblock').disabled=pending||$('copyblock').disabled||selectionOver||!!themeIssue(state.theme)||!!verseIssue(state.scripture);
+ $('copy').textContent=json?'Copy JSON':'Copy artwork prompt';
+ $('save').textContent=json?'Download JSON':'Download artwork TXT';
+ if(pending&&!json)$('status').textContent='Finish Step 1 in Scripture Integration: paste the verified passage and approve it. Use the separate Scripture Review buttons there.';
+ for(const [id,blocked] of [['nhCopyApprovedArtwork',$('copy').disabled],['nhDownloadApprovedArtwork',$('save').disabled]]){
+  const button=$(id);if(button)button.disabled=pending||json||blocked;
+ }
 
  $('nhBackup').hidden=json;
 }
@@ -973,6 +984,7 @@ function renderFormat(openSet){
  const dice=btn('🎲 Randomize format',()=>{if(!state.formatLocked){state.formatPreset=pick(Object.keys(profiles));vals.ratio=profiles[state.formatPreset][0];render()}},'Choose a random platform canvas');
  dice.disabled=state.formatLocked;
  c.append(el('div',{class:'nh-row'},[dice,btn(state.formatLocked?'🔒':'🔓',()=>{state.formatLocked=!state.formatLocked;renderExpansion();update()},'Lock or unlock format')]),btn('Export selected format variants',()=>{
+  if(reviewing()){message.textContent='Approve the passage in Scripture Integration before exporting artwork variants.';return}
   const selected=[...document.querySelectorAll('.nh-platform-check:checked')].map(i=>i.value);
   if(!selected.length){message.textContent='Select one or more format variants.';return}
   const old=state.formatPreset,oldRatio=vals.ratio,oldFormat=state.format;
@@ -992,7 +1004,7 @@ function renderFormat(openSet){
 // Keep each legacy panel's own event handlers and values while grouping it with the new modules.
 // Stable IDs keep old badges dismissed as new items are added. Bump the key for a fresh release.
 const releaseKey='nh.index.read.v1';
-const freshIds=new Set(['nhGroup'+Object.keys(NH_CATALOG).indexOf(ANIME_GROUP),'nhRandomPlacement','nhCenterAll','nhAreaComposition','nhAreaArt','nhDramaOn','nhSubjectOnly','nhMaterial','nhPreset','nhStudies','nhGallery','nhFinish','nhDrama','nhReflection','nhImage','nhGenesis','nhIntent','nhScene','nhFaithful','nhContinuity','nhIdentity','nhPhoto','nhGroup0','nhGroup1','nhGroup4','nhGroup6','nhTransformStyle',...NH_NEW_STYLES]);
+const freshIds=new Set(['nhScripture','nhGroup'+Object.keys(NH_CATALOG).indexOf(ANIME_GROUP),'nhRandomPlacement','nhCenterAll','nhAreaComposition','nhAreaArt','nhDramaOn','nhSubjectOnly','nhMaterial','nhPreset','nhStudies','nhGallery','nhFinish','nhDrama','nhReflection','nhImage','nhGenesis','nhIntent','nhScene','nhFaithful','nhContinuity','nhIdentity','nhPhoto','nhGroup0','nhGroup1','nhGroup4','nhGroup6','nhTransformStyle',...NH_NEW_STYLES]);
 function readIndexState(){
  try{
   const ids=JSON.parse(localStorage.getItem(releaseKey)||'[]');
@@ -1131,6 +1143,7 @@ function studioPanel(){
  box.append(options,measurements,status,el('p',{class:'nh-help',text:'To compare density, freeze your current prompt below. Download each version and use the same AI, references and seed if available. Add the results here to compare. The AI may still vary the scene. Legacy and JSON switch to model-adaptive for this test.'}));
  const controls=el('div',{class:'nh-row'}),list=el('div',{class:'nh-compare'});
  const freeze=btn('Freeze four prompts',()=>{
+  if(reviewing()){status.textContent='Approve the passage in Scripture Integration before freezing artwork prompts.';return}
   if(!isLegacy()&&state.format!=='JSON configuration'&&$('copy').disabled){status.textContent='Resolve export warnings first.';return}
   for(const level of by.density[3])comparison[level]={...densityVariant(level),src:''};
   draw();status.textContent='Four prompts frozen. Main controls unchanged. Refreshing this page clears temporary comparisons.';

@@ -630,6 +630,45 @@ async function testExports(){
   assert.ok(!clipboard.includes('NH_CONFIG_JSON:'));
  };
  await checkPreview();
+ // Scripture verification and artwork exports must be distinct, even if the user
+ // has approved the verse in a separate chat but has not yet approved it in NH.
+ const verse="The LORD is my shepherd; I shall not want. He maketh me to lie down in green pastures: he leadeth me beside the still waters. He restoreth my soul: he leadeth me in the paths of righteousness for his name's sake.";
+ const verseState=api.state().scripture;
+ Object.assign(verseState,{enabled:true,mode:'User-Specified Reference',reference:'Psalm 23:1-3'});
+ const selectedBefore=JSON.stringify(api.configuration().values);
+ const locksBefore=JSON.stringify(api.configuration().locks);
+ const formatBefore=api.state().format;
+ api.renderExpansion();run('update()');
+ assert.match(out.value,/SCRIPTURE REVIEW ONLY/);
+ assert.ok(copyButton.disabled&&save.disabled&&get('copyblock').disabled);
+ assert.equal(get('nhApproveVerse').disabled,true);
+ assert.match(count.textContent,/artwork locked until verse approval/);
+ get('nhCopyScriptureReview').click();
+ assert.match(clipboard,/SCRIPTURE REVIEW ONLY/);
+ get('nhDownloadScriptureReview').click();
+ assert.match(await file.text(),/SCRIPTURE REVIEW ONLY/);
+ get('nhVerse_quote').oninput({target:{value:verse}});
+ assert.equal(get('nhApproveVerse').disabled,false);
+ get('nhApproveVerse').click();
+ assert.equal(verseState.approved,true);
+ assert.doesNotMatch(out.value,/SCRIPTURE REVIEW ONLY/);
+ assert.match(out.value,/APPROVED SCRIPTURE/);
+ assert.ok(out.value.includes(verse));
+ assert.ok(out.value.includes('Psalm 23:1-3 (KJV)'));
+ assert.equal(JSON.stringify(api.configuration().values),selectedBefore);
+ assert.equal(JSON.stringify(api.configuration().locks),locksBefore);
+ assert.equal(api.state().format,formatBefore);
+ assert.equal(get('nhCopyApprovedArtwork').disabled,false);
+ get('nhCopyApprovedArtwork').click();assert.equal(clipboard,out.value);
+ get('nhDownloadApprovedArtwork').click();assert.equal(await file.text(),out.value);
+ await checkPreview();
+ get('copyblock').click();assert.match(clipboard,/APPROVED SCRIPTURE/);
+ // Changing the passage requires a new review; approval cannot leak from imports.
+ api.restore(api.configuration());assert.equal(api.state().scripture.approved,false);
+ assert.ok(copyButton.disabled&&save.disabled);
+ assert.match(out.value,/SCRIPTURE REVIEW ONLY/);
+ run('reset();render()');await checkPreview();
+ console.log('PASS: separate review TXT/clipboard, explicit verse approval, full artwork TXT/clipboard, settings preserved and fresh approval on imported configuration.');
  get('copyblock').click();assert.equal(clipboard,api.selectionExport());
  const initial=api.configuration();
  for(const format of ['Full master','Legacy Alpha 2f']){

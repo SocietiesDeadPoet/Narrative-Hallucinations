@@ -1,5 +1,11 @@
 # Changelog
 
+## Alpha 3.0 — Scripture review and artwork export
+
+- Separate scripture review copy/download from artwork exports. Review TXT has a distinct filename; artwork export remains locked until the verified passage is approved in NH.
+- Add direct artwork copy/download actions next to the approved verse and clear stage instructions. Preserve the selected creative settings, locks and export format.
+- Prevent unapproved scripture reviews from being exported as platform variants or density-study artwork.
+
 ## Alpha 3.0 — Consolidated Anime and Comics
 
 - Group the single Anime master switch, overall rendering influence and type controls in one section. Eliminate independent catalog enable/disable state; selected anime and comic types all obey the master switch.
