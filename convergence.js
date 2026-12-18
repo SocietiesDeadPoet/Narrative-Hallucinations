@@ -386,8 +386,7 @@ function verseSettings(raw={}){
  for(const [k,v] of Object.entries({weight:50,sheet:1}))s[k]=Number.isInteger(raw[k])?Math.max(k==='sheet'?1:0,Math.min(k==='sheet'?20:100,raw[k])):v;
  const allowed=!raw.version||verseChoices.version.includes(raw.version);
  for(const [k,max] of Object.entries({reference:100,quote:1800}))s[k]=allowed&&typeof raw[k]==='string'?raw[k].slice(0,max):'';
- // Approval belongs to the current review, never a saved or shared configuration.
- s.approved=false;
+ // Verse approval takes place in the AI conversation; saved configurations contain only inputs.
  s.ink=/^#[a-f0-9]{6}$/i.test(raw.ink)?raw.ink:'#ffffff';
  return s;
 }
@@ -397,18 +396,17 @@ function verseIssue(s){
  if(s.mode===verseChoices.mode[2]&&!s.quote.trim())return 'Paste the verse to cross-check.';
  return '';
 }
-function reviewing(){return state.scripture.enabled&&!state.scripture.approved}
-function reviewPrompt(s){
+function scriptureReviewRule(s){
  const request=s.mode===verseChoices.mode[0]?
   'Draw one complete verse at random from '+s.testament+', independently of the character, artwork, mood and themes. Do not favor familiar passages.':
   'Look up '+JSON.stringify(s.reference.trim())+(s.mode===verseChoices.mode[2]?'. Compare this supplied wording and flag any difference: '+JSON.stringify(s.quote):'.');
- return signedPrompt(['SCRIPTURE REVIEW ONLY — Do not generate an image or title.',
- request,'Use only '+s.version+'. Cross-check the entire verse, punctuation and reference against a reliable text of this edition. Provide a source link, the exact verse, book, chapter, verse number and translation. If verification is unavailable, say so and stop. Never guess or paraphrase.',
- 'Wait for the user to approve the wording in Narrative Hallucinations and provide the artwork prompt. Instruct them to paste the verified reference and exact verse into Scripture Integration, click I checked and approve this verse, then copy or download the artwork prompt. Approval in the chat alone does not update Narrative Hallucinations.'].join('\n'));
+ return ['SCRIPTURE VERIFICATION FIRST — BEFORE ARTWORK EXECUTION. This stage takes precedence over direct-generation and image-only instructions below until the user approves the verse.',
+ request,'Use only '+s.version+'. Cross-check the entire verse or passage, punctuation and reference against a reliable text of this edition. Provide a source link, the exact wording, book, chapter, verse number and translation. If verification is unavailable, say so and stop. Never guess or paraphrase.',
+ 'Ask the user: “Is this the proper verse?” Wait for their explicit approval in this same AI conversation before choosing a title or generating any artwork. On approval, generate a fresh image using the complete artwork prompt below and its supplied references. Keep every explicit setting unchanged and resolve delegated random choices as instructed. Use the exact verified and approved verse, reference and translation; do not resample or paraphrase them. If the user rejects the verse, verify their correction or a newly requested draw and ask again. No return to Narrative Hallucinations, second export or pasted approval is required.'].join('\n');
 }
 function verseRule(){
  const s=state.scripture;
- if(!s.enabled||!s.approved)return '';
+ if(!s.enabled)return '';
 
  const face=[
  'Match the artwork, including supplied typography sheets when present',
@@ -418,8 +416,8 @@ function verseRule(){
  'Readable serif','Readable sans serif','Handwritten','Randomly choose one readable lettering style'
  ][verseChoices.face.indexOf(s.face)];
  return [
- 'APPROVED SCRIPTURE — Required in addition to the title. Render this complete verse verbatim: '+JSON.stringify(s.quote.trim()),
- 'Print this reference and translation alongside the verse: '+JSON.stringify(s.reference.trim()+' ('+s.version+')')+'. Never replace, omit, paraphrase, truncate or resample the verse.',
+ 'APPROVED SCRIPTURE — After the user approves the verified verse in the AI conversation, render its entire exact wording verbatim in addition to the title.',
+ 'Print its verified book, chapter, verse number and '+s.version+' translation alongside it. Never replace, omit, paraphrase, truncate or resample the approved verse.',
  'Let the verse inform the scene’s meaning, within all selected settings; do not replace or weaken the chosen setting, dystopia, surrealism, interactions, pose, style or camera. For RANDOM titles, create a fresh verse-inspired title in the selected form. Avoid character names, epithets and recurring character themes as title shortcuts. Preserve any EXACT title.',
 
 
@@ -433,19 +431,18 @@ function renderScripture(){
  let grid=el('div',{class:'nh-option-grid',style:'grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))'});
  const notice=el('p',{class:'nh-help',role:'status'});
  function changed(rebuild=false){
-  if(!rebuild&&$('nhApproveVerse'))$('nhApproveVerse').disabled=!ready();
   if(rebuild)renderScripture();
   notice.textContent=verseIssue(s);
   update();
  }
  function menu(k,label,help,rebuild=false){
   grid.append(labelSelect('nhVerse_'+k,label,help,verseChoices[k],s[k],v=>{
-   if(['mode','version','testament'].includes(k)){s.approved=false;s.quote='';s.reference=''}
+   if(['mode','version','testament'].includes(k)){s.quote='';s.reference=''}
    s[k]=v;changed(rebuild)
   }));
  }
  function field(k,label,maxLength){
-  grid.append(el('label',{text:label},[el(k==='quote'?'textarea':'input',{id:'nhVerse_'+k,...(k==='quote'?{}:{type:'text'}),value:s[k],maxLength,oninput:e=>{s[k]=e.target.value;s.approved=false;changed()}})]));
+  grid.append(el('label',{text:label},[el(k==='quote'?'textarea':'input',{id:'nhVerse_'+k,...(k==='quote'?{}:{type:'text'}),value:s[k],maxLength,oninput:e=>{s[k]=e.target.value;changed()}})]));
  }
  function toggle(k,label,rebuild=false){
   return el('label',{},[checkbox('nhVerse_'+k,s[k],v=>{s[k]=v;changed(rebuild)}),' '+label]);
@@ -454,38 +451,15 @@ function renderScripture(){
   const id='nhVerse_'+k,out=el('output',{text:s[k]+'%'});
   grid.append(el('div',{},[labelInfo(label,help,id),out,range(id,s[k],0,100,v=>{s[k]=v;out.textContent=v+'%';changed()})]));
  }
- function ready(){
-  const m=s.reference.trim().match(/^(.+?)\s+[1-9]\d*:([1-9]\d*)(?:\s*[-–]\s*([1-9]\d*))?$/);
-  const books=themeBooks[s.testament]&&s.mode===verseChoices.mode[0]?themeBooks[s.testament]:Object.values(themeBooks).flat();
-  return !!m&&(!m[3]||(+m[3]>=+m[2]&&s.mode!==verseChoices.mode[0]))&&books.some(b=>b.toLowerCase()===m[1].toLowerCase().replace(/^psalm$/,'psalms'))&&!!s.quote.trim();
- }
- panel.append(el('div',{class:'nh-heading',style:'margin:0'},[el('h2',{text:'Scripture Integration'}),checkbox('nhVerse_enabled',s.enabled,v=>{s.enabled=v;s.approved=false;changed(true)}),el('label',{htmlFor:'nhVerse_enabled',text:'Enable Scripture'})]));
+ panel.append(el('div',{class:'nh-heading',style:'margin:0'},[el('h2',{text:'Scripture Integration'}),checkbox('nhVerse_enabled',s.enabled,v=>{s.enabled=v;changed(true)}),el('label',{htmlFor:'nhVerse_enabled',text:'Enable Scripture'})]));
  if(s.enabled){
-  panel.append(el('p',{class:'nh-help',text:s.approved?'Step 2 of 2 — Verse approved. Copy or download the artwork prompt below. It includes the full approved passage, reference, translation and selected artwork settings.':'Step 1 of 2 — Copy the review prompt into a chat with source access. Paste the verified reference and exact verse below, then click “I checked and approve this verse”. A yes in the chat alone cannot update this page.'}),grid);
-  menu('mode','Verse selection','Random selection ignores the character and scene. Changing the selection clears the review.',true);
-  menu('version','Bible translation','King James Version, World English Bible or American Standard Version (1901). Changing editions clears the review.',true);
+  panel.append(el('p',{class:'nh-help',text:'Export your artwork prompt normally. The AI verifies the verse against a source, asks if it is the proper verse, then generates in the same conversation after you approve.'}),grid);
+  menu('mode','Verse selection','Random selection ignores the character and scene.',true);
+  menu('version','Bible translation','King James Version, World English Bible or American Standard Version (1901).',true);
   if(s.mode===verseChoices.mode[0])menu('testament','Testament','Limit the random draw to these books.',true);
-  field('reference','Book, chapter and verse (e.g. Mark 7:16)',100);
-  field('quote','Full verse or passage in '+s.version,1800);
-  const actions=el('div',{class:'nh-row'});
-  if(s.approved){
-   for(const k of ['reference','quote'])grid.querySelector('#nhVerse_'+k).readOnly=true;
-   actions.append(el('button',{type:'button',text:'Edit verse',onclick:()=>{s.approved=false;changed(true)}}),
-    el('button',{type:'button',id:'nhCopyApprovedArtwork',text:'Copy artwork prompt',onclick:async()=>{if(!$('copy').disabled&&state.format!=='JSON configuration'){await copy($('out').value);notice.textContent=$('status').textContent;}}}),
-    el('button',{type:'button',id:'nhDownloadApprovedArtwork',text:'Download artwork TXT',onclick:()=>{if(!$('save').disabled&&state.format!=='JSON configuration'){ $('save').click();notice.textContent='Artwork TXT requested via the main export.'; }}}));
-  }else{
-   actions.append(el('button',{type:'button',id:'nhCopyScriptureReview',text:'Copy scripture review prompt',onclick:async()=>{
-    if(verseIssue(s)){notice.textContent=verseIssue(s);return}
-    await copy(reviewPrompt(s));notice.textContent=$('status').textContent;
-   }}));
-   actions.append(el('button',{type:'button',id:'nhDownloadScriptureReview',text:'Download scripture review TXT',onclick:()=>{
-    if(verseIssue(s)){notice.textContent=verseIssue(s);return}
-    download('Narrative_Hallucinations_Scripture_Review.txt',reviewPrompt(s));
-   }}));
-   actions.append(el('button',{type:'button',id:'nhApproveVerse',text:'I checked and approve this verse',disabled:!ready(),onclick:()=>{if(ready()){s.approved=true;changed(true)}}}));
-  }
-  if(s.mode===verseChoices.mode[0])actions.append(el('button',{type:'button',text:'Start a new draw',onclick:()=>{s.approved=false;s.reference='';s.quote='';changed(true)}}));
-  panel.append(actions,el('h3',{text:'Verse typography'}));
+  if(s.mode!==verseChoices.mode[0])field('reference','Book, chapter and verse (e.g. Mark 7:16)',100);
+  if(s.mode===verseChoices.mode[2])field('quote','Full verse or passage in '+s.version,1800);
+  panel.append(el('h3',{text:'Verse typography'}));
   const styleGrid=el('div',{class:'nh-option-grid',style:grid.style.cssText});
   panel.append(styleGrid);
   grid=styleGrid;
@@ -552,10 +526,9 @@ const CORE_LOCKS='Preserve each intended character once: identity, face, gender 
 const ACCESS_LOCKS='Keep each character recognizable and present once. Keep their face, species, gender presentation, body materials, proportions, limbs and equipment. Make a new pose, not a copy of the reference pose. Fix the roots and count of every body part. Left and right paired structures stay on their own sides; shoulder-mounted appendages follow their real shoulder-blade attachments. Let posture and movement guide attached parts. Rigid mounts stay fixed; flexible or jointed parts move naturally. Show important anatomy by adjusting framing, not by adding, moving or duplicating body parts. Keep all grips, wrists, hands and equipment supports physically correct. A shield hand stays behind the shield, never through it. Projected equipment stays linked to its source. Preserve exact text and strict noir color rules. No style may change these rules.';
 const TURNAROUND_CHECK="FINAL CAST CHECK — TURNAROUND SHEETS: If the references show one identity in multiple views and no additional cast is requested, paint a solitary subject. Exactly ONE body in the entire scene. Leave the background unpopulated. The portrait, front, three-quarter, side, rear, scale silhouettes and detail panels are observations of that same body. Merge them into one mental model, discard the sheet layout, then stage one new pose from one camera. Never reproduce the row of figures, even as tiny distant copies, followers, echoes or stages of transformation. Show simultaneous states through changes to the world instead. For multiple distinct identities apply this once per identity, preserving explicitly requested participants. Count bodies across all depths before rendering and remove duplicates. Keep only optically required reflections of actual subjects.";
 function imagePrompt(body){
- if(reviewing())return reviewPrompt(state.scripture);
  if(body.endsWith(PROMPT_FOOTER))body=body.slice(0,-PROMPT_FOOTER.length);
  if(state.scripture.enabled)body=body.replace('Render only the authorized EXACT display blocks or the one scene-relevant RANDOM title.', 'Render the approved Scripture, reference and translation together with the authorized EXACT display blocks or the one verse-inspired RANDOM title.');
- if(body.endsWith(PROMPT_FOOTER))body=body.slice(0,-PROMPT_FOOTER.length);
+ if(state.scripture.enabled)body=scriptureReviewRule(state.scripture)+'\n\n'+body;
  const [cx,cy,tx,ty]=anchorKeys.map(anchorTarget);
  const random=anchorKeys.some(k=>anchorTarget(k)===null);
  const center=cx===50&&cy===50?' Center the subject directly on the intersection of the horizontal and vertical midlines, with equal space on opposite sides.':'';
@@ -611,13 +584,12 @@ function backupSettings(){
 }
 function refreshExportControls(){
  const text=$('out').value,json=state.format==='JSON configuration';
- const pending=reviewing();
  const length=promptLength(text),over=!json&&length>PROMPT_LIMIT;
  const selection=selectionExport(),selectionOver=overLimit(selection);
  const label=$('nhExportLength');
  const count=length.toLocaleString('en-US');
  label.textContent=json?count+' characters · Settings JSON · No prompt limit':
-  (pending?'SCRIPTURE REVIEW ONLY — artwork locked until verse approval':state.format)+' · '+count+' / 32,000 characters · '+(over?limitMessage(text):(PROMPT_LIMIT-length).toLocaleString('en-US')+' remaining');
+  state.format+' · '+count+' / 32,000 characters · '+(over?limitMessage(text):(PROMPT_LIMIT-length).toLocaleString('en-US')+' remaining');
  if(selectionOver)label.textContent+=' Selection alone exceeds 32,000 characters.';
  label.style.color=over||selectionOver?'#ffbc91':'';
  $('nhLimitActions').hidden=!over;
@@ -626,15 +598,10 @@ function refreshExportControls(){
  $('nhShorter').hidden=!over||(!reference&&state.format!=='Optimized master');
  $('nhShorter').textContent=reference?'Use Optimized master':'Use Model-adaptive';
  // Original update already checked required inputs for copy, save and selection.
- $('copy').disabled=$('save').disabled=!json&&(pending||!!themeIssue(state.theme)||!!verseIssue(state.scripture)||over||$('copy').disabled);
- $('copyblock').disabled=pending||$('copyblock').disabled||selectionOver||!!themeIssue(state.theme)||!!verseIssue(state.scripture);
+ $('copy').disabled=$('save').disabled=!json&&(!!themeIssue(state.theme)||!!verseIssue(state.scripture)||over||$('copy').disabled);
+ $('copyblock').disabled=$('copyblock').disabled||selectionOver||!!themeIssue(state.theme)||!!verseIssue(state.scripture);
  $('copy').textContent=json?'Copy JSON':'Copy artwork prompt';
  $('save').textContent=json?'Download JSON':'Download artwork TXT';
- if(pending&&!json)$('status').textContent='Finish Step 1 in Scripture Integration: paste the verified passage and approve it. Use the separate Scripture Review buttons there.';
- for(const [id,blocked] of [['nhCopyApprovedArtwork',$('copy').disabled],['nhDownloadApprovedArtwork',$('save').disabled]]){
-  const button=$(id);if(button)button.disabled=pending||json||blocked;
- }
-
  $('nhBackup').hidden=json;
 }
 function revisedBlock(){
@@ -765,6 +732,7 @@ function optimizedMaster(selection,contract){
 
 function output(){
  if(state.format==='JSON configuration')return JSON.stringify(configuration(),null,2);
+ if(state.format==='Selection only')return selectionExport();
  return imagePrompt(compilePrompt());
 }
 function masterForExport(){return hasAnimeTypes()?MASTER.replace(/^ANIME STYLE: .*$/m,'ANIME STYLE: Use only the selected anime/comic type blend at its relative weights within overall Anime influence. Do not add a separate fallback or random anime style.'):MASTER}
@@ -984,7 +952,6 @@ function renderFormat(openSet){
  const dice=btn('🎲 Randomize format',()=>{if(!state.formatLocked){state.formatPreset=pick(Object.keys(profiles));vals.ratio=profiles[state.formatPreset][0];render()}},'Choose a random platform canvas');
  dice.disabled=state.formatLocked;
  c.append(el('div',{class:'nh-row'},[dice,btn(state.formatLocked?'🔒':'🔓',()=>{state.formatLocked=!state.formatLocked;renderExpansion();update()},'Lock or unlock format')]),btn('Export selected format variants',()=>{
-  if(reviewing()){message.textContent='Approve the passage in Scripture Integration before exporting artwork variants.';return}
   const selected=[...document.querySelectorAll('.nh-platform-check:checked')].map(i=>i.value);
   if(!selected.length){message.textContent='Select one or more format variants.';return}
   const old=state.formatPreset,oldRatio=vals.ratio,oldFormat=state.format;
@@ -1143,7 +1110,6 @@ function studioPanel(){
  box.append(options,measurements,status,el('p',{class:'nh-help',text:'To compare density, freeze your current prompt below. Download each version and use the same AI, references and seed if available. Add the results here to compare. The AI may still vary the scene. Legacy and JSON switch to model-adaptive for this test.'}));
  const controls=el('div',{class:'nh-row'}),list=el('div',{class:'nh-compare'});
  const freeze=btn('Freeze four prompts',()=>{
-  if(reviewing()){status.textContent='Approve the passage in Scripture Integration before freezing artwork prompts.';return}
   if(!isLegacy()&&state.format!=='JSON configuration'&&$('copy').disabled){status.textContent='Resolve export warnings first.';return}
   for(const level of by.density[3])comparison[level]={...densityVariant(level),src:''};
   draw();status.textContent='Four prompts frozen. Main controls unchanged. Refreshing this page clears temporary comparisons.';
@@ -1532,7 +1498,7 @@ function renderExpansionContents(previousDetails){
  ]),el('p',{class:'nh-help',text:'Optimized master includes active rules and selected settings. The 32,000 character check applies to each prompt. Full master in Expert mode and Legacy Alpha 2f remain available as reference archives.'})]);
  renderScripture();
  renderTheme();
- root.append(quick);
+ root.append(quick,$('nhTheme'),$('nhScripture'));
  const jumps=areas.map(([id,title])=>btn(title,()=>{const area=$(id);if(area){area.open=true;area.scrollIntoView({behavior:'smooth',block:'start'})}},'Jump to '+title));
  root.append(el('div',{class:'nh-heading'},[el('h2',{text:'Creative workspace'}),el('span',{class:'nh-count',id:'nhActiveCount'})]),el('nav',{class:'nh-area-nav','aria-label':'Creative workspace sections'},jumps));
  const saved=Object.keys(savedConfigs());
