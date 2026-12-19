@@ -25,7 +25,44 @@ const catalog=new Map(NH_CATALOG_ROWS.map(r=>[r.id,r]));
 // These overrides are inactive by default. Locks protect individual controls from dice.
 const maskPlaces=['Scene derived','Worn','Held','Floating','In the setting','Reflected only'];
 const maskConditions=['Reference derived','Pristine','Weathered','Fractured','Cracked','Shattered','Melting','Repaired'];
-const directionFields={
+const personalRelationshipTypes=['Independent RANDOM','Romantic partners','Secret lovers','Forbidden love','Enemies to lovers','Lovers to enemies','Unrequited love','Romantic tension','Reunion','Heartbreak and betrayal','Former lovers','Close friends','Family bond','Siblings','Parent and child','Mentor and apprentice','Rivals with mutual respect','Personal enemies','Estranged loved ones'];
+ const personalRelationshipKeys=['type','love','intensity'];
+ function personalRelationshipDefaults(){return {enabled:false,type:personalRelationshipTypes[0],love:50,intensity:60,participants:'',locked:{}}}
+ function restorePersonalRelationship(raw){
+  const r=personalRelationshipDefaults();
+  if(!raw||typeof raw!=='object')return r;
+  r.enabled=raw.enabled===true;
+  r.type=choice(raw.type,personalRelationshipTypes,r.type);
+  if(Number.isInteger(raw.love))r.love=Math.max(0,Math.min(100,raw.love));
+  if(Number.isInteger(raw.intensity))r.intensity=Math.max(5,Math.min(100,raw.intensity));
+  r.participants=textValue(raw.participants,240).replace(/\s+/g,' ');
+  for(const key of personalRelationshipKeys)if(raw.locked?.[key]===true)r.locked[key]=true;
+  return r;
+ }
+ function personalRelationshipRules(){
+  const r=state.personalRelationship;
+  if(!r.enabled)return [];
+  return [
+   'PERSONAL RELATIONSHIP: '+r.type,
+   'Love / Hate balance: '+r.love+'% / '+(100-r.love)+'%',
+   'Relationship intensity: '+r.intensity+'%',
+   ...(r.participants?['Relationship participants: '+JSON.stringify(r.participants)]:[]),
+   'RELATIONSHIP SCOPE: The type defines the personal bond or its transition; the Love/Hate balance expresses attachment versus resentment, and intensity independently sets the strength and visibility of that emotional dynamic. At a balanced setting show ambivalence or mixed emotions as appropriate. If Independent RANDOM, select a fresh relationship appropriate to the story. Show the relationship through body language, eye contact, emotional distance, compatible touch, gestures and narrative consequences; adapt to nonhuman anatomy rather than imposing human poses. Romance concerns appropriate adult characters and mutual willingness; unrequited affection remains one-sided. Enemies-to-lovers and lovers-to-enemies depict a credible transition or conflicted turning point within a single scene, not duplicated past and present bodies. Apply the bond to the named pair or the narratively appropriate participants; preserve all distinct identities and count repeated reference views as one identity. Do not invent extra counterparts unless requested or original characters are authorized; a missing counterpart may remain implied or remembered. Personal dynamics override conflicting generic interpersonal behavior for this pair, but do not replace Friend/Foe faction alignment, other mood settings, narrative direction, anatomy, wardrobe, era, camera, or typography. Never print these controls.'
+  ];
+ }
+ function parsePersonalRelationship(text){
+  const type=text.match(/^PERSONAL RELATIONSHIP: (.+)$/m)?.[1]?.trim();
+  if(!personalRelationshipTypes.includes(type))return personalRelationshipDefaults();
+  const love=text.match(/^Love \/ Hate balance: (\d+)% \/ (\d+)%$/m),intensity=text.match(/^Relationship intensity: (\d+)%$/m);
+  let participants='';try{participants=JSON.parse(text.match(/^Relationship participants: (.+)$/m)?.[1]||'""')}catch{}
+  return restorePersonalRelationship({enabled:true,type,...(love?{love:+love[1]}:{}),...(intensity?{intensity:+intensity[1]}:{}),participants});
+ }
+ function rollPersonalRelationship(key){
+  const r=state.personalRelationship;if(!r.enabled||r.locked[key])return;
+  if(key==='type'){r.type=pick(personalRelationshipTypes.slice(1).filter(x=>x!==r.type));return}
+  const min=key==='love'?0:5;let v=min+Math.floor(Math.random()*(101-min));if(v===r[key])v=v===100?min:v+1;r[key]=v;
+ }
+ const directionFields={
  focus:['Focal clarity',70,'Keep the focal subject distinct using local contrast and edge definition. Density controls the amount of detail separately.'],
  paint:['Painterly texture',50,'Control visible brushwork, pigment buildup and broken edges without changing the subject or composition.'],
  polarity:['Tragedy / comedy balance',50,'Move from tragedy toward comedy. The percentages describe emotional emphasis.'],
@@ -141,7 +178,34 @@ function directionControl(key){
 function finishPanel(){
  return el('section',{id:'nhFinish'},[el('h2',{text:'Focus & surface texture'}),el('small',{text:'Enable each slider to direct subject separation and brushwork independently of visual density.'}),el('div',{class:'nh-option-grid'},[directionControl('focus'),directionControl('paint')])]);
 }
-function dramaPanel(){
+function personalRelationshipPanel(){
+  const r=state.personalRelationship;
+  const panel=el('section',{id:'nhPersonalRelationships'},[el('h2',{text:'Character Relationships'}),el('div',{class:'nh-row'},[
+   checkbox('nhPersonalRelationshipsOn',r.enabled,v=>{r.enabled=v;render()}),labelInfo('Enable character relationships','Personal attachment, romance, family bonds and antagonism. Separate from Friend / Foe faction alignment.','nhPersonalRelationshipsOn')])]);
+  if(!r.enabled)return panel;
+  const grid=el('div',{class:'nh-option-grid'});
+  for(const [key,name,hint] of [
+   ['type','Relationship type','Choose a bond or emotional transition, independent of faction alignment.'],
+   ['love','Love / Hate balance','100% love means strong affection; 100% hate means hostility. A balanced value can express conflicting emotions.'],
+   ['intensity','Relationship intensity','How strongly the bond and emotions are expressed. Independent of the Love / Hate balance.']
+  ]){
+   const id='nhRelationship_'+key,wrap=el('div',{class:'nh-direct'}),row=el('div',{class:'nh-row'});
+   wrap.append(labelInfo(name,hint,id));
+   if(key==='type')row.append(select(id,personalRelationshipTypes,r.type,v=>{r.type=v;update()}));
+   else{
+    const describe=()=>key==='love'?r.love+'% Love / '+(100-r.love)+'% Hate':r.intensity+'%';
+    const amount=el('output',{text:describe()});
+    row.append(range(id,r[key],key==='love'?0:5,100,v=>{r[key]=v;amount.textContent=describe();update()}),amount);
+   }
+   const locked=!!r.locked[key],dice=btn('🎲',()=>{rollPersonalRelationship(key);render()},'Randomize '+name),lock=btn(locked?'🔒':'🔓',()=>{r.locked[key]=!locked;render()},(locked?'Unlock ':'Lock ')+name);
+   dice.disabled=locked;lock.setAttribute('aria-pressed',String(locked));row.append(dice,lock);wrap.append(row);grid.append(wrap);
+  }
+  const id='nhRelationship_participants';
+  grid.append(el('div',{class:'nh-direct'},[labelInfo('Relationship participants (optional)','Name the intended pair when there are several characters, e.g. Aurelius and Lianhuo Zhen. Leave blank for scene-derived participants.',id),el('input',{id,type:'text',maxLength:240,value:r.participants,placeholder:'e.g. Aurelius and Lianhuo Zhen',oninput:e=>{r.participants=e.target.value;update()}})]));
+  panel.append(grid);
+  return panel;
+ }
+ function dramaPanel(){
  const d=state.direction;
  const box=el('section',{id:'nhDrama'},[el('h2',{text:'Tragedy / Comedy'}),el('div',{class:'nh-row'},[
   checkbox('nhDramaOn',d.drama,v=>{d.drama=v;renderExpansion();update()}),labelInfo('Enable emotional contrast','Combine opposing emotions in a mask, a performance or the setting. Works with any character.','nhDramaOn')])]);
@@ -513,7 +577,7 @@ function worldDirection(){
 }
 const WORLD_RULE='04 — INDEPENDENT WORLD DESIGN / DIVERSITY\nBuild a fresh physical layout from the selected setting and world starting point, then resolve material, scale, spatial rhythm, light and story consequence independently. Let active genres enrich this layout without replacing it. Reference imagery supplies identity and type, not scenery. Transfer glyph proportions and construction into non-linguistic forms rather than repeated literal symbols. If prior art is actually supplied, vary the underlying mechanism, composition and dominant material rather than rearranging the same scene. Keep motifs sparse and meaningful.';
 function modernWorldSection(master){return master.replace(/04 — INDEPENDENT WORLD DESIGN \/ DIVERSITY[\s\S]*?(?=\n\n05 —)/,WORLD_RULE);}
-const defaults=()=>({theme:themeSettings(),scripture:verseSettings(),direction:directionDefaults(),worldSeed:freshWorldSeed(),poseSeed:freshPoseSeed(),preset:'',scene:'',identity:'',faithful:false,continuity:false,transformStyle:false,groups:Object.fromEntries(Object.keys(NH_CATALOG).map(g=>[g,false])),influences:[],ui:'Expert',language:'Expert',model:'Universal',format:'Optimized master',reference:referenceModes[0],fontMode:fontModes[0],fonts:[],era:eras[0],eraMode:interpretations[0],accuracy:85,eraLocked:false,compositionEnabled:false,formatPreset:'Manual ratio',ratioWidth:4,ratioHeight:5,formatLocked:true});
+const defaults=()=>({theme:themeSettings(),scripture:verseSettings(),direction:directionDefaults(),personalRelationship:personalRelationshipDefaults(),worldSeed:freshWorldSeed(),poseSeed:freshPoseSeed(),preset:'',scene:'',identity:'',faithful:false,continuity:false,transformStyle:false,groups:Object.fromEntries(Object.keys(NH_CATALOG).map(g=>[g,false])),influences:[],ui:'Expert',language:'Expert',model:'Universal',format:'Optimized master',reference:referenceModes[0],fontMode:fontModes[0],fonts:[],era:eras[0],eraMode:interpretations[0],accuracy:85,eraLocked:false,compositionEnabled:false,formatPreset:'Manual ratio',ratioWidth:4,ratioHeight:5,formatLocked:true});
 let state=defaults();
  active=function(k){return (!compositionKeys.has(k)||state.compositionEnabled)&&original.active(k)};
 const clone=x=>JSON.parse(JSON.stringify(x));
@@ -845,6 +909,7 @@ function normalizeConfig(raw){
  ns.theme=themeSettings(e.theme);
  ns.scripture=verseSettings(e.scripture);
  ns.direction=restoreDirection(e.direction);
+  ns.personalRelationship=restorePersonalRelationship(e.personalRelationship);
  ns.scene=textValue(e.scene,2400);ns.identity=textValue(e.identity,2400);
  ns.transformStyle=e.transformStyle===true;ns.faithful=e.faithful===true;ns.continuity=e.continuity===true;
  for(const[g]of Object.entries(ns.groups))ns.groups[g]=e.groups?.[g]===true;
@@ -1014,7 +1079,7 @@ function renderFormat(openSet){
 // Keep each legacy panel's own event handlers and values while grouping it with the new modules.
 // Stable IDs keep old badges dismissed as new items are added. Bump the key for a fresh release.
 const releaseKey='nh.index.read.v1';
-const freshIds=new Set(['nhCompositionEnabled','nhScripture','nhGroup'+Object.keys(NH_CATALOG).indexOf(ANIME_GROUP),'nhRandomPlacement','nhCenterAll','nhAreaComposition','nhAreaArt','nhDramaOn','nhSubjectOnly','nhMaterial','nhPreset','nhStudies','nhGallery','nhFinish','nhDrama','nhReflection','nhImage','nhGenesis','nhIntent','nhScene','nhFaithful','nhContinuity','nhIdentity','nhPhoto','nhGroup0','nhGroup1','nhGroup4','nhGroup6','nhGroup'+Object.keys(NH_CATALOG).indexOf('Horror'),'nhTransformStyle',...NH_NEW_STYLES]);
+const freshIds=new Set(['nhPersonalRelationships','nhPersonalRelationshipsOn','nhRelationship_type','nhRelationship_love','nhRelationship_intensity','nhRelationship_participants','nhCompositionEnabled','nhScripture','nhGroup'+Object.keys(NH_CATALOG).indexOf(ANIME_GROUP),'nhRandomPlacement','nhCenterAll','nhAreaComposition','nhAreaArt','nhDramaOn','nhSubjectOnly','nhMaterial','nhPreset','nhStudies','nhGallery','nhFinish','nhDrama','nhReflection','nhImage','nhGenesis','nhIntent','nhScene','nhFaithful','nhContinuity','nhIdentity','nhPhoto','nhGroup0','nhGroup1','nhGroup4','nhGroup6','nhGroup'+Object.keys(NH_CATALOG).indexOf('Horror'),'nhTransformStyle',...NH_NEW_STYLES]);
 function readIndexState(){
  try{
   const ids=JSON.parse(localStorage.getItem(releaseKey)||'[]');
@@ -1086,6 +1151,7 @@ function transformationRule(target){
 }
 function creativeRules(){
  const rows=directionRules();
+  rows.push(...personalRelationshipRules());
  const target=state.transformStyle&&transformationTarget();
  if(target)rows.push(transformationRule(target));
  if(state.scene.trim())rows.push('Scene direction: '+state.scene.trim().replace(/\s+/g,' '));
@@ -1567,7 +1633,7 @@ function renderExpansionContents(previousDetails){
  // Section order is visual only: the underlying configuration and generated prompt are unchanged.
  const grouped=[
   [genesisPanel(),imagePanel(),studioPanel(),galleryPanel()],
-  [intentPanel(),dramaPanel(),legacy('Creative direction'),renderGroup(NH_SURREAL_GROUP,openSet),legacy('Conceptual experiment only'),mood],
+  [intentPanel(),personalRelationshipPanel(),dramaPanel(),legacy('Creative direction'),renderGroup(NH_SURREAL_GROUP,openSet),legacy('Conceptual experiment only'),mood],
   [legacy('Composition and camera'),renderFormat(openSet),ratioNote,preview,legacy('Appendage articulation (where applicable)')],
   [legacy('Typography and relationships'),renderGroup(NH_TYPE_GROUP,openSet)],
   [finishPanel(),materialPanel(),transformationPanel(),legacy('Optional styles'),renderGroup('Anime and comics',openSet),renderGroup('Art movements',openSet),renderGroup('Media and techniques',openSet)],
@@ -1633,7 +1699,7 @@ importSavedPrompt=async function(file){
  if(match||data.trim().startsWith('{')){const raw=JSON.parse(match?match[1]:data);restore(raw);status.textContent='Restored Alpha 4.0 configuration, including locks and creative influences.';return}
  // Alpha 2f prompt migration. Do not import instructions as executable source.
  const parsed=parseSavedPrompt(data);if(!Object.keys(parsed.values).length&&!(parsed.hasMood&&parsed.moodState)){status.textContent='No compatible generation settings found. Current settings were not changed.';return}
- state=defaults();state.compositionEnabled=!/^Composition controls: Off\s*$/mi.test(data);await original.importSavedPrompt(file);status.textContent+=' Loaded compatible base settings. For all 4.0 settings and locks, import a settings JSON backup.';
+ state=defaults();state.personalRelationship=parsePersonalRelationship(data);state.compositionEnabled=!/^Composition controls: Off\s*$/mi.test(data);await original.importSavedPrompt(file);status.textContent+=' Loaded compatible base settings. For all 4.0 settings and locks, import a settings JSON backup.';
  }catch(e){status.textContent='Unable to load configuration: '+e.message+'. Current settings were not changed.'}
 };
 $('importFile').accept='.txt,.json,text/plain,application/json';
@@ -1644,9 +1710,10 @@ $('all').onclick=()=>{
  if(d.focusOn)rollDirection('focus');
  if(d.paintOn)rollDirection('paint');
  if(d.drama)rollDrama();
+  if(state.personalRelationship.enabled)for(const key of personalRelationshipKeys)rollPersonalRelationship(key);
  for(const d of defs)if(d[0]!=='ratio'||state.formatPreset==='Manual ratio')rand(d[0]);for(const g of Object.keys(state.groups))if(groupEnabled(g)&& (g!==ANIME_GROUP||state.influences.some(r=>r.group===g)))groupRandom(g);if(vals.patriot==='On'&&!state.eraLocked&&state.era!==eras[0]){state.era=pick(eras.slice(2));state.eraMode=pick(interpretations);state.accuracy=roll()}if(state.compositionEnabled&&!state.formatLocked&&state.formatPreset!=='Manual ratio'){state.formatPreset=pick(Object.keys(profiles));vals.ratio=profiles[state.formatPreset][0]}render()};
-$('lock').onclick=()=>{for(const k of Object.keys(directionFields))state.direction.locked[k]=true;for(let k in locks)locks[k]=true;state.influences.forEach(r=>r.locked=true);state.eraLocked=true;state.formatLocked=true;render()};
-$('unlock').onclick=()=>{state.direction.locked={};for(let k in locks)locks[k]=false;state.influences.forEach(r=>r.locked=false);state.eraLocked=false;state.formatLocked=false;render()};
+$('lock').onclick=()=>{for(const k of personalRelationshipKeys)state.personalRelationship.locked[k]=true;for(const k of Object.keys(directionFields))state.direction.locked[k]=true;for(let k in locks)locks[k]=true;state.influences.forEach(r=>r.locked=true);state.eraLocked=true;state.formatLocked=true;render()};
+$('unlock').onclick=()=>{state.personalRelationship.locked={};state.direction.locked={};for(let k in locks)locks[k]=false;state.influences.forEach(r=>r.locked=false);state.eraLocked=false;state.formatLocked=false;render()};
 $('reset').onclick=()=>{reset();render()};
 $('copyblock').onclick=()=>{if(!$('copyblock').disabled)copy(selectionExport())};
 $('copy').onclick=()=>{if(!$('copy').disabled)copy($('out').value)};
@@ -1669,7 +1736,7 @@ for(const [id,help] of Object.entries({copy:'Copy the exact preview',save:'Downl
 $('nhRatioNote').textContent='The aspect ratio in Composition and camera applies when Manual ratio is selected. A social media preset or custom ratio takes priority.';
 
 /* Search and browse the live settings without changing prompt state. */
-const navAliases={nhCompositionEnabled:'composition on off automatic framing camera 16:9 toggle',nhRandomPlacement:'random x y anchors position placement',nhCenterAll:'center all anchors x y midpoint exact 50',nhPreset:'infernal romanticism cinematic epic realism',nhStudies:'grok japan iran heritage echoes let freedom ring visual density test comparison',nhGallery:'community gallery generation archive pin settings match share import export',nhDrama:'tragedy comedy expressions mask symbolism emotional contrast',nhReflection:'chrome true mirror material direction reflection fix repair mask angle calculator viewpoint',nhGenesis:'create from anything character creation random images references blank scratch inspiration evolution',nhTransformStyle:'craft material medium complete artistic style transformation',v_noir:'black white monochrome grayscale selective colour sin city',v_color:'noir monochrome selective color colour',v_dystopia:'dystopian dark oppressive',v_patriot:'patriotic nationalism country homeland flag',v_wardrobe:'prohibition vintage 1920s 1930s clothing',v_anime:'animation manga',v_castScale:'squad battlefield ensemble team',v_textmode:'exact random wording title display text',v_world:'world to type type to world font',nhPlatform:'aspect ratio instagram social media output canvas',nhExport:'prompt length optimized compact full master',nhReferences:'character sheet reference identity'};
+const navAliases={nhPersonalRelationships:'love hate romance enemies lovers family relationship character bond',nhPersonalRelationshipsOn:'enable love hate romance relationships',nhRelationship_type:'romantic relationship enemies to lovers lovers to enemies rivalry affection',nhRelationship_love:'love hate romantic passion resentment hostility balance',nhRelationship_intensity:'love hate romantic emotional intensity',nhCompositionEnabled:'composition on off automatic framing camera 16:9 toggle',nhRandomPlacement:'random x y anchors position placement',nhCenterAll:'center all anchors x y midpoint exact 50',nhPreset:'infernal romanticism cinematic epic realism',nhStudies:'grok japan iran heritage echoes let freedom ring visual density test comparison',nhGallery:'community gallery generation archive pin settings match share import export',nhDrama:'tragedy comedy expressions mask symbolism emotional contrast',nhReflection:'chrome true mirror material direction reflection fix repair mask angle calculator viewpoint',nhGenesis:'create from anything character creation random images references blank scratch inspiration evolution',nhTransformStyle:'craft material medium complete artistic style transformation',v_noir:'black white monochrome grayscale selective colour sin city',v_color:'noir monochrome selective color colour',v_dystopia:'dystopian dark oppressive',v_patriot:'patriotic nationalism country homeland flag',v_wardrobe:'prohibition vintage 1920s 1930s clothing',v_anime:'animation manga',v_castScale:'squad battlefield ensemble team',v_textmode:'exact random wording title display text',v_world:'world to type type to world font',nhPlatform:'aspect ratio instagram social media output canvas',nhExport:'prompt length optimized compact full master',nhReferences:'character sheet reference identity'};
 let navigationPopup=null;
 const navNormalize=value=>String(value||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 function navSectionId(section){
