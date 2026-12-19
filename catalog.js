@@ -94,4 +94,148 @@ extendCatalog('Fantasy','Dark fantasy traditions',[
  ['Grimdark','scarcity, battered materials and visible consequences of conflict'],
  ['Infernal fantasy','ember light, mineral forms and oppressive heat shape a coherent otherworld']
 ]);
+// Dedicated horror genre group; append to keep existing group indices and saved style IDs stable.
+NH_CATALOG.Horror={};
+extendCatalog('Horror',"Psychological & uncanny",[
+ [
+  "Psychological Horror",
+  "create tension through subjective visual uncertainty, contradicting environmental cues and carefully controlled focal hierarchy"
+ ],
+ [
+  "Paranoia Horror",
+  "stage the feeling of being observed through interrupted sightlines, suspicious spatial relationships and ambiguous background evidence"
+ ],
+ [
+  "Existential Horror",
+  "make the subject confront overwhelming uncertainty through scale, isolation and the apparent indifference of the world"
+ ],
+ [
+  "Liminal Horror",
+  "make familiar transitional spaces unsettling through unusual proportions, absence of expected activity and unresolved destinations"
+ ],
+ [
+  "Uncanny Horror",
+  "subtly disrupt familiar forms, repeated patterns and ordinary behavior while preserving the subject's defining identity"
+ ],
+ [
+  "Nightmare Horror",
+  "weave disturbing dream logic into the scene through discontinuous spatial relationships and unsettling symbolic connections within the chosen surreal balance"
+ ]
+]);
+extendCatalog('Horror',"Supernatural & folklore",[
+ [
+  "Supernatural Horror",
+  "suggest unexplained presences through environmental responses, unusual light and carefully staged impossible phenomena"
+ ],
+ [
+  "Ghost Story Horror",
+  "imply a lingering presence through spatial traces, interrupted everyday objects and selective spectral translucency"
+ ],
+ [
+  "Gothic Horror",
+  "use oppressive intimacy, concealment, atmospheric light and period-appropriate material detail to build unresolved menace"
+ ],
+ [
+  "Folk Horror",
+  "draw unease from original local legends, landscape, inherited customs and isolation without stereotyping real traditions"
+ ],
+ [
+  "Occult Horror",
+  "use enigmatic symbols, ambiguous ritual objects and coherent otherworldly phenomena specific to the narrative"
+ ],
+ [
+  "Religious Horror",
+  "create tension through the source's specific sacred or profane symbolism, contrasting devotion with unsettling uncertainty"
+ ],
+ [
+  "Haunted House Horror",
+  "let the chosen interior reveal its hidden history through anomalous doors, shifting sightlines, displaced objects and quiet architectural tension"
+ ],
+ [
+  "Urban Legend Horror",
+  "turn ordinary contemporary places and objects into ambiguous evidence of an original whispered legend"
+ ]
+]);
+extendCatalog('Horror',"Cosmic, creature & bodily",[
+ [
+  "Cosmic Horror",
+  "imply incomprehensible scale or alien laws through perspective, distant phenomena and unsettling discrepancies in recognizable reality"
+ ],
+ [
+  "Creature Horror",
+  "design original threatening creatures through coherent silhouettes, behavior, scale and habitat while preserving referenced character identities"
+ ],
+ [
+  "Alien Horror",
+  "use unfamiliar biological forms, alien environments and the uneasy relationship between recognizable and unknown life"
+ ],
+ [
+  "Body Horror",
+  "express fictional bodily unease through authorized transformations, organic material tension or disturbing nonhuman forms without altering locked reference anatomy"
+ ],
+ [
+  "Biomechanical Horror",
+  "merge organic and mechanical forms into unsettling functional anatomy and environments, retaining intrinsic materials and attachment roots"
+ ],
+ [
+  "Biological Horror",
+  "suggest uncontrolled growth, strange ecology and the tension between living systems and their surroundings"
+ ],
+ [
+  "Zombie Horror",
+  "evoke fictional undead or contagion themes through survivor spaces, unsettling movement and coherent original creature design without automatically transforming referenced identities"
+ ]
+]);
+extendCatalog('Horror',"Threat, survival & environment",[
+ [
+  "Slasher Horror",
+  "build fictional pursuit tension through asymmetrical framing, obstructed visibility, ominous silhouettes and environmental evidence of danger"
+ ],
+ [
+  "Survival Horror",
+  "emphasize vulnerability, limited visibility and threatened resources through plausible scene relationships rather than automatically changing the setting"
+ ],
+ [
+  "Apocalyptic Horror",
+  "make large-scale disruption palpable through environmental consequences and the tension between survival and unfamiliar conditions"
+ ],
+ [
+  "Environmental Horror",
+  "make the existing landscape or ecosystem feel threatening through active environmental forces and unusual natural relationships"
+ ],
+ [
+  "Industrial Horror",
+  "develop oppressive material textures, mechanical rhythm, constrained sightlines and unsettling changes in industrial mechanisms"
+ ]
+]);
+extendCatalog('Horror',"Media & hybrid horror",[
+ [
+  "Analog Horror",
+  "use era-appropriate analog signal artifacts, distorted broadcasts and uncertain archival imagery only where compatible with the chosen medium"
+ ],
+ [
+  "Found Footage Horror",
+  "create an observational viewpoint, credible imperfect framing and disturbing off-frame implications without mandatory interface overlays"
+ ],
+ [
+  "Techno Horror",
+  "make technology seem alien or unreliable through contradictory displays, unusual interfaces and coherent unsettling systems"
+ ],
+ [
+  "Digital Horror",
+  "use context-appropriate digital fragmentation, recursive imagery and destabilized virtual spaces"
+ ],
+ [
+  "Horror Noir",
+  "combine noir's contrast and moral ambiguity with concealed threat, respecting independent noir palette and wardrobe controls"
+ ],
+ [
+  "Horror Comedy",
+  "juxtapose amusing and unnerving elements through timing, expression and visual contrast without overriding the chosen emotional balance"
+ ],
+ [
+  "Surreal Horror",
+  "turn familiar visual relationships into meaningful unsettling impossibilities within the user's selected cinematic and surreal balance"
+ ]
+]);
 const NH_CATALOG_ROWS=Object.entries(NH_CATALOG).flatMap(([group,sub])=>Object.entries(sub).flatMap(([family,entries])=>entries.split(";").map(entry=>{const [name,description]=entry.split("|");return {id:group+"/"+name,group,family,name,description}})));

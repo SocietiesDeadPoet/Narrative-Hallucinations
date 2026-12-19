@@ -585,6 +585,7 @@ function expansion(){
  lines.push(g.toUpperCase()+': '+(g===ANIME_GROUP?'Relative type mix within the overall Anime influence; no additional anime style. Rendering only. ':'')+list.map(influenceLine).join('; ')+'.');
  if(g===NH_SURREAL_GROUP)lines.push('The cinematic/surreal balance remains the overall creative balance. The selected interpretations determine how surrealism manifests, rather than automatically increasing structural impossibility.');
  if(g===NH_TYPE_GROUP)lines.push('The reciprocal World-to-Type / Type-to-World controls still set directional authority; these settings select which properties are eligible for transfer. Preserve readable exact text and identity; no unwanted motifs from filenames.');
+ if(g==='Horror')lines.push('HORROR SCOPE — Apply the selected subgenres through scene-specific tension, atmosphere, symbolism and visual relationships. Preserve explicit narrative roles, reference identity, locked anatomy and materials, setting, palette, wardrobe, camera, typography and surreal balance. Do not force a new horror creature, costume, injury, ruined setting, darkness, recurring skulls or other stereotyped motifs simply because horror is active.');
  if(g==='Cultural fusion')lines.push('Blend selected cultures through material, setting, craft and original design coherently, not a collage of stereotypes. Specific cultures are not fictional allies or enemies by default. Avoid sacred or restricted motifs unless appropriate to explicit context.');
  }
  if(state.fontMode==='Individual font roles'&&state.fonts.length){lines.push('MULTIPLE GLYPH REFERENCES: '+state.fonts.map((f,i)=>'Glyph reference '+(i+1)+(f.label?' ('+f.label+')':'')+' → '+f.role).join('; ')+'. Assign sheets in supplied order or explicit role; keep each reference’s specified contribution distinct, integrate them coherently, and never require a missing optional sheet.')}
@@ -922,6 +923,7 @@ function renderGroup(g,openSet){
  'Surrealism interpretation':'Choose what surrealism does: aesthetic, structural, conceptual, typographic or narrative. Independent weights do not replace the cinematic/surreal balance.',
  Fantasy:'Independent fantastical world influence; it does not have to violate physical reality.',
  'Science fiction':'Speculative technologies, worlds and genres independent of fantasy and surrealism.',
+ Horror:'Choose one or more horror subgenres. Each has its own influence, lock and randomization. Horror enriches the selected scene without replacing identity, typography, palette or other art controls.',
  'Cultural fusion':'Blend cultural traditions intentionally. The module does not determine nationality or faction alignment.',
  'Anime and comics':'One master switch controls all anime/comic types. Overall strength blends the selected types into the artwork; individual weights shape their mix only. Without added types, use the default style.',
  'Typography interpretation':'Select properties that transfer between font references and the world; reciprocal direction remains controlled by the original sliders.'
@@ -1005,7 +1007,7 @@ function renderFormat(openSet){
 // Keep each legacy panel's own event handlers and values while grouping it with the new modules.
 // Stable IDs keep old badges dismissed as new items are added. Bump the key for a fresh release.
 const releaseKey='nh.index.read.v1';
-const freshIds=new Set(['nhScripture','nhGroup'+Object.keys(NH_CATALOG).indexOf(ANIME_GROUP),'nhRandomPlacement','nhCenterAll','nhAreaComposition','nhAreaArt','nhDramaOn','nhSubjectOnly','nhMaterial','nhPreset','nhStudies','nhGallery','nhFinish','nhDrama','nhReflection','nhImage','nhGenesis','nhIntent','nhScene','nhFaithful','nhContinuity','nhIdentity','nhPhoto','nhGroup0','nhGroup1','nhGroup4','nhGroup6','nhTransformStyle',...NH_NEW_STYLES]);
+const freshIds=new Set(['nhScripture','nhGroup'+Object.keys(NH_CATALOG).indexOf(ANIME_GROUP),'nhRandomPlacement','nhCenterAll','nhAreaComposition','nhAreaArt','nhDramaOn','nhSubjectOnly','nhMaterial','nhPreset','nhStudies','nhGallery','nhFinish','nhDrama','nhReflection','nhImage','nhGenesis','nhIntent','nhScene','nhFaithful','nhContinuity','nhIdentity','nhPhoto','nhGroup0','nhGroup1','nhGroup4','nhGroup6','nhGroup'+Object.keys(NH_CATALOG).indexOf('Horror'),'nhTransformStyle',...NH_NEW_STYLES]);
 function readIndexState(){
  try{
   const ids=JSON.parse(localStorage.getItem(releaseKey)||'[]');
@@ -1050,7 +1052,7 @@ function transformationTarget(){
  const active=activeInfluences();
  const strongest=rows=>rows.reduce((best,row)=>!best||row.value>best.value?row:best,null)?.name;
  return strongest(active.filter(r=>r.group==='Media and techniques'))||
-  strongest(active.filter(r=>['Art movements','Anime and comics','Science fiction','Fantasy'].includes(r.group)))||
+  strongest(active.filter(r=>['Art movements','Anime and comics','Science fiction','Fantasy','Horror'].includes(r.group)))||
   (vals.anime==='On'?(vals.animeStyle==='Independent RANDOM'?'anime':vals.animeStyle):'')||
   (vals.noir==='On'?'noir':vals.dystopia==='On'?'dystopian art':'');
 }
@@ -1426,7 +1428,7 @@ const areas=[
  ['nhAreaComposition','Character, camera & composition','Placement, anatomical articulation, aspect ratios and canvas preview'],
  ['nhAreaTypography','Typography & font interactions','Display text, reciprocal influences and individual font roles'],
  ['nhAreaArt','Artistic movements, media & rendering','Art movements, techniques, noir, dystopia, anime and comics'],
- ['nhAreaWorld','Fantasy & science fiction','Fantastical and speculative worldbuilding'],
+ ['nhAreaWorld','Fantasy, science fiction & horror','Fantastical, speculative and horror worldbuilding'],
  ['nhAreaPatriot','Cultural fusion, patriotism & factions','Homelands, cultural traditions, historical eras, relationships and squad scale'],
  ['nhAreaExport','Export, saved settings & help','Target model, prompt language, copy, download and share']
 ];
@@ -1561,7 +1563,7 @@ function renderExpansionContents(previousDetails){
   [legacy('Composition and camera'),renderFormat(openSet),ratioNote,preview,legacy('Appendage articulation (where applicable)')],
   [legacy('Typography and relationships'),renderGroup(NH_TYPE_GROUP,openSet)],
   [finishPanel(),materialPanel(),transformationPanel(),legacy('Optional styles'),renderGroup('Anime and comics',openSet),renderGroup('Art movements',openSet),renderGroup('Media and techniques',openSet)],
-  [renderGroup('Fantasy',openSet),renderGroup('Science fiction',openSet)],
+  [renderGroup('Fantasy',openSet),renderGroup('Science fiction',openSet),renderGroup('Horror',openSet)],
   [renderGroup('Cultural fusion',openSet),legacy('Patriotic artwork'),renderEra(openSet),legacy('Friend / foe and action')],
   [exports,config,guide,generation]
  ];

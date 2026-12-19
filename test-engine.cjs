@@ -781,4 +781,41 @@ console.log('PASS: shared integrity protocol in all prompt formats, repair, refe
  api.restore(saved);
 }
 console.log('PASS: 4.0 varied world starting points, deterministic exports, locks, explicit scene and title authority, cast/pose checks, preset display and 3.0 migration.');
+// Dedicated horror subgenre regression: UI, explicit opt-in, prompt formats and saved settings.
+{
+ const saved=api.configuration();
+ const id='nhGroup'+run('Object.keys(NH_CATALOG).indexOf("Horror")');
+ const horrorRows=[...api.catalog.values()].filter(r=>r.group==='Horror');
+ assert.equal(horrorRows.length,33);
+ assert.equal(new Set(horrorRows.map(r=>r.id)).size,horrorRows.length);
+ assert.ok(horrorRows.every(r=>r.description&&r.description.length>30));
+ run('reset();render()');
+ assert.ok(within(id,'nhAreaWorld'));
+ assert.equal(get(id+'Enabled').checked,false);
+ const chooser=get(id).querySelectorAll('select').find(n=>n['aria-label']==='Choose Horror influence');
+ assert.ok(chooser,'horror subgenre selection must exist');
+ assert.ok(chooser.querySelectorAll('option').some(n=>n.value==='Horror/Psychological Horror'));
+ assert.doesNotMatch(api.output(),/HORROR SCOPE|Psychological Horror/);
+ api.addInfluence(api.catalog.get('Horror/Psychological Horror'),85);
+ api.addInfluence(api.catalog.get('Horror/Analog Horror'),45);
+ run('render()');
+ assert.equal(get(id+'Enabled').checked,true);
+ const selected=api.configuration();
+ for(const f of ['Optimized master','Full master','Model-adaptive','Modular','Selection only']){
+  api.state().format=f;
+  const out=api.output();
+  assert.match(out,/Psychological Horror 85%/);
+  assert.match(out,/Analog Horror 45%/);
+  assert.match(out,/HORROR SCOPE/);
+  assert.doesNotMatch(out,/Zombie Horror|Slasher Horror/);
+ }
+ api.restore(selected);
+ assert.deepEqual(api.activeInfluences().filter(r=>r.group==='Horror').map(r=>r.name).join('|'),'Psychological Horror|Analog Horror');
+ get(id+'Enabled').checked=false;get(id+'Enabled').onchange({target:get(id+'Enabled')});
+ assert.doesNotMatch(api.output(),/HORROR SCOPE|Psychological Horror 85%|Analog Horror 45%/);
+ get(id+'Enabled').checked=true;get(id+'Enabled').onchange({target:get(id+'Enabled')});
+ assert.match(api.output(),/Psychological Horror 85%/);
+ api.restore(saved);
+}
+console.log('PASS: Horror catalog, opt-in UI, export formats, independent scope, and settings round-trip.');
 testExports().catch(err=>{console.error(err);process.exitCode=1});
