@@ -71,3 +71,16 @@ The original Alpha 2f anatomy, visibility, reference-pose and equipment contact 
 Community gallery, comic page layout and future Character Genesis, Poetic Hallucinations and audio/visual translation modules remain future work.
 
 See [CHANGELOG.md](CHANGELOG.md).
+
+
+## Hall of Illusions
+
+[Explore the curated prompt gallery](https://societiesdeadpoet.github.io/Narrative-Hallucinations/hall-of-illusions/). Public exhibits have their own shareable URL, original prompt TXT, artwork, optional restorable NH settings, and a landscape social preview. The existing personal generation archive remains private and browser-local.
+
+To publish another **explicitly selected** artwork and prompt, run the publishing helper in a local repository checkout (requires Python 3 and ImageMagick 7):
+
+```sh
+python scripts/publish-illusion.py --title "Artwork title" --image artwork.png --prompt original.txt --category "Horror" --description "A short description" --settings settings.json
+```
+
+The optional settings file is the NH settings JSON export; omit it when unavailable. The helper copies the original prompt unchanged, creates a web-display image and a 1200 × 630 share preview, and generates the gallery listing and entry page. Review the generated pages and artwork before committing the updated gallery to the repository. No public upload or GitHub credentials are exposed through the browser.

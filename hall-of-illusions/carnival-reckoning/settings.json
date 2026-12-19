@@ -1,0 +1,19 @@
+{
+  "schema":"narrative-hallucinations",
+  "version":"4.0",
+  "values":{
+    "engine":"Narrative symbolic","balance":70,"intensity":"Moderate","story":"Independent RANDOM","setting":"Independent RANDOM","density":"Moderate",
+    "anchorMode":"Random","position":75,"azimuth":35,"inclination":-10,"distance":50,"pose":"Engaged with the environment",
+    "articulation":"Independent RANDOM","coordination":"Independent RANDOM",
+    "world":95,"cw":55,"tw":75,"ct":40,"cc":40,"textmode":"RANDOM","title":"Noun phrase",
+    "relationship":"Independent RANDOM","action":35,"castScale":"Individual characters",
+    "dystopia":"Off","noir":"Off","wardrobe":"Off","anime":"Off","patriot":"Off"
+  },
+  "locks":{"cx":false,"cy":false,"tx":false,"ty":false},
+  "moods":{},
+  "expansion":{
+    "format":"Optimized master","model":"Universal","language":"Expert","worldSeed":6,"formatPreset":"Instagram tall portrait","animeUnified":true,
+    "groups":{"Horror":true},
+    "influences":[{"group":"Horror","id":"Horror/Apocalyptic Horror","value":90,"enabled":true},{"group":"Horror","id":"Horror/Slasher Horror","value":95,"enabled":true}]
+  }
+}

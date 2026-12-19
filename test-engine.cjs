@@ -818,4 +818,24 @@ console.log('PASS: 4.0 varied world starting points, deterministic exports, lock
  api.restore(saved);
 }
 console.log('PASS: Horror catalog, opt-in UI, export formats, independent scope, and settings round-trip.');
+
+
+// Curated public gallery: the archived prompt must be reproducible from its editable settings.
+{
+ const saved=api.configuration();
+ const directory='hall-of-illusions/carnival-reckoning/';
+ const config=JSON.parse(fs.readFileSync(directory+'settings.json','utf8'));
+ api.restore(config);
+ const archived=fs.readFileSync(directory+'prompt.txt','utf8').replace(/\r\n/g,'\n').trimEnd();
+ assert.equal(api.output().trimEnd(),archived,'Carnival Reckoning archived prompt and restored settings must agree');
+ const exhibit=fs.readFileSync(directory+'index.html','utf8');
+ assert.match(exhibit,/property="og:image" content="https:\/\/societiesdeadpoet\.github\.io\/Narrative-Hallucinations\/hall-of-illusions\/carnival-reckoning\/share\.jpg"/);
+ assert.match(exhibit,/href="\.\.\/\.\.\/#nh3=/);
+ assert.ok(fs.existsSync(directory+'artwork.webp'));
+ assert.ok(fs.existsSync(directory+'share.jpg'));
+ assert.match(html,/href="\.\/hall-of-illusions\/"/);
+ api.restore(saved);
+ console.log('PASS: Hall of Illusions share metadata, assets, studio navigation and exact restored prompt.');
+}
+
 testExports().catch(err=>{console.error(err);process.exitCode=1});
