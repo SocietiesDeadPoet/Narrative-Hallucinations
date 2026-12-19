@@ -1,8 +1,8 @@
-/* Narrative Hallucinations 3.0 — browser-only extension of Alpha 2f.
+/* Narrative Hallucinations 4.0 — browser-side prompt engine.
    No requests to AI providers, no account, no tracking, no external dependencies. */
 (()=>{
 'use strict';
-const VERSION='3.0';
+const VERSION='4.0';
 const original={render,update,block,reset,importSavedPrompt};
 const profiles={
 'Instagram portrait':['4:5','1080 × 1350'],'Instagram tall portrait':['3:4','1080 × 1440'],'Instagram square':['1:1','1080 × 1080'],'Instagram landscape':['1.91:1','1080 × 566'],'Instagram Story / Reel':['9:16','1080 × 1920'],'X landscape':['16:9','1600 × 900'],'X square':['1:1','1200 × 1200'],'X banner':['3:1','1500 × 500'],'Facebook landscape':['1.91:1','1200 × 628'],'Facebook Story':['9:16','1080 × 1920'],'TikTok':['9:16','1080 × 1920'],'YouTube thumbnail':['16:9','1280 × 720'],'YouTube Shorts':['9:16','1080 × 1920'],'YouTube banner':['16:9','2560 × 1440'],'Pinterest':['2:3','1000 × 1500'],'Threads portrait':['4:5','1080 × 1350'],'Album / single cover':['1:1','3000 × 3000']
@@ -16,7 +16,7 @@ function signedPrompt(body){
  const text=nhWithIntegrity(body);
  return text.endsWith(PROMPT_FOOTER)?text:text+PROMPT_FOOTER;
 }
-const formats=['Optimized master','Full master','Model-adaptive','Modular','Selection only','JSON configuration','Legacy Alpha 2f'];
+const formats=['Optimized master','Full master','Model-adaptive','Modular','Selection only','JSON configuration'];
 const referenceModes=['Use supplied references if available','Existing identity (reference required if unknown)','Create original characters (no sheet required)','No character (environment / typography only)'];
 const fontModes=['Automatic fusion','Individual font roles'];
 const fontRoles=['All properties','Displayed glyphs / fidelity','Structural geometry','Surface materials','Color palette','Cultural motifs','Symbolic meaning','Atmosphere','Organic shapes','Mechanical forms','Spatial perspective'];
@@ -482,7 +482,35 @@ function renderScripture(){
  const old=$('nhScripture');
  if(old)old.replaceWith(panel);else document.querySelector('main > header').after(panel);
 }
-const defaults=()=>({theme:themeSettings(),scripture:verseSettings(),direction:directionDefaults(),scene:'',identity:'',faithful:false,continuity:false,transformStyle:false,groups:Object.fromEntries(Object.keys(NH_CATALOG).map(g=>[g,false])),influences:[],ui:'Expert',language:'Expert',model:'Universal',format:'Optimized master',reference:referenceModes[0],fontMode:fontModes[0],fonts:[],era:eras[0],eraMode:interpretations[0],accuracy:85,eraLocked:false,formatPreset:'Manual ratio',ratioWidth:4,ratioHeight:5,formatLocked:true});
+// One app-selected world seed per configuration; export and preview are pure reads.
+const freshWorldSeed=()=>Math.floor(Math.random()*0x100000000)>>>0;
+const worldFamilies={
+ 'Independent RANDOM':['a shallow horizontal field with widely separated forms','an open volume of layered translucent planes','a dense perimeter and a clear central interval','irregular islands of material surrounded by negative space','a single uninterrupted textured surface','an asymmetric enclosure of flexible surfaces','a broad diagonal flow through sparse objects','many small elements arranged in a low, radial pattern'],
+ 'Natural open space':['a vast salt flat with crystalline surface detail','a low meadow of wind-bent grasses','a floodplain with shallow branching channels','a wide snowfield marked by wind ripples','a tidal shore with exposed sediment bands','a deep open sky above a flat sand basin','a plain of soft organic growth'],
+ 'Natural enclosed space':['a compact grove with a low intertwined canopy','a hollow of layered translucent mineral sheets','an enclosed reed bed at water level','a deep root chamber of soil and fine fibers','a chamber of soft moss and damp earth','a dense canopy of oversized leaves','a porous ice chamber'],
+ 'Domestic interior':['a low room framed by fabric partitions and practical furnishings','a simple plaster room with warm woven floor coverings','a circular domestic gathering room with low seating','a compact kitchen-like workspace made of wood and ceramics','an intimate enclosed room with paper screens','an airy room with exposed timber and soft textiles','a plain room built around a single communal table'],
+ 'Public interior':['a broad communal hall with a low continuous ceiling','a spacious workshop of movable work surfaces','a gallery of freestanding flat display planes','an expansive indoor market with suspended textile dividers','a quiet reading room with long horizontal surfaces','a public assembly room with radial seating','a transit-like concourse with simple parallel bands'],
+ 'Industrial environment':['a flat production floor punctuated by freestanding machinery','a cable and textile processing room with large suspended reels','an open utility yard of low modular equipment','a spacious storage hall with a grid of movable containers','a network of broad tanks and conduits on level ground','a materials sorting area organized in horizontal bays','an expansive fabrication workshop with work platforms at ground level'],
+ 'Nonarchitectural abstract space':['a field of suspended pigment membranes','a continuous folding textile-like volume','a gradient of floating mineral particles','a vast fluid plane with expressive material boundaries','a space of expanding concentric ripples','a suspended sheet of paperlike folds','a soft volume of layered shadow and light'],
+ 'Built outdoor space':['a level communal square with temporary fabric canopies','a broad paved gathering space defined by low seating and planting','an outdoor working yard with horizontal work surfaces','a district of low modular pavilions and open gaps','an open garden court defined by patterned surfaces and foliage','a wide open-air market with freestanding stalls','a flat public promenade formed by long continuous surface bands','a sheltered open-sided gathering area made of timber and textiles'],
+ 'Unfamiliar hybrid environment':['a fluid landscape joined to flexible constructed membranes','an open field of organic pods and engineered surfaces','a chamber where woven material becomes landscape','an exposed habitat made of layered translucent skins','a flat liquid surface supporting discrete modular forms','a sheltered field of soft mineral and textile forms','an open organic landscape with isolated kinetic objects']
+};
+// Keep pose direction independent of the world seed; use anatomy-compatible staging, never a reference gesture.
+const randomPoseCues=['attention directed down toward the event, body in a three-quarter turn','attention toward an off-center event, posture turned obliquely away from camera','lateral movement with attention angled across the scene','a low, balanced pause with asymmetric body carriage','a measured pivot toward the environment, gaze following the motion','a relaxed stance facing across the event with attention directed outward','a deliberate interaction with the world at the subject’s natural reach','a rear-quarter orientation with attention on the unfolding event'];
+function freshPoseSeed(){return freshWorldSeed()}
+function poseDirection(){
+ if(vals.pose!=='Independent RANDOM'||state.scene.trim())return '';
+ return 'POSE STARTING POINT (independent app-randomized cue): '+randomPoseCues[state.poseSeed%randomPoseCues.length]+'. For multiple characters, vary other participants independently. Adapt posture, contact and motion to anatomy, action intensity and camera; retain fixed anchors.';
+}
+function worldDirection(){
+ if(state.scene.trim())return 'WORLD DESIGN: Follow explicit scene direction; independently resolve geometry, materials, atmosphere and spatial rhythm where unspecified. Do not import layouts from the reference sheet.';
+ const pool=worldFamilies[vals.setting]||worldFamilies['Independent RANDOM'];
+ const seed=state.worldSeed>>>0;
+ return 'WORLD DESIGN STARTING POINT (app-randomized within selected setting): '+pool[seed%pool.length]+'. Adapt its construction and materials to the selected era, narrative and styles; preserve its overall spatial grammar unless explicit scene direction requires otherwise. Do not substitute a familiar scene template.';
+}
+const WORLD_RULE='04 — INDEPENDENT WORLD DESIGN / DIVERSITY\nBuild a fresh physical layout from the selected setting and world starting point, then resolve material, scale, spatial rhythm, light and story consequence independently. Let active genres enrich this layout without replacing it. Reference imagery supplies identity and type, not scenery. Transfer glyph proportions and construction into non-linguistic forms rather than repeated literal symbols. If prior art is actually supplied, vary the underlying mechanism, composition and dominant material rather than rearranging the same scene. Keep motifs sparse and meaningful.';
+function modernWorldSection(master){return master.replace(/04 — INDEPENDENT WORLD DESIGN \/ DIVERSITY[\s\S]*?(?=\n\n05 —)/,WORLD_RULE);}
+const defaults=()=>({theme:themeSettings(),scripture:verseSettings(),direction:directionDefaults(),worldSeed:freshWorldSeed(),poseSeed:freshPoseSeed(),preset:'',scene:'',identity:'',faithful:false,continuity:false,transformStyle:false,groups:Object.fromEntries(Object.keys(NH_CATALOG).map(g=>[g,false])),influences:[],ui:'Expert',language:'Expert',model:'Universal',format:'Optimized master',reference:referenceModes[0],fontMode:fontModes[0],fonts:[],era:eras[0],eraMode:interpretations[0],accuracy:85,eraLocked:false,formatPreset:'Manual ratio',ratioWidth:4,ratioHeight:5,formatLocked:true});
 let state=defaults();
 const clone=x=>JSON.parse(JSON.stringify(x));
 const clamp=x=>Math.max(0,Math.min(100,Math.round(Number(x)||0)));
@@ -524,7 +552,7 @@ function groupRandom(g){
 function influenceLine(r){return r.name+' '+r.value+'% ('+safeWeight(r.value)+'): '+r.description}
 const CORE_LOCKS='Preserve each intended character once: identity, face, gender presentation, species, intrinsic anatomy and materials, proportions, limb and appendage counts, laterality, and distinguishing equipment. Repeated reference views are the same identity. Ignore reference filename, sheet layout and pose; generate a new suitable pose. Fix anatomical and mechanical attachment roots in body-local space. Each paired structure has its own left/right root; scapular structures attach at their actual shoulder-blade mounts, not the neck or same side. Body posture and parent motion determine attachment orientation; rigid mounts stay rigid, joints and flexible structures articulate within their limits. Wings, tails, limbs, prostheses and carried equipment remain attached and anatomically supported; retain visibility through camera/framing, never duplicated or relocated anatomy. Establish functional grips, support points, hand anatomy, wrist alignment and front/back orientation before composing; hands stay behind a held shield at its rear contact, never through the face. Keep projected items attached to their source without inventing hardware. Preserve natural occlusion and coherent contact. New art influences never override identity, anatomical roots, equipment integrity, explicit exact wording or strict noir color restrictions.';
 const ACCESS_LOCKS='Keep each character recognizable and present once. Keep their face, species, gender presentation, body materials, proportions, limbs and equipment. Make a new pose, not a copy of the reference pose. Fix the roots and count of every body part. Left and right paired structures stay on their own sides; shoulder-mounted appendages follow their real shoulder-blade attachments. Let posture and movement guide attached parts. Rigid mounts stay fixed; flexible or jointed parts move naturally. Show important anatomy by adjusting framing, not by adding, moving or duplicating body parts. Keep all grips, wrists, hands and equipment supports physically correct. A shield hand stays behind the shield, never through it. Projected equipment stays linked to its source. Preserve exact text and strict noir color rules. No style may change these rules.';
-const TURNAROUND_CHECK="FINAL CAST CHECK — TURNAROUND SHEETS: If the references show one identity in multiple views and no additional cast is requested, paint a solitary subject. Exactly ONE body in the entire scene. Leave the background unpopulated. The portrait, front, three-quarter, side, rear, scale silhouettes and detail panels are observations of that same body. Merge them into one mental model, discard the sheet layout, then stage one new pose from one camera. Never reproduce the row of figures, even as tiny distant copies, followers, echoes or stages of transformation. Show simultaneous states through changes to the world instead. For multiple distinct identities apply this once per identity, preserving explicitly requested participants. Count bodies across all depths before rendering and remove duplicates. Keep only optically required reflections of actual subjects.";
+const TURNAROUND_CHECK="FINAL CAST CHECK — TURNAROUND SHEETS: Count distinct identities, including referenced familiars, separately from repeated views. Exactly ONE body in the entire scene for a solitary identity without requested companions; for multiple distinct identities, one embodied participant each, with requested companions, distinct expressly requested incarnations or cast only. Merge reference panels into each identity and discard their poses and framing. Keep only physically required reflections. Stage a new body orientation, joint arrangement, gaze and equipment handling consistent with the chosen activity; changing camera angle alone is not a fresh pose. Preserve anatomy, mounts and supported grips. No copied lineup, clones or transformation echoes; show changes in the world instead.";
 function imagePrompt(body){
  if(body.endsWith(PROMPT_FOOTER))body=body.slice(0,-PROMPT_FOOTER.length);
  if(state.scripture.enabled)body=body.replace('Render only the authorized EXACT display blocks or the one scene-relevant RANDOM title.', 'Render the approved Scripture, reference and translation together with the authorized EXACT display blocks or the one verse-inspired RANDOM title.');
@@ -551,7 +579,7 @@ function referenceContract(standalone=true){
  return standalone?imagePrompt(lines.join('\n')):lines.join('\n');
 }
 function expansion(){
- const lines=['ALPHA 3.0 — CREATIVE CONVERGENCE / INDEPENDENT INFLUENCE SCOPE',
+ const lines=['ALPHA 4.0 — CREATIVE CONVERGENCE / INDEPENDENT INFLUENCE SCOPE',
   'SCOPE LOCK — 100% is maximum local emphasis, never global precedence. Resolve story, setting, pose, anchors, camera, balance and interactions independently first. Styles affect rendering; themes/genres enrich that world. Never normalize, cancel, resample or replace another control. Every active module and interaction stays visible.'];
  for(const g of Object.keys(NH_CATALOG)){const list=activeInfluences().filter(r=>r.group===g);if(!list.length)continue;
  lines.push(g.toUpperCase()+': '+(g===ANIME_GROUP?'Relative type mix within the overall Anime influence; no additional anime style. Rendering only. ':'')+list.map(influenceLine).join('; ')+'.');
@@ -563,6 +591,9 @@ function expansion(){
  if(vals.patriot==='On'&&state.era!==eras[0]){
  lines.push('HISTORICAL WARFARE ERA: '+state.era+'; interpretation: '+state.eraMode+'; historical accuracy target: '+state.accuracy+'% ('+safeWeight(state.accuracy)+'). Translate wardrobe, architecture, equipment appearance and faction symbols to the appropriate historical cultures and era, preserving identity-bearing materials and anatomical roots. Do not insert modern flags into an older era unless explicitly requested. Authorize distinct fictional era-appropriate participants where needed; no real-world hostility inferred from homelands. Depict fictional narrative scenes, not operational instructions.');
  }
+ lines.push(worldDirection());
+ const poseCue=poseDirection();if(poseCue)lines.push(poseCue);
+ if(vals.textmode==='RANDOM')lines.push('ORIGINAL TITLE: After composing the event, coin a fresh scene-specific title in the selected form. Sheet names, character titles, epithets, existing labels and reference wording are not title candidates. Never reuse them unless explicitly entered as EXACT.');
  lines.push(...creativeRules());
  const profile=profiles[state.formatPreset];
  lines.push('OUTPUT COMPOSITION: '+currentRatio()+(profile?' for '+state.formatPreset+' (design target '+profile[1]+')':'')+'. Adapt camera, placement, negative space, typography and lead visibility to this canvas rather than cropping an image intended for another format. Keep readable text and key details away from edges and likely interface overlays; actual supported dimensions vary by image model.');
@@ -580,7 +611,7 @@ function limitMessage(text){
  return extra>0?extra.toLocaleString('en-US')+(extra===1?' character':' characters')+' over the 32,000 limit. Shorten the prompt or choose a smaller export. All input is preserved.':'';
 }
 function backupSettings(){
- download('Narrative_Hallucinations_3.0_Config.json',JSON.stringify(configuration(),null,2),'application/json');
+ download('Narrative_Hallucinations_4.0_Config.json',JSON.stringify(configuration(),null,2),'application/json');
 }
 function refreshExportControls(){
  const text=$('out').value,json=state.format==='JSON configuration';
@@ -606,10 +637,10 @@ function refreshExportControls(){
 }
 function revisedBlock(){
  const base=hasAnimeTypes()?materialSelection().replace(/^Anime style: .*\n/m,''):materialSelection();
- return base.replace('ALPHA 2f — GENERATION-SPECIFIC SELECTION BLOCK','ALPHA 3.0 — GENERATION-SPECIFIC SELECTION BLOCK').replace(/^Aspect ratio: .*$/m,'Aspect ratio: '+currentRatio()).replace('All remaining variable parameters: RANDOM. Generate directly once essential inputs are present.',()=>expansion()+'\nAll remaining variable parameters: RANDOM. Generate directly once essential inputs are present.')
+ return base.replace('ALPHA 2f — GENERATION-SPECIFIC SELECTION BLOCK','ALPHA 4.0 — GENERATION-SPECIFIC SELECTION BLOCK').replace(/^Aspect ratio: .*$/m,'Aspect ratio: '+currentRatio()).replace('All remaining variable parameters: RANDOM. Generate directly once essential inputs are present.',()=>expansion()+'\nAll remaining variable parameters: RANDOM. Generate directly once essential inputs are present.')
 }
 function compactSelection(){
- return revisedBlock().split('\n').filter(line=>!/^Mandatory anatomical integrity|^Universal body-local anchor|^Reference pose decoupling|^Equipment contact \/ grip integrity|^ALPHA 3.0 — GENERATION-SPECIFIC|^These settings are explicit|^All remaining variable parameters/.test(line)).join('\n')
+ return revisedBlock().split('\n').filter(line=>!/^Mandatory anatomical integrity|^Universal body-local anchor|^Reference pose decoupling|^Equipment contact \/ grip integrity|^ALPHA 4.0 — GENERATION-SPECIFIC|^These settings are explicit|^All remaining variable parameters/.test(line)).join('\n')
 }
 function selectionExport(){
  return imagePrompt(isLegacy()?CHARACTER_REFERENCE_OVERRIDE+'\n\n'+materialSelection():referenceContract(false)+'\n\n'+revisedBlock());
@@ -635,7 +666,7 @@ const OPTIMIZED_REWRITES={
 };
 const OPTIMIZED_CONDITIONAL_SOURCES={
  '01A':'1282:f1c59e19','02C':'4663:0acddc7c','03':'2248:aeb95540',
- '06':'2092:ace438b6','07':'5877:77e52481','07A':'8249:457fe58d'
+ '04':'1291:d94ab3bf','06':'2092:ace438b6','07':'5877:77e52481','07A':'8249:457fe58d'
 };
 // These instructions supplement the active selection rows. Keep free-form values in
 // the selection block, out of the rule compiler and its source fingerprints.
@@ -711,6 +742,7 @@ function optimizedRules(source=MASTER,values=vals){
   const lines=section.split('\n').filter(Boolean);
   // Unknown controls or changed source retain the canonical section.
   const known=(...keys)=>keys.every(k=>by[k][3].includes(values[k]));
+  if(id==='04'&&fingerprint==='1291:d94ab3bf')return WORLD_RULE;
   if(id==='01A')return Object.values(moodProfile()).some(n=>n>0)?
    '01A — MOOD STABILIZER\nUse independent 0–100 intensities. Zero has no effect. Custom moods guide emotion only. Blend opposing emotions without changing identity or explicit controls.':'';
   if(id==='02C'&&known('castScale','patriot','patriotCast'))return castRules(values);
@@ -727,7 +759,7 @@ function optimizedRules(source=MASTER,values=vals){
 function optimizedMaster(selection,contract){
  const rules=optimizedRules();
  if(rules===null)return null;
- return 'NARRATIVE HALLUCINATIONS — ALPHA 3.0 / OPTIMIZED MASTER\n'+contract+'\n\n'+optimizedSelection(selection)+'\n\n'+rules+'\nEND ALPHA 3.0 — OPTIMIZED MASTER';
+ return 'NARRATIVE HALLUCINATIONS — ALPHA 4.0 / OPTIMIZED MASTER\n'+contract+'\n\n'+optimizedSelection(selection)+'\n\n'+rules+'\nEND ALPHA 4.0 — OPTIMIZED MASTER';
 }
 
 function output(){
@@ -735,15 +767,15 @@ function output(){
  if(state.format==='Selection only')return selectionExport();
  return imagePrompt(compilePrompt());
 }
-function masterForExport(){return hasAnimeTypes()?MASTER.replace(/^ANIME STYLE: .*$/m,'ANIME STYLE: Use only the selected anime/comic type blend at its relative weights within overall Anime influence. Do not add a separate fallback or random anime style.'):MASTER}
+function masterForExport(){const master=modernWorldSection(MASTER).replace(/^2\.0 ALPHA 2f — NARRATIVE HALLUCINATIONS/,'NARRATIVE HALLUCINATIONS — 4.0 CANONICAL RULES').replace(/END ALPHA 2f$/,'END ALPHA 4.0');return hasAnimeTypes()?master.replace(/^ANIME STYLE: .*$/m,'ANIME STYLE: Use only the selected anime/comic type blend at its relative weights within overall Anime influence. Do not add a separate fallback or random anime style.'):master}
  function compilePrompt(){
  if(isLegacy())return materialSelection()+'\n\n'+MASTER;
  const locksText=state.language==='Accessible'?ACCESS_LOCKS:CORE_LOCKS;
  const contract=referenceContract(false);
  const selection=revisedBlock();
  if(state.format==='Selection only')return selectionExport();
- if(state.format==='Optimized master')return optimizedMaster(selection,contract)||('NARRATIVE HALLUCINATIONS — ALPHA 3.0 / CREATIVE CONVERGENCE\n'+contract+'\n'+CORE_LOCKS+'\n\n'+selection+'\n\n'+masterForExport());
- const preamble='NARRATIVE HALLUCINATIONS — ALPHA 3.0 / CREATIVE CONVERGENCE\nCreate one original unified image. Generate directly when essential inputs are available. Do not print settings or analysis in the art.\n'+contract+'\n'+locksText;
+ if(state.format==='Optimized master')return optimizedMaster(selection,contract)||('NARRATIVE HALLUCINATIONS — ALPHA 4.0 / CREATIVE CONVERGENCE\n'+contract+'\n'+CORE_LOCKS+'\n\n'+selection+'\n\n'+masterForExport());
+ const preamble='NARRATIVE HALLUCINATIONS — ALPHA 4.0 / CREATIVE CONVERGENCE\nCreate one original unified image. Generate directly when essential inputs are available. Do not print settings or analysis in the art.\n'+contract+'\n'+locksText;
  if(state.format==='Full master'&&state.language==='Expert'){
  return preamble+'\n\n'+selection+'\n\n'+masterForExport()
  }
@@ -773,19 +805,19 @@ function warnings(){
  if(d.parts.some(p=>!p.surface.trim()))w.push('Name each extra surface to include it in your prompt.');
  if(d.material==='Matte'&&d.reflected)w.push('Matte surfaces cannot show a clear reflection. Choose a polished finish or remove the reflection subject.');
  if(d.drama&&d.motif==='No physical mask'&&['Worn','Held'].includes(d.placement))w.push('The placement applies symbolically because physical masks are off.');
- if(isLegacy()&&creativeRules().length)w.push('Choose a 3.0 export to include creative, material and expression controls.');
+ if(isLegacy()&&creativeRules().length)w.push('Choose a 4.0 export to include creative, material and expression controls.');
  if(state.reference===referenceModes[3])w.push('Environment-only is a fallback: character sheets attached to the image-generation request automatically require every distinct referenced character to appear.');
  if(vals.patriot==='On'&&!countryProfile().length)w.push('Patriotism is on but no homeland is selected. Specify the country or the image model will be instructed to ask.');
  if(state.reference!==referenceModes[3]&&(vals.distance<25||(anchorTarget('cx')!==null&&(anchorTarget('cx')<20||anchorTarget('cx')>80))||(anchorTarget('cy')!==null&&(anchorTarget('cy')<22||anchorTarget('cy')>78)))&&['Broadly extended','Elevated / lifted','Partially extended'].includes(vals.articulation))w.push('Close framing or an edge anchor may hide extended appendages. Consider moving the anchor inward or increasing camera distance.');
  if(vals.density==='Dense'&&(vals.balance<=25||activeInfluences().length>7))w.push('Dense visuals plus many strong influences may compete. Try fewer or lower-weight influences if the output becomes cluttered.');
  if(vals.noir==='On'&&activeInfluences().some(r=>/Chromatic|Fauvism|Pop Art|Psychedelic/.test(r.name)))w.push('Strict/selective noir color takes priority over color-rich artistic influences.');
  if(state.formatPreset==='Custom ratio'&&(!Number.isInteger(state.ratioWidth)||!Number.isInteger(state.ratioHeight)||state.ratioWidth<1||state.ratioHeight<1))w.push('Choose positive integer custom ratio values.');
- if(isLegacy()&&(activeInfluences().length||state.formatPreset!=='Manual ratio'||state.era!==eras[0]||state.fontMode!==fontModes[0]))w.push('Legacy Alpha 2f export deliberately omits 3.0 additions.');
+ if(isLegacy()&&(activeInfluences().length||state.formatPreset!=='Manual ratio'||state.era!==eras[0]||state.fontMode!==fontModes[0]))w.push('Legacy Alpha 2f export deliberately omits 4.0 additions.');
  if(state.format==='Full master'&&state.language==='Expert')w.push('Full master contains all modules for reference. Choose Optimized master to export active rules only.');
  return w;
 }
 function normalizeConfig(raw){
- if(!raw||raw.schema!=='narrative-hallucinations'||!['3.0','2f'].includes(raw.version)||!raw.values||typeof raw.values!=='object')throw Error('Unsupported configuration');
+ if(!raw||raw.schema!=='narrative-hallucinations'||!['4.0','3.0','2f'].includes(raw.version)||!raw.values||typeof raw.values!=='object')throw Error('Unsupported configuration');
  const nv={},nl={};
  for(const [k,l,t,opts,def,locked] of defs){const x=raw.values[k];let value=clone(def);
   if(t==='range'&&Number.isInteger(x)&&x>=opts[0]&&x<=opts[1])value=x;
@@ -800,6 +832,9 @@ function normalizeConfig(raw){
  }
  nv.anchorMode=choice(raw.values.anchorMode,['Manual','Random','Center'],'Manual');
  const ns=defaults(),e=raw.expansion||{};
+ ns.worldSeed=Number.isInteger(e.worldSeed)&&e.worldSeed>=0&&e.worldSeed<=0xffffffff?e.worldSeed:freshWorldSeed();
+ ns.poseSeed=Number.isInteger(e.poseSeed)&&e.poseSeed>=0&&e.poseSeed<=0xffffffff?e.poseSeed:freshPoseSeed();
+ ns.preset=Object.hasOwn(presetRows,e.preset)?e.preset:'';
  ns.theme=themeSettings(e.theme);
  ns.scripture=verseSettings(e.scripture);
  ns.direction=restoreDirection(e.direction);
@@ -846,13 +881,12 @@ const presetRows={
  'Dense dystopian heritage':{balance:75,intensity:'Moderate',density:'Dense',dystopia:'On',styles:[['Surrealism interpretation/Aesthetic',65],['Art movements/Art Deco',55]]},
  'Extreme surreal solo':{balance:5,intensity:'Extreme',density:'Rich',castScale:'Individual characters',styles:[['Surrealism interpretation/Structural',95],['Surrealism interpretation/Conceptual',85],['Surrealism interpretation/Typographic',85]]},
  'Anime-cinematic hybrid':{balance:80,intensity:'Moderate',density:'Rich',anime:'On',animeStrength:70,animeStyle:'Cinematic anime',styles:[['Anime and comics/Cel shading',75],['Media and techniques/Cinematic photography',60]]},
- 'Happy little landscapes':{balance:90,intensity:'Restrained',density:'Moderate',styles:[['Media and techniques/Happy Little Landscapes',90],['Media and techniques/Oil painting',70]]},
- 'Original Alpha 2f':null
+ 'Happy little landscapes':{balance:90,intensity:'Restrained',density:'Moderate',styles:[['Media and techniques/Happy Little Landscapes',90],['Media and techniques/Oil painting',70]]}
 };
 function applyPreset(p){
  if(!Object.hasOwn(presetRows,p))return;
  const data=presetRows[p];
- if(!data){state.influences=state.influences.filter(r=>r.locked);for(const g of Object.keys(state.groups))state.groups[g]=state.influences.some(r=>r.group===g);state.fontMode=fontModes[0];state.era=eras[0];state.formatPreset='Manual ratio';state.format='Legacy Alpha 2f';render();return}
+ state.preset=p;
  // Presets are explicit choices. Preserve entered references, text, homelands and existing locks.
  state.format=state.format==='Legacy Alpha 2f'?'Model-adaptive':state.format;
  state.influences=state.influences.filter(r=>r.locked);for(const g of Object.keys(state.groups))state.groups[g]=state.influences.some(r=>r.group===g);
@@ -960,7 +994,7 @@ function renderFormat(openSet){
    const files=selected.map(name=>{state.formatPreset=name;vals.ratio=profiles[name][0];return '=== '+name+' ===\n'+output()});
    const invalid=files.findIndex(overLimit);
    if(invalid>=0){message.textContent=selected[invalid]+' · '+limitMessage(files[invalid]);return}
-   download('Narrative_Hallucinations_3.0_Platform_Variants.txt',files.join('\n\n'));
+   download('Narrative_Hallucinations_4.0_Platform_Variants.txt',files.join('\n\n'));
    message.textContent='Use one section per generation. Each prompt fits the 32,000 character limit.';
   }finally{state.formatPreset=old;vals.ratio=oldRatio;state.format=oldFormat;update()}
  },'Download a collection. Use one prompt at a time.'));
@@ -1488,14 +1522,14 @@ function renderExpansionContents(previousDetails){
  document.body.classList.toggle('nh-beginner',state.ui==='Beginner');
  const quick=el('section',{},[el('h2',{text:'Creative starting point'}),el('div',{class:'nh-option-grid'},[
  labelSelect('nhMode','Interface','Beginner keeps core creative controls visible; Expert reveals every original control and new module.', ['Beginner','Expert'],state.ui,v=>{state.ui=v;render()}),
- labelSelect('nhPreset','Starter preset','Apply a curated starting point. Changes listed creative settings and unlocked style rows; exact text and homeland entries remain.', ['Choose a preset…',...Object.keys(presetRows)],'Choose a preset…',v=>applyPreset(v)),
+ labelSelect('nhPreset','Starter preset','Apply a curated starting point. Changes listed creative settings and unlocked style rows; exact text and homeland entries remain.', ['Choose a preset…',...Object.keys(presetRows)],state.preset||'Choose a preset…',v=>{if(v==='Choose a preset…'){state.preset='';update();return}applyPreset(v)}),
  labelSelect('nhReferences','Reference intent','Choose the reference intent when no character sheets are attached. Supplied character sheets always require every distinct referenced identity to appear unless the current request expressly excludes them; the environment-only option is a fallback.',referenceModes,state.reference,v=>set('reference',v))
  ]),el('p',{class:'nh-help',text:'Choose a starter preset or build your own. Find Grok studies and your gallery in Image & character tools. Generate artwork in your preferred AI.'})]);
  const exports=el('section',{},[el('h2',{text:'Export & compatibility'}),el('div',{class:'nh-option-grid'},[
  labelSelect('nhModel','Target model','Select a qualitative instruction format and reference guidance. Adapters are experimental and do not guarantee model compliance.',models,state.model,v=>set('model',v)),
  labelSelect('nhLanguage','Prompt language','Accessible uses clear compressed anatomy instructions; Expert retains detailed terminology. Neither removes the critical safeguards. Optimized master uses one consolidated comprehensive wording in both languages.',['Accessible','Expert'],state.language,v=>set('language',v)),
- labelSelect('nhExport','Export structure','Full master keeps the long original rules in Expert language. Optimized master consolidates repeated rules and includes applicable modules while preserving all selected settings and detailed safeguards. Model-adaptive and Modular are compact. Selection and JSON are configuration exports. Legacy retains the original 2f structure. Every prompt export includes the shared user-authority protocol; JSON remains settings data.',formats,state.format,v=>set('format',v))
- ]),el('p',{class:'nh-help',text:'Optimized master includes active rules and selected settings. The 32,000 character check applies to each prompt. Full master in Expert mode and Legacy Alpha 2f remain available as reference archives.'})]);
+ labelSelect('nhExport','Export structure','Full master keeps the long original rules in Expert language. Optimized master consolidates repeated rules and includes applicable modules while preserving all selected settings and detailed safeguards. Model-adaptive and Modular are compact. Selection and JSON are configuration exports. Every prompt export includes the shared user-authority protocol; JSON remains settings data.',formats,state.format,v=>set('format',v))
+ ]),el('p',{class:'nh-help',text:'Optimized master includes active rules and selected settings. The 32,000 character check applies to each prompt. Full master in Expert mode remains a reference archive; older Alpha 2f releases remain in GitHub history.'})]);
  renderScripture();
  renderTheme();
  root.append(quick,$('nhTheme'),$('nhScripture'));
@@ -1553,7 +1587,7 @@ update=function(){
  if(status){
   const target=transformationTarget();
   status.textContent=!state.transformStyle?'Rebuild the whole scene in the chosen style while keeping each character recognizable.':
-   isLegacy()?'Choose a 3.0 export to include the transformation.':
+   isLegacy()?'Choose a 4.0 export to include the transformation.':
    target?'Using '+target+'. Other influences keep their strengths.':'Choose a medium or art style below to activate the transformation.';
  }
  const fallbackRow=animeLegacyRows.find(row=>row.querySelector('input[id^=v_],select[id^=v_]')?.id==='v_animeStyle');if(fallbackRow)fallbackRow.hidden=hasAnimeTypes();
@@ -1573,21 +1607,26 @@ render=function(){return preserveViewport(()=>{
  update();
 })};
 reset=function(){sample=null;requestId++;original.reset();state=defaults()};
+const baseRand=rand;
+rand=function(k){
+ const previous=vals[k];baseRand(k);
+ if(vals[k]!==previous&&['setting','pose'].includes(k)){const key=k==='setting'?'worldSeed':'poseSeed';let next=freshWorldSeed();if(next===state[key])next=(next+1)>>>0;state[key]=next;}
+};
 block=function(){return isLegacy()?materialSelection():revisedBlock()};
 // The original update calls block as a global. Use the original block internally; exported text is replaced by update().
 importSavedPrompt=async function(file){
  const status=$('importStatus');status.hidden=false;
  try{const data=await file.text();if(data.length>2500000)throw Error('Configuration is too large');
  const match=data.match(/^NH_CONFIG_JSON: (.+)$/m);
- if(match||data.trim().startsWith('{')){const raw=JSON.parse(match?match[1]:data);restore(raw);status.textContent='Restored Alpha 3.0 configuration, including locks and creative influences.';return}
+ if(match||data.trim().startsWith('{')){const raw=JSON.parse(match?match[1]:data);restore(raw);status.textContent='Restored Alpha 4.0 configuration, including locks and creative influences.';return}
  // Alpha 2f prompt migration. Do not import instructions as executable source.
  const parsed=parseSavedPrompt(data);if(!Object.keys(parsed.values).length&&!(parsed.hasMood&&parsed.moodState)){status.textContent='No compatible generation settings found. Current settings were not changed.';return}
- state=defaults();await original.importSavedPrompt(file);status.textContent+=' Loaded compatible base settings. For all 3.0 settings and locks, import a settings JSON backup.';
+ state=defaults();await original.importSavedPrompt(file);status.textContent+=' Loaded compatible base settings. For all 4.0 settings and locks, import a settings JSON backup.';
  }catch(e){status.textContent='Unable to load configuration: '+e.message+'. Current settings were not changed.'}
 };
 $('importFile').accept='.txt,.json,text/plain,application/json';
 $('import').textContent='Upload prompt / JSON';
-$('import').title='Load Alpha 2f text or Alpha 3.0 text/JSON configuration';
+$('import').title='Load Alpha 2f text or Alpha 3.0/4.0 text/JSON configuration';
 $('all').onclick=()=>{
  const d=state.direction;
  if(d.focusOn)rollDirection('focus');
@@ -1602,7 +1641,7 @@ $('copy').onclick=()=>{if(!$('copy').disabled)copy($('out').value)};
 $('save').onclick=()=>{
  if($('save').disabled)return;
  if(state.format==='JSON configuration')return backupSettings();
- download('Narrative_Hallucinations_3.0_Prompt.txt',$('out').value);
+ download('Narrative_Hallucinations_4.0_Prompt.txt',$('out').value);
 };
 $('nhBackup').onclick=backupSettings;
 $('nhArchive').onclick=()=>download('NH_Reference_Archive.txt',$('out').value);

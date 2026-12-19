@@ -1,5 +1,14 @@
 # Changelog
 
+## Alpha 4.0 — The Overhaul
+
+- Replace the repeated scenery-motif inventory in modern masters with an independently sampled, setting-family-specific starting point. Keep the sampled world direction stable through export, previews, JSON, and locked settings. Explicit scene directions take precedence.
+- Add independent anatomy-compatible staging cues for delegated random pose without changing selected poses, anchors, camera, or action. Distinguish reference views from distinct identities, companions and explicitly requested incarnations.
+- Reject reference sheet names, existing subtitles and epithets as shortcuts in RANDOM title mode; preserve EXACT wording.
+- Keep applied starter preset visible after UI redraws. Remove Alpha 2f from live presets and formats; retain historical source and migrate old configurations to Optimized master.
+- Preserve the AI-conversation Scripture approval workflow and replace stale in-app approval test expectations. Retain the Prompt Integrity Protocol and scope, anatomy, material, equipment, exact wording and export safeguards.
+- Expand regression coverage for world and pose variation, deterministic exports, locked selections, old configurations, preset display, and confirmed by-code-path Scripture gating. External image-model compliance is not guaranteed.
+
 ## Alpha 3.0 — Scripture review and artwork export
 
 - Separate scripture review copy/download from artwork exports. Review TXT has a distinct filename; artwork export remains locked until the verified passage is approved in NH.

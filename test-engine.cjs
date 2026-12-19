@@ -49,7 +49,7 @@ function checkIntegrity(prompt){
 assert.ok(html.indexOf('src="./prompt-integrity.js')<html.indexOf('<script>'));
 run(source);
 run(fs.readFileSync('catalog.js','utf8'));
-let ext=fs.readFileSync('convergence.js','utf8').replace(/\}\)\(\);\s*$/, 'globalThis.test={mirrorRay,reflectionRepair,studyConfig,densityVariant,output,configuration,restore,addInfluence,applyPreset,state:()=>state,activeInfluences,warnings,referenceContract,selectionExport,optimizedRules,optimizedSelection,revisedBlock,materialSelection,catalog,renderExpansion};})();');
+let ext=fs.readFileSync('convergence.js','utf8').replace(/\}\)\(\);\s*$/, 'globalThis.test={mirrorRay,reflectionRepair,studyConfig,densityVariant,output,configuration,restore,addInfluence,applyPreset,state:()=>state,activeInfluences,warnings,referenceContract,selectionExport,optimizedRules,optimizedSelection,revisedBlock,materialSelection,catalog,renderExpansion,worldDirection,worldFamilies,poseDirection};})();');
 run(ext);
 const api=ctx.test;
 const get=id=>registry.get(id);
@@ -106,7 +106,7 @@ api.renderExpansion();
 assert.equal(win.scrollY,1100,'redraw without a visible control should restore absolute scroll');
 simulateClamp=false;win.scrollY=0;win.scrollX=0;doc.activeElement=doc.body;
 run('vals.patriot="Off";render()');
-assert.match(get('out').value,/ALPHA 3.0/);
+assert.match(get('out').value,/ALPHA 4.0/);
 assert.match(get('out').value,/MANDATORY ANATOMICAL INTEGRITY/);
 assert.ok(api.catalog.size>=200);console.log('catalog entries',api.catalog.size);
 api.state().format='Legacy Alpha 2f';
@@ -275,7 +275,7 @@ api.state().format='Full master';
 const baselineFull=api.output();
 api.state().format='Optimized master';
 const baselineOptimized=api.output();
-assert.match(baselineOptimized,/ALPHA 3.0 \/ OPTIMIZED MASTER/);
+assert.match(baselineOptimized,/ALPHA 4.0 \/ OPTIMIZED MASTER/);
 assert.equal(baselineOptimized.match(/MANDATORY CHARACTER REFERENCE OVERRIDE — ALWAYS ACTIVE/g).length,1);
 assert.ok(baselineOptimized.length<baselineFull.length*.65,'default optimized prompt should be substantially shorter');
 console.log('Default export characters: full='+baselineFull.length+', optimized='+baselineOptimized.length+', reduction='+Math.round((1-baselineOptimized.length/baselineFull.length)*100)+'%');
@@ -287,7 +287,7 @@ for(const phrase of [
  'grasp/brace stays on its rear face','never penetration','Two-handed items need two valid distinct contacts',
  'For a genuinely lone character',
  'never render the word RANDOM','INDEPENDENT WORLD DESIGN / DIVERSITY',
- 'PLACEMENT FIRST / CAMERA / CHARACTER BEHAVIOR','Do not assume rocky ground'
+ 'PLACEMENT FIRST / CAMERA / CHARACTER BEHAVIOR','Build a fresh physical layout from the selected setting'
 ])assert.ok(baselineOptimized.includes(phrase),'missing optimized rule: '+phrase);
 assert.doesNotMatch(baselineOptimized,/07A? — |01A — |Small squads|Battlefield squads|EXACT: reproduce/);
 assert.ok(baselineOptimized.length<=32000);
@@ -402,10 +402,9 @@ console.log('PASS: original and extension scripts executed, core/legacy output, 
  state.direction.paintOn=true;state.direction.paint=90;
  Object.assign(state.theme,{enabled:true,book:'Psalms',passage:'23',strength:65});
  for(const k of Object.keys(state.theme.axes))state.theme.axes[k]=100;
- Object.assign(state.scripture,{enabled:true,approved:false,mode:'User-Specified Reference',version:'KJV',reference:'Psalm 23:1-3',quote:"The Lord is my shepherd; I shall not want. He maketh me to lie down in green pastures: he leadeth me beside the still waters. He restoreth my soul: he leadeth me in the paths of righteousness for his name's sake."});
+ Object.assign(state.scripture,{enabled:true,approved:false,mode:'User-Supplied Scripture',version:'KJV',reference:'Psalm 23:1-3',quote:"The Lord is my shepherd; I shall not want. He maketh me to lie down in green pastures: he leadeth me beside the still waters. He restoreth my soul: he leadeth me in the paths of righteousness for his name's sake."});
  api.renderExpansion();
- assert.equal(get('nhApproveVerse').disabled,false,'range can be approved');
- get('nhApproveVerse').click();assert.equal(state.scripture.approved,true);
+ assert.equal(get('nhApproveVerse'),undefined,'approval occurs in AI conversation, not NH');
  const assertScope=prompt=>{
   assert.equal(prompt.split('SCOPE LOCK —').length,2,'exactly one scope lock');
   assert.equal(prompt.split('FINAL INFLUENCE CHECK —').length,2,'exactly one final scope check');
@@ -419,7 +418,7 @@ console.log('PASS: original and extension scripts executed, core/legacy output, 
   assert.match(prompt,/Character screen-space anchor X\/Y: 85% \/ 55%/);
   assert.match(prompt,/World-to-Type \/ Type-to-World: 95% \/ 5%/);
   assert.match(prompt,/Typography \/ World interaction: 75%/);
-  assert.match(prompt,/APPROVED SCRIPTURE — Required in addition to the title/);
+  assert.match(prompt,/APPROVED SCRIPTURE — After the user approves the verified verse in the AI conversation/);
   assert.ok(prompt.includes(state.scripture.quote));
   assert.doesNotMatch(prompt,/\(dominant\)|takes precedence over creative defaults/);
   assert.ok(prompt.indexOf('SCOPE LOCK —')<prompt.indexOf('Retro 1980s anime 100%'));
@@ -630,45 +629,37 @@ async function testExports(){
   assert.ok(!clipboard.includes('NH_CONFIG_JSON:'));
  };
  await checkPreview();
- // Scripture verification and artwork exports must be distinct, even if the user
- // has approved the verse in a separate chat but has not yet approved it in NH.
+ // Scripture review is a gate in the AI conversation, not a stale in-app approval.
  const verse="The LORD is my shepherd; I shall not want. He maketh me to lie down in green pastures: he leadeth me beside the still waters. He restoreth my soul: he leadeth me in the paths of righteousness for his name's sake.";
  const verseState=api.state().scripture;
- Object.assign(verseState,{enabled:true,mode:'User-Specified Reference',reference:'Psalm 23:1-3'});
+ Object.assign(verseState,{enabled:true,mode:'User-Specified Reference',reference:''});
  const selectedBefore=JSON.stringify(api.configuration().values);
  const locksBefore=JSON.stringify(api.configuration().locks);
- const formatBefore=api.state().format;
  api.renderExpansion();run('update()');
- assert.match(out.value,/SCRIPTURE REVIEW ONLY/);
  assert.ok(copyButton.disabled&&save.disabled&&get('copyblock').disabled);
- assert.equal(get('nhApproveVerse').disabled,true);
- assert.match(count.textContent,/artwork locked until verse approval/);
- get('nhCopyScriptureReview').click();
- assert.match(clipboard,/SCRIPTURE REVIEW ONLY/);
- get('nhDownloadScriptureReview').click();
- assert.match(await file.text(),/SCRIPTURE REVIEW ONLY/);
+ get('nhVerse_reference').oninput({target:{value:'Psalm 23:1-3'}});
+ assert.equal(copyButton.disabled,false);
+ assert.match(out.value,/SCRIPTURE VERIFICATION FIRST — BEFORE ARTWORK EXECUTION/);
+ assert.match(out.value,/Is this the proper verse/);
+ assert.match(out.value,/Wait for their explicit approval in this same AI conversation/);
+ assert.match(out.value,/Psalm 23:1-3/);
+ assert.match(out.value,/Use only KJV/);
+ await checkPreview();
+ get('nhVerse_mode').onchange({target:{value:'User-Supplied Scripture'}});
+ assert.ok(copyButton.disabled);
+ get('nhVerse_reference').oninput({target:{value:'Psalm 23:1-3'}});
  get('nhVerse_quote').oninput({target:{value:verse}});
- assert.equal(get('nhApproveVerse').disabled,false);
- get('nhApproveVerse').click();
- assert.equal(verseState.approved,true);
- assert.doesNotMatch(out.value,/SCRIPTURE REVIEW ONLY/);
- assert.match(out.value,/APPROVED SCRIPTURE/);
+ assert.equal(copyButton.disabled,false);
  assert.ok(out.value.includes(verse));
- assert.ok(out.value.includes('Psalm 23:1-3 (KJV)'));
  assert.equal(JSON.stringify(api.configuration().values),selectedBefore);
  assert.equal(JSON.stringify(api.configuration().locks),locksBefore);
- assert.equal(api.state().format,formatBefore);
- assert.equal(get('nhCopyApprovedArtwork').disabled,false);
- get('nhCopyApprovedArtwork').click();assert.equal(clipboard,out.value);
- get('nhDownloadApprovedArtwork').click();assert.equal(await file.text(),out.value);
  await checkPreview();
- get('copyblock').click();assert.match(clipboard,/APPROVED SCRIPTURE/);
- // Changing the passage requires a new review; approval cannot leak from imports.
- api.restore(api.configuration());assert.equal(api.state().scripture.approved,false);
- assert.ok(copyButton.disabled&&save.disabled);
- assert.match(out.value,/SCRIPTURE REVIEW ONLY/);
+ get('copyblock').click();assert.match(clipboard,/SCRIPTURE VERIFICATION FIRST/);
+ api.restore(api.configuration());assert.equal(api.state().scripture.approved,undefined);
+ assert.match(out.value,/Wait for their explicit approval/);
+ await checkPreview();
  run('reset();render()');await checkPreview();
- console.log('PASS: separate review TXT/clipboard, explicit verse approval, full artwork TXT/clipboard, settings preserved and fresh approval on imported configuration.');
+ console.log('PASS: in-conversation Scripture approval gate, required inputs, exact exports and preserved settings.');
  get('copyblock').click();assert.equal(clipboard,api.selectionExport());
  const initial=api.configuration();
  for(const format of ['Full master','Legacy Alpha 2f']){
@@ -723,4 +714,71 @@ for(const mode of ['DISABLED','ENABLED','EVOLUTION','REINCARNATION']){
  gen.reset();gen.importText(prompt);assert.equal(gen.completePrompt(),prompt);
 }
 console.log('PASS: shared integrity protocol in all prompt formats, repair, reference contracts, analysis, density variants and all four Genesis identity modes; settings imports and JSON unchanged.');
+
+// 4.0 regression: world seed stays stable, family drives structural diversity, title is
+// not sourced from identity labels, modern export never contains the old motif inventory.
+{
+ const saved=api.configuration();
+ run('reset();render();vals.setting="Built outdoor space";render()');
+ const modern=['Optimized master','Full master','Model-adaptive','Modular','Selection only'];
+ const hints=new Set();
+ for(let i=0;i<api.worldFamilies['Built outdoor space'].length;i++){
+  api.state().worldSeed=i;
+  hints.add(api.worldDirection());
+ }
+ assert.equal(hints.size,api.worldFamilies['Built outdoor space'].length);
+ api.state().worldSeed=3;api.state().poseSeed=0;
+ for(const format of modern){
+  api.state().format=format;
+  const before=JSON.stringify(api.configuration());
+  const text=api.output();
+  assert.match(text,/WORLD DESIGN STARTING POINT .*district of low modular pavilions/);
+  assert.match(text,/ORIGINAL TITLE:.*epithets/);
+  assert.match(text,/POSE STARTING POINT .*attention directed down/);
+  assert.match(text,/reference[d]? familiars/);
+  assert.match(text,/changing camera angle alone is not a fresh pose/);
+  assert.doesNotMatch(text,/Do not assume rocky ground, ruins, winding pathways/);
+  assert.equal(api.output(),text);
+  assert.equal(JSON.stringify(api.configuration()),before);
+ }
+ const config=api.configuration();
+ const stable=api.output();
+ api.restore(config);
+ assert.equal(api.output(),stable);
+ run('locks.setting=true;rand("setting")');
+ assert.equal(api.state().worldSeed,3);
+ assert.equal(run('vals.setting'),'Built outdoor space');
+ assert.equal(api.state().poseSeed,0);
+ run('locks.setting=false;rand("setting")');
+ assert.notEqual(api.state().worldSeed,3);
+ assert.notEqual(run('vals.setting'),'Built outdoor space');
+ assert.match(api.output(),/WORLD DESIGN STARTING POINT/);
+ assert.equal(api.state().poseSeed,0,'world randomization must not resample pose cue');
+ run('locks.pose=true;rand("pose")');
+ assert.equal(api.state().poseSeed,0);
+ run('locks.pose=false;rand("pose")');
+ assert.notEqual(api.state().poseSeed,0);
+ assert.doesNotMatch(api.output(),/POSE STARTING POINT/,'explicit selected pose takes priority');
+ run('vals.pose="Independent RANDOM"');
+ assert.match(api.output(),/POSE STARTING POINT/);
+ api.state().scene='Use a single open garden courtyard';
+ assert.match(api.output(),/WORLD DESIGN: Follow explicit scene direction/);
+ assert.doesNotMatch(api.output(),/WORLD DESIGN STARTING POINT|POSE STARTING POINT/);
+ assert.match(api.output(),/Use a single open garden courtyard/);
+ run('vals.textmode="EXACT";vals.exact=["The Ember Warden"]');
+ assert.doesNotMatch(api.output(),/ORIGINAL TITLE:/);
+ assert.match(api.output(),/The Ember Warden/);
+ assert.equal(get('nhExport').children.some(x=>x.value==='Legacy Alpha 2f'),false);
+ assert.equal(get('nhPreset').children.some(x=>x.value==='Original Alpha 2f'),false);
+ api.applyPreset('Extreme surreal solo');
+ assert.equal(get('nhPreset').value,'Extreme surreal solo');
+ const old=api.configuration();
+ old.version='3.0';old.expansion.format='Legacy Alpha 2f';delete old.expansion.worldSeed;delete old.expansion.poseSeed;
+ api.restore(old);
+ assert.equal(api.configuration().version,'4.0');
+ assert.equal(api.state().format,'Optimized master');
+ assert.equal(api.state().preset,'Extreme surreal solo');
+ api.restore(saved);
+}
+console.log('PASS: 4.0 varied world starting points, deterministic exports, locks, explicit scene and title authority, cast/pose checks, preset display and 3.0 migration.');
 testExports().catch(err=>{console.error(err);process.exitCode=1});

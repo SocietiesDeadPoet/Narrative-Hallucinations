@@ -1,6 +1,6 @@
 # Narrative Hallucinations
 
-**Alpha 3.0 — Creative Convergence** · MadHouse Creations
+**Alpha 4.0 — The Overhaul** · MadHouse Creations
 
 *Don't just imagine the world. Rewrite its rules.*
 
@@ -22,16 +22,27 @@ In Composition and camera, enable Random Placement to delegate each unlocked X/Y
 
 The creative workspace groups the original controls with their corresponding 3.0 additions: creative direction and surrealism; character/camera/composition; typography and font interactions; art/media/rendering; fantasy and science fiction; cultural fusion, patriotism, factions and historical eras; and export/configuration. Each area can be collapsed or reached from the section navigation. Grouping does not change prompt rules or saved settings.
 
+## 4.0 stabilization
+
+- All styles use a varied, family-appropriate world starting point instead of the earlier repeated list of scenery motifs. The application samples a starting point and preserves it in configuration JSON. Use the existing unlocked Setting family randomizer to refresh it. An explicit scene direction takes priority.
+- Independent RANDOM pose receives a separate anatomy-compatible staging cue. Specific selected poses and explicit scene directions take precedence. Reference sheets provide identity, equipment and morphology, not a reusable pose or composition.
+- Random title mode requests a fresh title for the scene; reference names, titles and labels are not allowed as shortcuts. EXACT wording stays unchanged.
+- Multiple views of one identity are not additional characters. Distinct referenced identities, including companions, remain separate; explicit requests for distinct narrative incarnations are respected.
+- Scripture verification and approval happen in the AI conversation before the artwork is generated. The Biblical Influence module remains visual-only unless text is independently authorized.
+- Alpha 2f is retained in Git history rather than the live preset/export menu. Previous configuration versions and share links still import.
+
+These are improvements to the prompt compiler and application behavior. An external image model may still disregard a prompt, so they do not guarantee perfect artwork on every generation.
+
 ## Creative Convergence
 
-- 212 catalog entries across art movements, media, techniques, surrealism interpretations, fantasy, science fiction, cultural fusion, anime/comics and typography; searchable and expandable with custom entries.
-- Independent influence strength, module toggles, individual randomization and locks. Strength is scoped: 100% is maximum within its own category, not authority over other controls. Artistic rendering cannot replace selected story, setting, composition, identity, active genre modules or typography interactions. The 3.0 exports include a final scope check; external image-model adherence is not guaranteed.
+- 249 catalog entries across art movements, media, techniques, surrealism interpretations, fantasy, science fiction, cultural fusion, anime/comics and typography; searchable and expandable with custom entries.
+- Independent influence strength, module toggles, individual randomization and locks. Strength is scoped: 100% is maximum within its own category, not authority over other controls. Artistic rendering cannot replace selected story, setting, composition, identity, active genre modules or typography interactions. The modern exports include a final scope check; external image-model adherence is not guaranteed.
 - Five distinct surrealism interpretations, plus a descriptive biomechanical nightmare subgenre. Symbolic atmospheric surrealism is a starter preset inspired by cross-platform experimentation.
 - Historical warfare eras and fictional faction/cast completion for the optional patriotic module.
 - Per-font roles, reciprocal typography direction and glyph property transfer. Existing Alpha 2f constraints remain in force.
 - Social media composition presets, custom ratios, preview, and multi-platform prompt downloads.
-- Nine creative starter directions plus Happy Little Landscapes and original Alpha 2f.
-- Accessible/Expert language, full master, model-adaptive, modular, selection, JSON and original Alpha 2f exports. Model adapters are experimental writing formats, not empirically validated optimizations.
+- Creative starter presets, including Happy Little Landscapes; the selected preset remains visible after application.
+- Accessible/Expert language, full master, model-adaptive, modular, selection, JSON and JSON exports. Model adapters are experimental writing formats, not empirically validated optimizations.
 - Reference contracts, pre-flight warnings and troubleshooting. Actual images and dimensions depend on the chosen model.
 - Named browser-local configurations, downloadable JSON, share links and Alpha 2f text-prompt migration.
 
@@ -43,7 +54,7 @@ The creative workspace groups the original controls with their corresponding 3.0
 
 **Copy prompt** and **Download prompt TXT** use exactly the preview. The counter checks each prompt against 32,000 Unicode characters. If a prompt is too long, both actions pause and the editor shows how much to remove. It never cuts the prompt or changes formats automatically to fit the limit. Select a shorter format or edit the inputs. Other tools may impose different limits. In multi-platform collections, use one section at a time.
 
-**Full master** in Expert mode and **Legacy Alpha 2f** retain the original long rules for reference. Oversized reference versions have a separate archive download. Model-adaptive, Modular and Selection only are shorter options. Switching format preserves your controls.
+**Full master** in Expert mode retains the detailed rules for reference, with the 4.0 world-diversity correction. Oversized reference versions have a separate archive download. Alpha 2f is no longer selectable in the live interface; historical versions remain in repository history. Old Alpha 2f configurations migrate to Optimized master without losing compatible settings. Model-adaptive, Modular and Selection only are shorter options. Switching format preserves your controls.
 
 **Save settings JSON** keeps the complete configuration and locks separately. Use it when you want to continue editing. Prompt TXT restores compatible base settings only. Older files with embedded NH_CONFIG_JSON data still load. Share links include typed settings and exclude reference images. Share private text only when intended.
 
