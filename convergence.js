@@ -1042,7 +1042,7 @@ function intentPanel(){
  ['nhContinuity','Check continuity','continuity','Ask the generator to check identity, costume, camera, props and lettering before finishing.']
  ])box.append(el('div',{class:'nh-row'},[checkbox(id,state[key],v=>set(key,v)),labelInfo(name,hint,id)]));
  area('nhIdentity','Fixed details across scenes','identity','List details that must stay the same, such as mask, markings or the hand holding a prop.');
- box.append(el('small',{text:'These instructions guide the generator. Save a configuration to reuse them. Legacy 2f omits these controls.'}));
+ box.append(el('small',{text:'These instructions guide the generator. Save a configuration to reuse them.'}));
  return box;
 }
 // A selected medium determines construction. Other influences retain their weights.
@@ -1778,7 +1778,7 @@ function mountSettingsNavigation(){
   button.textContent='Mark as read';
   button.title='Mark all new items in '+unread[0].area+' as read';
   button.setAttribute('aria-label',button.title);
-  button.style.cssText='font:12px system-ui;color:#e8c98e;border:1px solid #80683f;border-radius:5px;background:#30271c;cursor:pointer;padding:4px 7px;margin-left:8px';
+  button.style.cssText='font:12px system-ui;color:#c5d9ff;border:1px solid #627cbb;border-radius:5px;background:#273759;cursor:pointer;padding:4px 7px;margin-left:8px';
   button.onclick=()=>markRead(unread.map(itemKey));
   heading.append(button);
  }
@@ -1854,7 +1854,7 @@ function mountSettingsNavigation(){
   const make=(tag,text,cls)=>{const n=d.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n};
   {
    const previousQuery=d.getElementById('nhPopupQuery')?.value||'';
-   const style=d.getElementById('nhPopupStyle')||make('style');style.id='nhPopupStyle';style.textContent='*{box-sizing:border-box}html{color-scheme:dark}body{margin:0;background:#101014;color:#f2efeb;font:14px system-ui}header{position:sticky;top:0;z-index:2;background:#171619;padding:19px 18px 14px;border-bottom:1px solid #54452f}h1{font-size:19px;margin:0 0 8px;color:#f4e9d6}.index-title-row{display:flex;align-items:flex-start;gap:8px;justify-content:space-between}.index-title-row button{flex:none;background:#30271c;border:1px solid #9e8050;color:#e8c98e;border-radius:6px;padding:7px 9px;font:inherit;cursor:pointer}p{margin:5px 0 12px;color:#b8b2a9;line-height:1.45}input{width:100%;padding:10px 12px;background:#222126;border:1px solid #79623c;border-radius:7px;color:#fff;font:inherit}main{padding:10px 18px 26px}section{border-bottom:1px solid #39342b;padding:13px 0}h2{font-size:14px;margin:0 0 9px;color:#e1bb74}a{display:inline-block;color:#e9e1d4;text-decoration:underline;text-decoration-color:#7f6b4a;text-underline-offset:3px;padding:4px 0;margin-right:12px}a:hover,a:focus-visible{color:#f9d28a;outline:2px solid #d9b575;outline-offset:2px}.results a{display:block;margin-right:0;padding:9px 4px;border-bottom:1px solid #302b24;text-decoration:none}.results small{display:block;color:#a6a4a5;margin-top:3px}';
+   const style=d.getElementById('nhPopupStyle')||make('style');style.id='nhPopupStyle';style.textContent='*{box-sizing:border-box}html{color-scheme:dark}body{margin:0;background:#090b18;color:#f5f5ff;font:14px system-ui}header{position:sticky;top:0;z-index:2;background:#192239;padding:19px 18px 14px;border-bottom:1px solid #4b5c86}h1{font-size:19px;margin:0 0 8px;color:#f0f1ff}.index-title-row{display:flex;align-items:flex-start;gap:8px;justify-content:space-between}.index-title-row button{flex:none;background:#273759;border:1px solid #61729c;color:#c5d9ff;border-radius:6px;padding:7px 9px;font:inherit;cursor:pointer}p{margin:5px 0 12px;color:#b9c4df;line-height:1.45}input{width:100%;padding:10px 12px;background:#222126;border:1px solid #79623c;border-radius:7px;color:#fff;font:inherit}main{padding:10px 18px 26px}section{border-bottom:1px solid #39342b;padding:13px 0}h2{font-size:14px;margin:0 0 9px;color:#c6bbff}a{display:inline-block;color:#e9e1d4;text-decoration:underline;text-decoration-color:#7f6b4a;text-underline-offset:3px;padding:4px 0;margin-right:12px}a:hover,a:focus-visible{color:#f9d28a;outline:2px solid #d9b575;outline-offset:2px}.results a{display:block;margin-right:0;padding:9px 4px;border-bottom:1px solid #302b24;text-decoration:none}.results small{display:block;color:#a6a4a5;margin-top:3px}';
    style.textContent+='.index-title-row button:disabled{opacity:.58;cursor:default}.index-title-row{flex-wrap:wrap}.index-title-row h1{flex:1 1 190px}';
    d.head.append(style);
    const top=make('header'),title=make('h1','Narrative Hallucinations — Settings index'),tip=make('p','Select any setting to jump to its control in the original workspace. Opening a new item marks it as read.');
@@ -1862,7 +1862,7 @@ function mountSettingsNavigation(){
    const input=make('input');input.type='search';input.placeholder='Search settings or art styles…';input.setAttribute('aria-label','Search settings or art styles');input.id='nhPopupQuery';input.value=previousQuery;
    const body=make('main');body.id='nhPopupIndex';
    const tools=make('div',null,'index-title-row'),all=make('button','Mark all as read'),status=make('span');
-   tools.style.cssText='align-items:center;margin-bottom:10px;color:#cfc6b7';
+   tools.style.cssText='align-items:center;margin-bottom:10px;color:#c6d1e9';
    status.setAttribute('role','status');all.type='button';all.onclick=()=>markRead(freshIds);
    tools.append(status,all);
    top.append(titleRow,tip,tools,input);d.body.replaceChildren(top,body);

@@ -1,5 +1,10 @@
 # Changelog
 
+## Alpha 4.0 — Chromatic studio interface
+
+- Redesign the workspace with a colorful prismatic hero, color-coded creative sections, a two-region desktop work area, a responsive compact layout, and coordinated controls, prompt preview, and search/index styling.
+- Preserve all existing engine, configuration, navigation, and export functionality.
+
 ## Alpha 4.0 — The Overhaul
 
 - Replace the repeated scenery-motif inventory in modern masters with an independently sampled, setting-family-specific starting point. Keep the sampled world direction stable through export, previews, JSON, and locked settings. Explicit scene directions take precedence.

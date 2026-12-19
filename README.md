@@ -22,6 +22,10 @@ In Composition and camera, enable Random Placement to delegate each unlocked X/Y
 
 The creative workspace groups the original controls with their corresponding 3.0 additions: creative direction and surrealism; character/camera/composition; typography and font interactions; art/media/rendering; fantasy and science fiction; cultural fusion, patriotism, factions and historical eras; and export/configuration. Each area can be collapsed or reached from the section navigation. Grouping does not change prompt rules or saved settings.
 
+## Chromatic studio layout
+
+The 4.0 interface uses a prismatic midnight palette, color-coded creative sections, and a split desktop workspace with the starting controls and navigation in a left rail. Smaller screens retain a responsive single-column layout. All generation settings, locks, exports and saved configurations are unchanged.
+
 ## 4.0 stabilization
 
 - All styles use a varied, family-appropriate world starting point instead of the earlier repeated list of scenery motifs. The application samples a starting point and preserves it in configuration JSON. Use the existing unlocked Setting family randomizer to refresh it. An explicit scene direction takes priority.
