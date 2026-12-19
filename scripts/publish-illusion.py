@@ -74,13 +74,14 @@ def entry_page(e):
 <article class="entry">
 <a href="artwork.webp" aria-label="Open full artwork"><img class="artwork" src="artwork.webp" alt="{E(title)} artwork by {E(creator)}" fetchpriority="high"></a>
 <div>
-<p class="byline">{E(creator)} · Alpha {E(e["engine"])}</p>
+<p class="byline">{E(creator)} · Alpha {E(e["engine"])} · Reference-driven prompt</p>
 <h1>{E(title)}</h1>
 <p>{E(category)}</p>
 <p class="desc">{E(e["description"])}</p>
+<div class="reference-note"><strong>Make it your own.</strong><p>This prompt is not locked to the character shown. Attach your own character reference and, optionally, your own font specimen in your image generator. The creative settings are shared, but the artwork and scene will be new. RANDOM choices can produce different results even with the same references.</p></div>
 <div class="actions">{actions}</div>
 <p class="status" role="status" aria-live="polite"></p>
-<p class="note">The original prompt is archived unchanged. Attach your own character and font references in your image model. RANDOM choices may produce different artwork.</p>
+<p class="note">The original prompt is archived unchanged. The creator’s character and font references are not included.</p>
 <details id="prompt-preview"><summary>View full original prompt</summary><pre>Loading prompt…</pre></details>
 <noscript><p><a href="prompt.txt">Open original prompt</a></p></noscript>
 </div></article>'''
@@ -90,8 +91,8 @@ def gallery_index(entries):
     tiles=[]
     for e in entries:
         slug, title, creator, category=(e[k] for k in ("slug","title","creator","category"))
-        tiles.append(f'''<article class="tile"><a href="{E(slug)}/"><img src="{E(slug)}/artwork.webp" alt="{E(title)} artwork" loading="lazy"><div class="tile-body"><h2>{E(title)}</h2><p class="meta">{E(creator)} · {E(category)}</p><span class="open">View artwork &amp; prompt →</span></div></a></article>''')
-    content='''<h1>Hall of Illusions</h1><p class="intro">Explore the artwork and original generation prompts behind the creations in Narrative Hallucinations.</p><section class="grid" aria-label="Curated artwork">'''+''.join(tiles)+'''</section>'''
+        tiles.append(f'''<article class="tile"><a href="{E(slug)}/"><img src="{E(slug)}/artwork.webp" alt="{E(title)} artwork" loading="lazy"><div class="tile-body"><h2>{E(title)}</h2><p class="meta">{E(creator)} · {E(category)}</p><p class="reference-label">Reference-driven prompt</p><span class="open">View artwork &amp; prompt →</span></div></a></article>''')
+    content='''<h1>Hall of Illusions</h1><p class="intro">Explore original artwork and tested reference-driven prompts. Use the same creative settings with your own character and optional font reference to create a new scene in Narrative Hallucinations.</p><section class="grid" aria-label="Curated artwork">'''+''.join(tiles)+'''</section>'''
     image=BASE+"hall-of-illusions/"+entries[0]["slug"]+"/share.jpg"
     (GALLERY/"index.html").write_text(page("Hall of Illusions | Narrative Hallucinations","A curated gallery of original artwork and tested generation prompts.",None,image,content),encoding="utf-8")
 
