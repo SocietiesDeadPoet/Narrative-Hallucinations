@@ -3,7 +3,8 @@
 (()=>{
 'use strict';
 const VERSION='4.0';
-const original={render,update,block,reset,importSavedPrompt};
+const original={render,update,block,reset,importSavedPrompt,active};
+ const compositionKeys=new Set(['cx','cy','tx','ty','position','azimuth','inclination','distance','pose','ratio']);
 const profiles={
 'Instagram portrait':['4:5','1080 × 1350'],'Instagram tall portrait':['3:4','1080 × 1440'],'Instagram square':['1:1','1080 × 1080'],'Instagram landscape':['1.91:1','1080 × 566'],'Instagram Story / Reel':['9:16','1080 × 1920'],'X landscape':['16:9','1600 × 900'],'X square':['1:1','1200 × 1200'],'X banner':['3:1','1500 × 500'],'Facebook landscape':['1.91:1','1200 × 628'],'Facebook Story':['9:16','1080 × 1920'],'TikTok':['9:16','1080 × 1920'],'YouTube thumbnail':['16:9','1280 × 720'],'YouTube Shorts':['9:16','1080 × 1920'],'YouTube banner':['16:9','2560 × 1440'],'Pinterest':['2:3','1000 × 1500'],'Threads portrait':['4:5','1080 × 1350'],'Album / single cover':['1:1','3000 × 3000']
 };
@@ -270,7 +271,9 @@ function reflectionRepair(){
  return signedPrompt(lines.join('\n'));
 }
 function materialSelection(){
- const base=original.block(),direction=surfaceDirection();
+ let base=original.block();const direction=surfaceDirection();
+  if(!state.compositionEnabled)base=base.split('\n').filter(line=>!/^(Character screen-space anchor X\/Y:|Typography screen-space anchor X\/Y:|Anchor placement mode:|Character-led \/ Typography-led positioning:|Camera azimuth:|Camera inclination:|Camera distance:|Pose \/ activity:)/.test(line)).join('\n').replace(/^Aspect ratio: .*$/m,'Aspect ratio: 16:9');
+  base=base.replace('These settings are explicit user overrides. Do not resample them. Resolve other variables independently.',match=>match+'\nComposition controls: '+(state.compositionEnabled?'On':'Off\nAutomatically resolve placement, camera, pose and framing from the scene, without fixed screen anchors or camera values. Use the 16:9 canvas; retain identity, visibility and all anatomy safeguards.'));
  return direction?base.replace(MATERIAL_INTEGRITY,()=>direction+'\n'+MATERIAL_INTEGRITY):base;
 }
 
@@ -499,7 +502,7 @@ const worldFamilies={
 const randomPoseCues=['attention directed down toward the event, body in a three-quarter turn','attention toward an off-center event, posture turned obliquely away from camera','lateral movement with attention angled across the scene','a low, balanced pause with asymmetric body carriage','a measured pivot toward the environment, gaze following the motion','a relaxed stance facing across the event with attention directed outward','a deliberate interaction with the world at the subject’s natural reach','a rear-quarter orientation with attention on the unfolding event'];
 function freshPoseSeed(){return freshWorldSeed()}
 function poseDirection(){
- if(vals.pose!=='Independent RANDOM'||state.scene.trim())return '';
+ if(!state.compositionEnabled||vals.pose!=='Independent RANDOM'||state.scene.trim())return '';
  return 'POSE STARTING POINT (independent app-randomized cue): '+randomPoseCues[state.poseSeed%randomPoseCues.length]+'. For multiple characters, vary other participants independently. Adapt posture, contact and motion to anatomy, action intensity and camera; retain fixed anchors.';
 }
 function worldDirection(){
@@ -510,8 +513,9 @@ function worldDirection(){
 }
 const WORLD_RULE='04 — INDEPENDENT WORLD DESIGN / DIVERSITY\nBuild a fresh physical layout from the selected setting and world starting point, then resolve material, scale, spatial rhythm, light and story consequence independently. Let active genres enrich this layout without replacing it. Reference imagery supplies identity and type, not scenery. Transfer glyph proportions and construction into non-linguistic forms rather than repeated literal symbols. If prior art is actually supplied, vary the underlying mechanism, composition and dominant material rather than rearranging the same scene. Keep motifs sparse and meaningful.';
 function modernWorldSection(master){return master.replace(/04 — INDEPENDENT WORLD DESIGN \/ DIVERSITY[\s\S]*?(?=\n\n05 —)/,WORLD_RULE);}
-const defaults=()=>({theme:themeSettings(),scripture:verseSettings(),direction:directionDefaults(),worldSeed:freshWorldSeed(),poseSeed:freshPoseSeed(),preset:'',scene:'',identity:'',faithful:false,continuity:false,transformStyle:false,groups:Object.fromEntries(Object.keys(NH_CATALOG).map(g=>[g,false])),influences:[],ui:'Expert',language:'Expert',model:'Universal',format:'Optimized master',reference:referenceModes[0],fontMode:fontModes[0],fonts:[],era:eras[0],eraMode:interpretations[0],accuracy:85,eraLocked:false,formatPreset:'Manual ratio',ratioWidth:4,ratioHeight:5,formatLocked:true});
+const defaults=()=>({theme:themeSettings(),scripture:verseSettings(),direction:directionDefaults(),worldSeed:freshWorldSeed(),poseSeed:freshPoseSeed(),preset:'',scene:'',identity:'',faithful:false,continuity:false,transformStyle:false,groups:Object.fromEntries(Object.keys(NH_CATALOG).map(g=>[g,false])),influences:[],ui:'Expert',language:'Expert',model:'Universal',format:'Optimized master',reference:referenceModes[0],fontMode:fontModes[0],fonts:[],era:eras[0],eraMode:interpretations[0],accuracy:85,eraLocked:false,compositionEnabled:false,formatPreset:'Manual ratio',ratioWidth:4,ratioHeight:5,formatLocked:true});
 let state=defaults();
+ active=function(k){return (!compositionKeys.has(k)||state.compositionEnabled)&&original.active(k)};
 const clone=x=>JSON.parse(JSON.stringify(x));
 const clamp=x=>Math.max(0,Math.min(100,Math.round(Number(x)||0)));
 const choice=(x,options,fallback)=>options.includes(x)?x:fallback;
@@ -532,7 +536,7 @@ const ANIME_GROUP='Anime and comics';
  const activeInfluences=()=>state.influences.filter(r=>groupEnabled(r.group)&&r.enabled&&r.value>0);
  const hasAnimeTypes=()=>!isLegacy()&&activeInfluences().some(r=>r.group===ANIME_GROUP);
 const groupCount=g=>activeInfluences().filter(r=>r.group===g).length;
-const currentRatio=()=>state.formatPreset==='Custom ratio'?state.ratioWidth+':'+state.ratioHeight:profiles[state.formatPreset]?.[0]||vals.ratio;
+const currentRatio=()=>!state.compositionEnabled?'16:9':state.formatPreset==='Custom ratio'?state.ratioWidth+':'+state.ratioHeight:profiles[state.formatPreset]?.[0]||vals.ratio;
 const isLegacy=()=>state.format==='Legacy Alpha 2f';
 const selectedRatioOptions=[...new Set([...by.ratio[3],...Object.values(profiles).map(x=>x[0])])];
 by.ratio[3].splice(0,by.ratio[3].length,...selectedRatioOptions);
@@ -561,7 +565,7 @@ function imagePrompt(body){
  const random=anchorKeys.some(k=>anchorTarget(k)===null);
  const center=cx===50&&cy===50?' Center the subject directly on the intersection of the horizontal and vertical midlines, with equal space on opposite sides.':'';
  const edge=(tx!==null&&(tx<10||tx>90))||(ty!==null&&(ty<15||ty>85))?' At the typography anchor, move the wording inward only as far as necessary to keep every glyph visible.':'';
- const frame=`FRAME CHECK — If characters are present, place the visible center of the character or cast at X ${anchorLabel('cx')} from the left and Y ${anchorLabel('cy')} from the top of the full canvas.${center} Measure the body independently of equipment, reflections, scenery and text. Keep the typography at its own anchor. Adjust framing before rendering.${edge}${random?' Resolve each Independent RANDOM axis independently once per generation before staging; retain fixed coordinates and avoid default centering.':''}${vals.anchorMode==='Center'?' Both character and typography target X/Y 50% / 50%; preserve readability and identity through layering.':''}`;
+ const frame=!state.compositionEnabled?'FRAME CHECK — Compose the scene freely within 16:9; select camera, pose and placements from the narrative, preserving required anatomy, identity, equipment and text visibility.':`FRAME CHECK — If characters are present, place the visible center of the character or cast at X ${anchorLabel('cx')} from the left and Y ${anchorLabel('cy')} from the top of the full canvas.${center} Measure the body independently of equipment, reflections, scenery and text. Keep the typography at its own anchor. Adjust framing before rendering.${edge}${random?' Resolve each Independent RANDOM axis independently once per generation before staging; retain fixed coordinates and avoid default centering.':''}${vals.anchorMode==='Center'?' Both character and typography target X/Y 50% / 50%; preserve readability and identity through layering.':''}`;
  const scopeCheck=isLegacy()?'':'FINAL INFLUENCE CHECK — Restore overridden controls locally. '+(vals.dystopia==='On'?'Dystopian On requires unmistakable visual evidence of oppression, deprivation, decay or instability, even with hope or bright art. ':'')+(state.scripture.enabled?'Render the entire approved quotation as well as title, reference and translation; reserve sufficient readable space. ':'')+'Do not print this check.\n';
  const suffix='\n\n'+themeRule()+verseRule()+scopeCheck+TURNAROUND_CHECK+'\n'+frame;
  return signedPrompt(body.endsWith(suffix)?body:body+suffix);
@@ -596,7 +600,7 @@ function expansion(){
  const poseCue=poseDirection();if(poseCue)lines.push(poseCue);
  if(vals.textmode==='RANDOM')lines.push('ORIGINAL TITLE: After composing the event, coin a fresh scene-specific title in the selected form. Sheet names, character titles, epithets, existing labels and reference wording are not title candidates. Never reuse them unless explicitly entered as EXACT.');
  lines.push(...creativeRules());
- const profile=profiles[state.formatPreset];
+ const profile=state.compositionEnabled?profiles[state.formatPreset]:null;
  lines.push('OUTPUT COMPOSITION: '+currentRatio()+(profile?' for '+state.formatPreset+' (design target '+profile[1]+')':'')+'. Adapt camera, placement, negative space, typography and lead visibility to this canvas rather than cropping an image intended for another format. Keep readable text and key details away from edges and likely interface overlays; actual supported dimensions vary by image model.');
  return lines.join('\n')
 }
@@ -737,7 +741,8 @@ function optimizedRules(source=MASTER,values=vals){
  if(ids.join('|')!==expected.join('|'))return null;
  return pieces.map((raw,i)=>{
   const section=raw.trim(),id=ids[i],fingerprint=sourceFingerprint(section);
-  const rewrite=OPTIMIZED_REWRITES[id];
+  if(id==='05'&&!state.compositionEnabled)return '05 — AUTOMATIC COMPOSITION / CAMERA / CHARACTER BEHAVIOR\nSelect camera, placement, pose, scale and gaze from the narrative within a 16:9 canvas. Preserve readable typography, anatomical integrity, visibility, identity and equipment contact. No forced framing or anchors.';
+   const rewrite=OPTIMIZED_REWRITES[id];
   if(rewrite)return fingerprint===rewrite.source?rewrite.text:section;
   if(OPTIMIZED_CONDITIONAL_SOURCES[id]!==fingerprint)return section;
   const lines=section.split('\n').filter(Boolean);
@@ -768,7 +773,7 @@ function output(){
  if(state.format==='Selection only')return selectionExport();
  return imagePrompt(compilePrompt());
 }
-function masterForExport(){const master=modernWorldSection(MASTER).replace(/^2\.0 ALPHA 2f — NARRATIVE HALLUCINATIONS/,'NARRATIVE HALLUCINATIONS — 4.0 CANONICAL RULES').replace(/END ALPHA 2f$/,'END ALPHA 4.0');return hasAnimeTypes()?master.replace(/^ANIME STYLE: .*$/m,'ANIME STYLE: Use only the selected anime/comic type blend at its relative weights within overall Anime influence. Do not add a separate fallback or random anime style.'):master}
+function masterForExport(){let master=modernWorldSection(MASTER).replace(/^2\.0 ALPHA 2f — NARRATIVE HALLUCINATIONS/,'NARRATIVE HALLUCINATIONS — 4.0 CANONICAL RULES').replace(/END ALPHA 2f$/,'END ALPHA 4.0');if(!state.compositionEnabled)master=master.replace(/05 — PLACEMENT FIRST \/ CAMERA \/ CHARACTER BEHAVIOR[\s\S]*?(?=\n06 —)/,'05 — AUTOMATIC COMPOSITION / CAMERA / CHARACTER BEHAVIOR\nSelect camera, placement, pose, scale and gaze from the narrative within a 16:9 canvas. Preserve readable typography, anatomical integrity, visibility, identity and equipment contact. No forced framing or anchors.\n\n');return hasAnimeTypes()?master.replace(/^ANIME STYLE: .*$/m,'ANIME STYLE: Use only the selected anime/comic type blend at its relative weights within overall Anime influence. Do not add a separate fallback or random anime style.'):master}
  function compilePrompt(){
  if(isLegacy())return materialSelection()+'\n\n'+MASTER;
  const locksText=state.language==='Accessible'?ACCESS_LOCKS:CORE_LOCKS;
@@ -809,10 +814,10 @@ function warnings(){
  if(isLegacy()&&creativeRules().length)w.push('Choose a 4.0 export to include creative, material and expression controls.');
  if(state.reference===referenceModes[3])w.push('Environment-only is a fallback: character sheets attached to the image-generation request automatically require every distinct referenced character to appear.');
  if(vals.patriot==='On'&&!countryProfile().length)w.push('Patriotism is on but no homeland is selected. Specify the country or the image model will be instructed to ask.');
- if(state.reference!==referenceModes[3]&&(vals.distance<25||(anchorTarget('cx')!==null&&(anchorTarget('cx')<20||anchorTarget('cx')>80))||(anchorTarget('cy')!==null&&(anchorTarget('cy')<22||anchorTarget('cy')>78)))&&['Broadly extended','Elevated / lifted','Partially extended'].includes(vals.articulation))w.push('Close framing or an edge anchor may hide extended appendages. Consider moving the anchor inward or increasing camera distance.');
+ if(state.compositionEnabled&&state.reference!==referenceModes[3]&&(vals.distance<25||(anchorTarget('cx')!==null&&(anchorTarget('cx')<20||anchorTarget('cx')>80))||(anchorTarget('cy')!==null&&(anchorTarget('cy')<22||anchorTarget('cy')>78)))&&['Broadly extended','Elevated / lifted','Partially extended'].includes(vals.articulation))w.push('Close framing or an edge anchor may hide extended appendages. Consider moving the anchor inward or increasing camera distance.');
  if(vals.density==='Dense'&&(vals.balance<=25||activeInfluences().length>7))w.push('Dense visuals plus many strong influences may compete. Try fewer or lower-weight influences if the output becomes cluttered.');
  if(vals.noir==='On'&&activeInfluences().some(r=>/Chromatic|Fauvism|Pop Art|Psychedelic/.test(r.name)))w.push('Strict/selective noir color takes priority over color-rich artistic influences.');
- if(state.formatPreset==='Custom ratio'&&(!Number.isInteger(state.ratioWidth)||!Number.isInteger(state.ratioHeight)||state.ratioWidth<1||state.ratioHeight<1))w.push('Choose positive integer custom ratio values.');
+ if(state.compositionEnabled&&state.formatPreset==='Custom ratio'&&(!Number.isInteger(state.ratioWidth)||!Number.isInteger(state.ratioHeight)||state.ratioWidth<1||state.ratioHeight<1))w.push('Choose positive integer custom ratio values.');
  if(isLegacy()&&(activeInfluences().length||state.formatPreset!=='Manual ratio'||state.era!==eras[0]||state.fontMode!==fontModes[0]))w.push('Legacy Alpha 2f export deliberately omits 4.0 additions.');
  if(state.format==='Full master'&&state.language==='Expert')w.push('Full master contains all modules for reference. Choose Optimized master to export active rules only.');
  return w;
@@ -833,6 +838,7 @@ function normalizeConfig(raw){
  }
  nv.anchorMode=choice(raw.values.anchorMode,['Manual','Random','Center'],'Manual');
  const ns=defaults(),e=raw.expansion||{};
+  ns.compositionEnabled=e.compositionEnabled!==false;
  ns.worldSeed=Number.isInteger(e.worldSeed)&&e.worldSeed>=0&&e.worldSeed<=0xffffffff?e.worldSeed:freshWorldSeed();
  ns.poseSeed=Number.isInteger(e.poseSeed)&&e.poseSeed>=0&&e.poseSeed<=0xffffffff?e.poseSeed:freshPoseSeed();
  ns.preset=Object.hasOwn(presetRows,e.preset)?e.preset:'';
@@ -978,7 +984,8 @@ function renderEra(openSet){
 function renderFormat(openSet){
  const det=el('details',{class:'nh-mod',id:'nhOutputFormat',open:openSet.has('nhOutputFormat')},[el('summary',{text:'Social media & output composition'})]);
  const c=el('div',{class:'nh-content'});
- const s=labelSelect('nhPlatform','Canvas preset','Select practical target ratios and safe framing; actual model sizes and platform crops can vary. Manual ratio uses the legacy composition setting.',['Manual ratio','Custom ratio',...Object.keys(profiles)],state.formatPreset,v=>{state.formatPreset=v;if(profiles[v])vals.ratio=profiles[v][0];render()});
+ if(!state.compositionEnabled){c.append(el('p',{class:'nh-help',text:'Composition is off. Output is 16:9. Turn it on to select, randomize or export other canvas formats.'}));det.append(c);return det;}
+  const s=labelSelect('nhPlatform','Canvas preset','Select practical target ratios and safe framing; actual model sizes and platform crops can vary. Manual ratio uses the legacy composition setting.',['Manual ratio','Custom ratio',...Object.keys(profiles)],state.formatPreset,v=>{state.formatPreset=v;if(profiles[v])vals.ratio=profiles[v][0];render()});
  c.append(s);
  if(state.formatPreset==='Custom ratio'){
  const dim=(id,key,label)=>el('label',{},[label,el('input',{id,type:'number',min:1,max:100,value:state[key],onchange:e=>{state[key]=Math.min(100,Math.max(1,Math.round(+e.target.value)||1));e.target.value=state[key];update()}})]);
@@ -1007,7 +1014,7 @@ function renderFormat(openSet){
 // Keep each legacy panel's own event handlers and values while grouping it with the new modules.
 // Stable IDs keep old badges dismissed as new items are added. Bump the key for a fresh release.
 const releaseKey='nh.index.read.v1';
-const freshIds=new Set(['nhScripture','nhGroup'+Object.keys(NH_CATALOG).indexOf(ANIME_GROUP),'nhRandomPlacement','nhCenterAll','nhAreaComposition','nhAreaArt','nhDramaOn','nhSubjectOnly','nhMaterial','nhPreset','nhStudies','nhGallery','nhFinish','nhDrama','nhReflection','nhImage','nhGenesis','nhIntent','nhScene','nhFaithful','nhContinuity','nhIdentity','nhPhoto','nhGroup0','nhGroup1','nhGroup4','nhGroup6','nhGroup'+Object.keys(NH_CATALOG).indexOf('Horror'),'nhTransformStyle',...NH_NEW_STYLES]);
+const freshIds=new Set(['nhCompositionEnabled','nhScripture','nhGroup'+Object.keys(NH_CATALOG).indexOf(ANIME_GROUP),'nhRandomPlacement','nhCenterAll','nhAreaComposition','nhAreaArt','nhDramaOn','nhSubjectOnly','nhMaterial','nhPreset','nhStudies','nhGallery','nhFinish','nhDrama','nhReflection','nhImage','nhGenesis','nhIntent','nhScene','nhFaithful','nhContinuity','nhIdentity','nhPhoto','nhGroup0','nhGroup1','nhGroup4','nhGroup6','nhGroup'+Object.keys(NH_CATALOG).indexOf('Horror'),'nhTransformStyle',...NH_NEW_STYLES]);
 function readIndexState(){
  try{
   const ids=JSON.parse(localStorage.getItem(releaseKey)||'[]');
@@ -1520,6 +1527,7 @@ function renderExpansionContents(previousDetails){
  const openSet=new Set([...details].filter(([,open])=>open).map(([id])=>id));
  // Static preview and export panels must remain attached during the original render/update cycle.
  const preview=$('nhCompositionPreview'),ratioNote=$('nhRatioNote'),generation=$('nhGenerationExport');
+  preview.hidden=!state.compositionEnabled;preview.style.display=state.compositionEnabled?'':'none';ratioNote.textContent=state.compositionEnabled?'The aspect ratio in Composition and camera applies when Manual ratio is selected. A social media preset or custom ratio takes priority.':'Automatic composition: 16:9 canvas. Camera, placement and pose follow the scene.';
  root.replaceChildren();
  document.body.classList.toggle('nh-beginner',state.ui==='Beginner');
  const quick=el('section',{},[el('h2',{text:'Creative starting point'}),el('div',{class:'nh-option-grid'},[
@@ -1604,6 +1612,8 @@ render=function(){return preserveViewport(()=>{
  original.render();
  tagBasic();
  legacyPanels=new Map([...$('fields').children].map(section=>[section.querySelector('h2')?.textContent||'',section]));
+  const composition=legacyPanels.get('Composition and camera');
+  if(composition){const heading=composition.querySelector('h2');for(const child of [...composition.children])if(child!==heading&&!state.compositionEnabled){child.hidden=true;child.style.display='none';}heading.after(el('div',{class:'nh-heading'},[checkbox('nhCompositionEnabled',state.compositionEnabled,v=>{state.compositionEnabled=v;render()}),labelInfo('Enable composition controls','When off, aspect ratio is 16:9 and camera, placement and pose are automatic; saved settings are retained. Anatomy safeguards stay active.','nhCompositionEnabled')]));}
   animeLegacyRows=Array.from(legacyPanels.get('Optional styles')?.children||[]).filter(row=>['v_anime','v_animeStrength','v_animeStyle'].includes(row.querySelector('input[id^=v_],select[id^=v_]')?.id));
  renderExpansion(details);
  update();
@@ -1623,7 +1633,7 @@ importSavedPrompt=async function(file){
  if(match||data.trim().startsWith('{')){const raw=JSON.parse(match?match[1]:data);restore(raw);status.textContent='Restored Alpha 4.0 configuration, including locks and creative influences.';return}
  // Alpha 2f prompt migration. Do not import instructions as executable source.
  const parsed=parseSavedPrompt(data);if(!Object.keys(parsed.values).length&&!(parsed.hasMood&&parsed.moodState)){status.textContent='No compatible generation settings found. Current settings were not changed.';return}
- state=defaults();await original.importSavedPrompt(file);status.textContent+=' Loaded compatible base settings. For all 4.0 settings and locks, import a settings JSON backup.';
+ state=defaults();state.compositionEnabled=!/^Composition controls: Off\s*$/mi.test(data);await original.importSavedPrompt(file);status.textContent+=' Loaded compatible base settings. For all 4.0 settings and locks, import a settings JSON backup.';
  }catch(e){status.textContent='Unable to load configuration: '+e.message+'. Current settings were not changed.'}
 };
 $('importFile').accept='.txt,.json,text/plain,application/json';
@@ -1634,7 +1644,7 @@ $('all').onclick=()=>{
  if(d.focusOn)rollDirection('focus');
  if(d.paintOn)rollDirection('paint');
  if(d.drama)rollDrama();
- for(const d of defs)if(d[0]!=='ratio'||state.formatPreset==='Manual ratio')rand(d[0]);for(const g of Object.keys(state.groups))if(groupEnabled(g)&& (g!==ANIME_GROUP||state.influences.some(r=>r.group===g)))groupRandom(g);if(vals.patriot==='On'&&!state.eraLocked&&state.era!==eras[0]){state.era=pick(eras.slice(2));state.eraMode=pick(interpretations);state.accuracy=roll()}if(!state.formatLocked&&state.formatPreset!=='Manual ratio'){state.formatPreset=pick(Object.keys(profiles));vals.ratio=profiles[state.formatPreset][0]}render()};
+ for(const d of defs)if(d[0]!=='ratio'||state.formatPreset==='Manual ratio')rand(d[0]);for(const g of Object.keys(state.groups))if(groupEnabled(g)&& (g!==ANIME_GROUP||state.influences.some(r=>r.group===g)))groupRandom(g);if(vals.patriot==='On'&&!state.eraLocked&&state.era!==eras[0]){state.era=pick(eras.slice(2));state.eraMode=pick(interpretations);state.accuracy=roll()}if(state.compositionEnabled&&!state.formatLocked&&state.formatPreset!=='Manual ratio'){state.formatPreset=pick(Object.keys(profiles));vals.ratio=profiles[state.formatPreset][0]}render()};
 $('lock').onclick=()=>{for(const k of Object.keys(directionFields))state.direction.locked[k]=true;for(let k in locks)locks[k]=true;state.influences.forEach(r=>r.locked=true);state.eraLocked=true;state.formatLocked=true;render()};
 $('unlock').onclick=()=>{state.direction.locked={};for(let k in locks)locks[k]=false;state.influences.forEach(r=>r.locked=false);state.eraLocked=false;state.formatLocked=false;render()};
 $('reset').onclick=()=>{reset();render()};
@@ -1659,7 +1669,7 @@ for(const [id,help] of Object.entries({copy:'Copy the exact preview',save:'Downl
 $('nhRatioNote').textContent='The aspect ratio in Composition and camera applies when Manual ratio is selected. A social media preset or custom ratio takes priority.';
 
 /* Search and browse the live settings without changing prompt state. */
-const navAliases={nhRandomPlacement:'random x y anchors position placement',nhCenterAll:'center all anchors x y midpoint exact 50',nhPreset:'infernal romanticism cinematic epic realism',nhStudies:'grok japan iran heritage echoes let freedom ring visual density test comparison',nhGallery:'community gallery generation archive pin settings match share import export',nhDrama:'tragedy comedy expressions mask symbolism emotional contrast',nhReflection:'chrome true mirror material direction reflection fix repair mask angle calculator viewpoint',nhGenesis:'create from anything character creation random images references blank scratch inspiration evolution',nhTransformStyle:'craft material medium complete artistic style transformation',v_noir:'black white monochrome grayscale selective colour sin city',v_color:'noir monochrome selective color colour',v_dystopia:'dystopian dark oppressive',v_patriot:'patriotic nationalism country homeland flag',v_wardrobe:'prohibition vintage 1920s 1930s clothing',v_anime:'animation manga',v_castScale:'squad battlefield ensemble team',v_textmode:'exact random wording title display text',v_world:'world to type type to world font',nhPlatform:'aspect ratio instagram social media output canvas',nhExport:'prompt length optimized compact full master',nhReferences:'character sheet reference identity'};
+const navAliases={nhCompositionEnabled:'composition on off automatic framing camera 16:9 toggle',nhRandomPlacement:'random x y anchors position placement',nhCenterAll:'center all anchors x y midpoint exact 50',nhPreset:'infernal romanticism cinematic epic realism',nhStudies:'grok japan iran heritage echoes let freedom ring visual density test comparison',nhGallery:'community gallery generation archive pin settings match share import export',nhDrama:'tragedy comedy expressions mask symbolism emotional contrast',nhReflection:'chrome true mirror material direction reflection fix repair mask angle calculator viewpoint',nhGenesis:'create from anything character creation random images references blank scratch inspiration evolution',nhTransformStyle:'craft material medium complete artistic style transformation',v_noir:'black white monochrome grayscale selective colour sin city',v_color:'noir monochrome selective color colour',v_dystopia:'dystopian dark oppressive',v_patriot:'patriotic nationalism country homeland flag',v_wardrobe:'prohibition vintage 1920s 1930s clothing',v_anime:'animation manga',v_castScale:'squad battlefield ensemble team',v_textmode:'exact random wording title display text',v_world:'world to type type to world font',nhPlatform:'aspect ratio instagram social media output canvas',nhExport:'prompt length optimized compact full master',nhReferences:'character sheet reference identity'};
 let navigationPopup=null;
 const navNormalize=value=>String(value||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 function navSectionId(section){
