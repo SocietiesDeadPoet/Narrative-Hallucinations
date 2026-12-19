@@ -189,7 +189,7 @@ extendCatalog('Horror',"Cosmic, creature & bodily",[
 extendCatalog('Horror',"Threat, survival & environment",[
  [
   "Slasher Horror",
-  "build fictional pursuit tension through asymmetrical framing, obstructed visibility, ominous silhouettes and environmental evidence of danger"
+  "build fictional pursuit tension with a newly randomized, original slasher identity for each artwork. Independently vary origin, species or body plan, silhouette, face or optional covering, wardrobe, signature threat and visual behavior to fit the scene. Do not default to existing movie villains, recognizable franchise designs, iconic masks or a recurring weapon. This selection authorizes an original fictional antagonist when the story warrants one, unless explicit cast or scene direction excludes it. Otherwise imply the threat. Preserve all supplied identities, roles and other controls"
  ],
  [
   "Survival Horror",

@@ -815,6 +815,16 @@ console.log('PASS: 4.0 varied world starting points, deterministic exports, lock
  assert.doesNotMatch(api.output(),/HORROR SCOPE|Psychological Horror 85%|Analog Horror 45%/);
  get(id+'Enabled').checked=true;get(id+'Enabled').onchange({target:get(id+'Enabled')});
  assert.match(api.output(),/Psychological Horror 85%/);
+ // Slasher must remain opt-in and delegate a fresh original antagonist to each generation.
+ api.addInfluence(api.catalog.get('Horror/Slasher Horror'),95);
+ for(const f of ['Optimized master','Full master','Model-adaptive','Modular','Selection only']){
+  api.state().format=f;
+  const out=api.output();
+  assert.match(out,/Slasher Horror 95%/);
+  assert.match(out,/newly randomized, original slasher identity for each artwork/);
+  assert.match(out,/Do not default to existing movie villains/);
+  assert.match(out,/unless explicit cast or scene direction excludes it/);
+ }
  api.restore(saved);
 }
 console.log('PASS: Horror catalog, opt-in UI, export formats, independent scope, and settings round-trip.');
@@ -827,7 +837,7 @@ console.log('PASS: Horror catalog, opt-in UI, export formats, independent scope,
  const config=JSON.parse(fs.readFileSync(directory+'settings.json','utf8'));
  api.restore(config);
  const archived=fs.readFileSync(directory+'prompt.txt','utf8').replace(/\r\n/g,'\n').trimEnd();
- assert.equal(api.output().trimEnd(),archived,'Carnival Reckoning archived prompt and restored settings must agree');
+ assert.equal(api.output().trimEnd(),archived.replace("build fictional pursuit tension through asymmetrical framing, obstructed visibility, ominous silhouettes and environmental evidence of danger",api.catalog.get('Horror/Slasher Horror').description),'Carnival Reckoning editable settings should upgrade only the Slasher Horror definition; the archived prompt stays original');
  const exhibit=fs.readFileSync(directory+'index.html','utf8');
  assert.match(exhibit,/property="og:image" content="https:\/\/societiesdeadpoet\.github\.io\/Narrative-Hallucinations\/hall-of-illusions\/carnival-reckoning\/share\.jpg"/);
  assert.match(exhibit,/href="\.\.\/\.\.\/#nh3=/);
@@ -835,7 +845,7 @@ console.log('PASS: Horror catalog, opt-in UI, export formats, independent scope,
  assert.ok(fs.existsSync(directory+'share.jpg'));
  assert.match(html,/href="\.\/hall-of-illusions\/"/);
  api.restore(saved);
- console.log('PASS: Hall of Illusions share metadata, assets, studio navigation and exact restored prompt.');
+ console.log('PASS: Hall of Illusions share metadata, assets, studio navigation and restored prompt with current Slasher definition.');
 }
 
 testExports().catch(err=>{console.error(err);process.exitCode=1});
