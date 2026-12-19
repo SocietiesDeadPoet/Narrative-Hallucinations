@@ -476,6 +476,33 @@ console.log('PASS: independent influence scope, high-weight coexistence, all mod
  api.restore(initial);
 }
 console.log('PASS: consolidated anime module, master gating, scoped type mix, fallback exclusion, preserved weights, legacy configuration migration and live UI grouping.');
+// Idol is a scoped anime influence, not a character or wardrobe override.
+{
+ const initial=api.configuration();
+ run('reset();render()');
+ const row=api.catalog.get('Anime and comics/Idol');
+ assert.ok(row,'Idol must be present in the Anime and comics catalog');
+ assert.ok(run('NH_NEW_STYLES.has("Anime and comics/Idol")'),'Idol is marked new');
+ const animeGroup=get('nhGroup'+run('Object.keys(NH_CATALOG).indexOf("Anime and comics")'));
+ assert.ok(animeGroup.querySelectorAll('option').some(n=>n.value===row.id&&n.textContent==='Idol'),'Idol appears in the anime style picker');
+ api.addInfluence(row,70);run('render()');
+ assert.equal(run('vals.anime'),'On');
+ for(const format of ['Optimized master','Full master','Model-adaptive','Modular','Selection only']){
+  api.state().format=format;
+  const prompt=api.output();
+  assert.match(prompt,/Idol 70%/);
+  assert.match(prompt,/character-adaptive stage fashion where compatible with wardrobe/);
+  assert.doesNotMatch(prompt,/^Anime style: /m);
+ }
+ const config=api.configuration();api.restore(config);
+ assert.equal(api.state().influences.find(r=>r.name==='Idol').value,70);
+ run('vals.anime="Off";render()');
+ assert.doesNotMatch(api.output(),/Idol 70%/);
+ assert.equal(api.state().influences.find(r=>r.name==='Idol').value,70);
+ api.restore(initial);
+}
+console.log('PASS: Idol anime catalog, UI picker, export scope, saved weight and master switch.');
+
 
 // Transformation is opt-in, uses enabled media only and round-trips with configurations.
 const prior=api.configuration();

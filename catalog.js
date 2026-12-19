@@ -72,6 +72,7 @@ extendCatalog('Anime and comics','Animation and sequential art',[
  ['Sumi-e manga','dry brush contours and diluted ink washes with dramatic negative space'],
  ['Mecha cutaway','legible mechanical layers, hinge logic and precise cel highlights'],
  ['Pastel magical girl','flowing contours, jewel accents and layered transformation light'],
+ ['Idol','expressive idol-performance anime rendering, sparkling highlights, rhythmic graphic accents and character-adaptive stage fashion where compatible with wardrobe; preserve identity, gender, anatomy, cast and selected pose'],
  ['Noir manga','deep ink silhouettes, oblique lighting and dense screentone']
 ]);
 extendCatalog('Art movements','Dark Romanticism and Gothic traditions',[

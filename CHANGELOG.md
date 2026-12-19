@@ -1,5 +1,9 @@
 # Changelog
 
+## Alpha 4.0 — Idol anime influence
+
+- Add the weighted Idol influence under Anime and comics, with performance-inspired highlights, graphic rhythm and compatible character-adaptive stage fashion. Preserve identity, gender, anatomy, cast, pose and wardrobe controls.
+
 ## Alpha 4.0 — Chromatic studio interface
 
 - Redesign the workspace with a colorful prismatic hero, color-coded creative sections, a two-region desktop work area, a responsive compact layout, and coordinated controls, prompt preview, and search/index styling.
