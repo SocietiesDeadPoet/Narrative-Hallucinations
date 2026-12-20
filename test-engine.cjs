@@ -96,8 +96,19 @@ console.log('PASS: absolute anatomical priority across 4.0 image exports and ref
   assert.match(p,/preserving local direction even when screen direction reverses/);
   assert.match(p,/Trace each structure from its own root through occlusions to its end/);
   assert.match(p,/One body per identity, including referenced familiars, per assigned scene or panel/);
-  assert.match(p,/Default to one fresh title per artwork.*explicit title or caption counts and placement, including per panel/);
-  assert.match(p,/sequential caption advance the story or reveal subtext/);
+  assert.match(p,/Default to one fresh title for standalone artwork.*explicit text counts, roles, line counts and placement, including per panel or no text/);
+  assert.match(p,/selected form applies only to titles\. Captions may be multiline narrative prose with scene-specific detail and subtext/);
+  assert.doesNotMatch(p,/Random text blocks: Independent RANDOM/);
+  api.state().randomTextBlocks=true;
+  const adaptive=api.output();
+  assert.ok(adaptive.includes('Scene direction: '+page));
+  assert.equal(adaptive.split('Random text blocks: Independent RANDOM').length,2);
+  assert.doesNotMatch(adaptive,/Default to one fresh title/);
+  assert.match(adaptive,/Independently resolve the number, roles, length and line breaks of text blocks from the narrative/);
+  assert.match(adaptive,/Use multiple distinct boxes where needed; never force all wording into one title or one line/);
+  assert.match(adaptive,/Reserve readable space for each before staging without covering required anatomy/);
+  if(format!=='Full master'||language!=='Expert')assert.ok(Array.from(adaptive).length<=32000);
+  api.state().randomTextBlocks=false;
   assert.doesNotMatch(p,/the one scene-relevant RANDOM title|choose one concise original title|Exactly ONE body in the entire scene|every distinct referenced character exactly once/);
   if(format!=='Full master'||language!=='Expert')assert.ok(Array.from(p).length<=32000);
   variants++;
@@ -116,11 +127,21 @@ console.log('PASS: absolute anatomical priority across 4.0 image exports and ref
  }
  api.state().scene='Assign the supplied text blocks to the panels in order.';
  const blocks=['A control panel','One title per panel','A line\nbreak'];
+ api.state().randomTextBlocks=true;
  run('vals.textmode="EXACT";vals.exact='+JSON.stringify(blocks));
  const exact=api.output();
  assert.ok(exact.includes('Exact display blocks: '+JSON.stringify(blocks)));
  assert.match(exact,/Honor assigned panels and roles/);
- assert.doesNotMatch(exact,/ORIGINAL TITLE:|the requested RANDOM title or captions|sequential caption advance/);
+ assert.doesNotMatch(exact,/ORIGINAL TITLE:|the authorized RANDOM text blocks|ADAPTIVE TEXT BLOCKS:|Random text blocks: Independent RANDOM/);
+ const checked=api.configuration();api.restore(checked);
+ assert.equal(api.state().randomTextBlocks,true);
+ run('vals.textmode="RANDOM"');api.restore(api.configuration());
+ assert.equal(get('nhRandomTextBlocks').checked,true);
+ get('nhRandomTextBlocks').checked=false;get('nhRandomTextBlocks').onchange({target:get('nhRandomTextBlocks')});
+ assert.equal(api.state().randomTextBlocks,false);
+ assert.doesNotMatch(api.output(),/Random text blocks: Independent RANDOM/);
+ get('nhRandomTextBlocks').checked=true;get('nhRandomTextBlocks').onchange({target:get('nhRandomTextBlocks')});
+ assert.match(api.output(),/Random text blocks: Independent RANDOM/);
  api.restore(saved);
 }
 console.log('PASS: local motion, occlusion, panel cast and caption scope in 80 variants, single scenes, transformation stages and EXACT blocks.');
@@ -413,7 +434,7 @@ assert.match(explicit,/Glyph reference 2 \(Cellion\) → Structural geometry/);
 checkReferenceOverride(explicit);
 const masterSource=run('MASTER');
 const lineByPrefix=prefix=>masterSource.split('\n').find(x=>x.startsWith(prefix));
-let longest=0;
+let longest=0,longestAdaptive=0;
 let scenarios=0,fullyEnabled=null;
 for(const engine of ['Narrative symbolic','Conceptual experiment'])
 for(const dystopia of ['Off','On'])
@@ -448,6 +469,11 @@ for(const patriot of ['Off','On']){
  assert.match(prompt,/CAST SCALE .*Small squads/);
  longest=Math.max(longest,Array.from(prompt).length);
  assert.ok(longest<=32000,'oversize '+longest+' for '+JSON.stringify(values));
+ run('vals.textmode="RANDOM"');api.state().randomTextBlocks=true;
+ const adaptive=api.output();longestAdaptive=Math.max(longestAdaptive,Array.from(adaptive).length);
+ assert.ok(longestAdaptive<=32000,'adaptive oversize '+longestAdaptive+' for '+JSON.stringify(values));
+ assert.match(adaptive,/Random text blocks: Independent RANDOM/);
+ api.state().randomTextBlocks=false;run('vals.textmode="EXACT"');
  assert.equal(prompt.includes('HISTORICAL WARFARE ERA: World War I'),patriot==='On');
  if(patriot==='On')assert.match(prompt,/Homeland cast completion: preserve all supplied identities once/);
  api.state().format='Full master';
@@ -457,7 +483,7 @@ for(const patriot of ['Off','On']){
  scenarios++;
 }
 console.log('All-enabled example characters: full='+fullyEnabled.full+', optimized='+fullyEnabled.optimized+', reduction='+Math.round((1-fullyEnabled.optimized/fullyEnabled.full)*100)+'%');
-console.log('PASS: '+scenarios+' style/engine combinations preserve active rules, selections and reference safeguards. Maximum length '+longest+'.');
+console.log('PASS: '+scenarios+' style/engine combinations preserve active rules, selections and reference safeguards. Maximum length '+longest+'; adaptive text blocks '+longestAdaptive+'.');
 api.state().format='Optimized master';
 run('vals.patriot="On";vals.patriotCast="Scene symbolism only"');
 assert.match(api.output(),/Patriotic cast: Scene symbolism only/);
@@ -740,6 +766,14 @@ async function testExports(){
   assert.ok(!clipboard.includes('NH_CONFIG_JSON:'));
  };
  await checkPreview();
+ const initialTextSettings=api.configuration();
+ get('nhRandomTextBlocks').checked=true;get('nhRandomTextBlocks').onchange({target:get('nhRandomTextBlocks')});
+ await checkPreview();assert.match(clipboard,/Random text blocks: Independent RANDOM/);
+ const adaptiveText=clipboard;
+ api.state().randomTextBlocks=false;run('render()');
+ await run('importSavedPrompt({name:"adaptive.txt",text:async()=>'+JSON.stringify(adaptiveText)+'})');
+ assert.equal(api.state().randomTextBlocks,true);assert.match(out.value,/Random text blocks: Independent RANDOM/);
+ api.restore(initialTextSettings);await checkPreview();
  // Scripture review is a gate in the AI conversation, not a stale in-app approval.
  const verse="The LORD is my shepherd; I shall not want. He maketh me to lie down in green pastures: he leadeth me beside the still waters. He restoreth my soul: he leadeth me in the paths of righteousness for his name's sake.";
  const verseState=api.state().scripture;
@@ -768,7 +802,7 @@ async function testExports(){
  get('copyblock').click();assert.match(clipboard,/SCRIPTURE VERIFICATION FIRST/);
  api.restore(api.configuration());assert.equal(api.state().scripture.approved,undefined);
  assert.match(out.value,/Wait for their explicit approval/);
- assert.match(out.value,/Render only the approved Scripture with reference and translation plus the requested RANDOM title or captions/);
+ assert.match(out.value,/Render only the approved Scripture with reference and translation plus the authorized RANDOM text blocks/);
  await checkPreview();
  run('reset();render()');await checkPreview();
  console.log('PASS: in-conversation Scripture approval gate, required inputs, exact exports and preserved settings.');

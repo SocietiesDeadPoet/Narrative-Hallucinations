@@ -483,12 +483,12 @@ function verseRule(){
  'Readable serif','Readable sans serif','Handwritten','Randomly choose one readable lettering style'
  ][verseChoices.face.indexOf(s.face)];
  return [
- 'APPROVED SCRIPTURE — After the user approves the verified verse in the AI conversation, render its entire exact wording verbatim in addition to the title.',
+ 'APPROVED SCRIPTURE — After the user approves the verified verse in the AI conversation, render its entire exact wording verbatim in addition to authorized display text.',
  'Print its verified book, chapter, verse number and '+s.version+' translation alongside it. Never replace, omit, paraphrase, truncate or resample the approved verse.',
- 'Let the verse inform the scene’s meaning, within all selected settings; do not replace or weaken the chosen setting, dystopia, surrealism, interactions, pose, style or camera. For RANDOM wording, follow the requested title or caption count and form, inspired by the verse. Avoid character names, epithets and recurring character themes as title shortcuts. Preserve any EXACT title.',
+ 'Let the verse inform the scene’s meaning, within all selected settings; do not replace or weaken the chosen setting, dystopia, surrealism, interactions, pose, style or camera. For RANDOM wording, follow the authorized text-block rules, inspired by the verse. Avoid character names, epithets and recurring character themes as title shortcuts. Preserve any EXACT title.',
 
 
- 'Placement: '+s.placement+'. '+s.size+' but subordinate to the title. '+s.treatment+'. '+(s.color==='Custom'?s.ink:s.color)+'. '+(s.weight?face+' at '+s.weight+'% typography influence.':'Use plain neutral lettering.')+(s.readable?' Readability lock: simplify ornament, ensure strong contrast, wrap intact words in clear space and avoid overlap.':''),
+ 'Placement: '+s.placement+'. '+s.size+' but subordinate to primary display text when present. '+s.treatment+'. '+(s.color==='Custom'?s.ink:s.color)+'. '+(s.weight?face+' at '+s.weight+'% typography influence.':'Use plain neutral lettering.')+(s.readable?' Readability lock: simplify ornament, ensure strong contrast, wrap intact words in clear space and avoid overlap.':''),
  'Before returning the image, check every word of the verse, citation, translation and title for spelling, contrast and visibility.'
  ].join('\n')+'\n';
 }
@@ -577,7 +577,7 @@ function worldDirection(){
 }
 const WORLD_RULE='04 — INDEPENDENT WORLD DESIGN / DIVERSITY\nBuild a fresh physical layout from the selected setting and world starting point, then resolve material, scale, spatial rhythm, light and story consequence independently. Let active genres enrich this layout without replacing it. Reference imagery supplies identity and type, not scenery. Transfer glyph proportions and construction into non-linguistic forms rather than repeated literal symbols. If prior art is actually supplied, vary the underlying mechanism, composition and dominant material rather than rearranging the same scene. Keep motifs sparse and meaningful.';
 function modernWorldSection(master){return master.replace(/04 — INDEPENDENT WORLD DESIGN \/ DIVERSITY[\s\S]*?(?=\n\n05 —)/,WORLD_RULE);}
-const defaults=()=>({theme:themeSettings(),scripture:verseSettings(),direction:directionDefaults(),personalRelationship:personalRelationshipDefaults(),worldSeed:freshWorldSeed(),poseSeed:freshPoseSeed(),preset:'',scene:'',identity:'',faithful:false,continuity:false,transformStyle:false,groups:Object.fromEntries(Object.keys(NH_CATALOG).map(g=>[g,false])),influences:[],ui:'Expert',language:'Expert',model:'Universal',format:'Optimized master',reference:referenceModes[0],fontMode:fontModes[0],fonts:[],era:eras[0],eraMode:interpretations[0],accuracy:85,eraLocked:false,compositionEnabled:false,formatPreset:'Manual ratio',ratioWidth:4,ratioHeight:5,formatLocked:true});
+const defaults=()=>({theme:themeSettings(),scripture:verseSettings(),direction:directionDefaults(),personalRelationship:personalRelationshipDefaults(),worldSeed:freshWorldSeed(),poseSeed:freshPoseSeed(),preset:'',scene:'',identity:'',randomTextBlocks:false,faithful:false,continuity:false,transformStyle:false,groups:Object.fromEntries(Object.keys(NH_CATALOG).map(g=>[g,false])),influences:[],ui:'Expert',language:'Expert',model:'Universal',format:'Optimized master',reference:referenceModes[0],fontMode:fontModes[0],fonts:[],era:eras[0],eraMode:interpretations[0],accuracy:85,eraLocked:false,compositionEnabled:false,formatPreset:'Manual ratio',ratioWidth:4,ratioHeight:5,formatLocked:true});
 let state=defaults();
  active=function(k){return (!compositionKeys.has(k)||state.compositionEnabled)&&original.active(k)};
 const clone=x=>JSON.parse(JSON.stringify(x));
@@ -665,7 +665,10 @@ function expansion(){
  }
  lines.push(worldDirection());
  const poseCue=poseDirection();if(poseCue)lines.push(poseCue);
- if(vals.textmode==='RANDOM')lines.push('ORIGINAL TITLE: Default to one fresh title per artwork. Honor explicit title or caption counts and placement, including per panel. Use the selected form. Let each sequential caption advance the story or reveal subtext instead of labeling visible actions. Never reuse sheet names, epithets or reference text unless EXACT.');
+ if(vals.textmode==='RANDOM'){
+  if(state.randomTextBlocks)lines.push('Random text blocks: Independent RANDOM');
+  lines.push('ORIGINAL TITLE: '+(state.randomTextBlocks?'Generate fresh original wording appropriate to the narrative.':'Default to one fresh title for standalone artwork.')+' Honor explicit text counts, roles, line counts and placement, including per panel or no text. The selected form applies only to titles. Captions may be multiline narrative prose with scene-specific detail and subtext. Never reuse sheet names, epithets or reference text unless EXACT.'+(state.randomTextBlocks?' ADAPTIVE TEXT BLOCKS: Independently resolve the number, roles, length and line breaks of text blocks from the narrative. Use multiple distinct boxes where needed; never force all wording into one title or one line. Reserve readable space for each before staging without covering required anatomy. Do not add unrelated text.':''));
+ }
  lines.push(...creativeRules());
  const profile=state.compositionEnabled?profiles[state.formatPreset]:null;
  lines.push('OUTPUT COMPOSITION: '+currentRatio()+(profile?' for '+state.formatPreset+' (design target '+profile[1]+')':'')+'. Adapt camera, placement, negative space, typography and lead visibility to this canvas rather than cropping an image intended for another format. Keep readable text and key details away from edges and likely interface overlays; actual supported dimensions vary by image model.');
@@ -738,7 +741,7 @@ const OPTIMIZED_REWRITES={
 };
 const OPTIMIZED_CONDITIONAL_SOURCES={
  '01A':'1282:f1c59e19','02C':'4680:b66c70c1','03':'2248:aeb95540',
- '04':'1291:d94ab3bf','06':'2083:1820efb2','07':'5895:41f7911a','07A':'8249:3e57fa3a'
+ '04':'1291:d94ab3bf','06':'2007:60057bd4','07':'5895:41f7911a','07A':'8249:3e57fa3a'
 };
 // These instructions supplement the active selection rows. Keep free-form values in
 // the selection block, out of the rule compiler and its source fingerprints.
@@ -913,7 +916,7 @@ function normalizeConfig(raw){
  ns.scripture=verseSettings(e.scripture);
  ns.direction=restoreDirection(e.direction);
   ns.personalRelationship=restorePersonalRelationship(e.personalRelationship);
- ns.scene=textValue(e.scene,2400);ns.identity=textValue(e.identity,2400);
+ ns.scene=textValue(e.scene,2400);ns.identity=textValue(e.identity,2400);ns.randomTextBlocks=e.randomTextBlocks===true;
  ns.transformStyle=e.transformStyle===true;ns.faithful=e.faithful===true;ns.continuity=e.continuity===true;
  for(const[g]of Object.entries(ns.groups))ns.groups[g]=e.groups?.[g]===true;
  if(Array.isArray(e.influences)){const seen=new Set();for(const r of e.influences.slice(0,300)){
@@ -1683,7 +1686,9 @@ render=function(){return preserveViewport(()=>{
  legacyPanels=new Map([...$('fields').children].map(section=>[section.querySelector('h2')?.textContent||'',section]));
   const composition=legacyPanels.get('Composition and camera');
   if(composition){const heading=composition.querySelector('h2');for(const child of [...composition.children])if(child!==heading&&!state.compositionEnabled){child.hidden=true;child.style.display='none';}heading.after(el('div',{class:'nh-heading'},[checkbox('nhCompositionEnabled',state.compositionEnabled,v=>{state.compositionEnabled=v;render()}),labelInfo('Enable composition controls','When off, aspect ratio is 16:9 and camera, placement and pose are automatic; saved settings are retained. Anatomy safeguards stay active.','nhCompositionEnabled')]));}
-  animeLegacyRows=Array.from(legacyPanels.get('Optional styles')?.children||[]).filter(row=>['v_anime','v_animeStrength','v_animeStyle'].includes(row.querySelector('input[id^=v_],select[id^=v_]')?.id));
+  const typography=legacyPanels.get('Typography and relationships');
+   if(typography&&vals.textmode==='RANDOM')typography.append(el('div',{class:'nh-row'},[checkbox('nhRandomTextBlocks',state.randomTextBlocks,v=>{state.randomTextBlocks=v;update()}),labelInfo('Random text blocks','Allow the image generator to choose independent text-box counts and multiline captions based on the narrative. Leave off for the single-title default; explicit scene text directions still take priority.','nhRandomTextBlocks')]));
+   animeLegacyRows=Array.from(legacyPanels.get('Optional styles')?.children||[]).filter(row=>['v_anime','v_animeStrength','v_animeStyle'].includes(row.querySelector('input[id^=v_],select[id^=v_]')?.id));
  renderExpansion(details);
  update();
 })};
@@ -1702,7 +1707,7 @@ importSavedPrompt=async function(file){
  if(match||data.trim().startsWith('{')){const raw=JSON.parse(match?match[1]:data);restore(raw);status.textContent='Restored Alpha 4.0 configuration, including locks and creative influences.';return}
  // Alpha 2f prompt migration. Do not import instructions as executable source.
  const parsed=parseSavedPrompt(data);if(!Object.keys(parsed.values).length&&!(parsed.hasMood&&parsed.moodState)){status.textContent='No compatible generation settings found. Current settings were not changed.';return}
- state=defaults();state.personalRelationship=parsePersonalRelationship(data);state.compositionEnabled=!/^Composition controls: Off\s*$/mi.test(data);await original.importSavedPrompt(file);status.textContent+=' Loaded compatible base settings. For all 4.0 settings and locks, import a settings JSON backup.';
+ state=defaults();state.personalRelationship=parsePersonalRelationship(data);state.randomTextBlocks=/^Random text blocks: Independent RANDOM\s*$/m.test(data);state.compositionEnabled=!/^Composition controls: Off\s*$/mi.test(data);await original.importSavedPrompt(file);status.textContent+=' Loaded compatible base settings. For all 4.0 settings and locks, import a settings JSON backup.';
  }catch(e){status.textContent='Unable to load configuration: '+e.message+'. Current settings were not changed.'}
 };
 $('importFile').accept='.txt,.json,text/plain,application/json';
@@ -1739,7 +1744,7 @@ for(const [id,help] of Object.entries({copy:'Copy the exact preview',save:'Downl
 $('nhRatioNote').textContent='The aspect ratio in Composition and camera applies when Manual ratio is selected. A social media preset or custom ratio takes priority.';
 
 /* Search and browse the live settings without changing prompt state. */
-const navAliases={nhPersonalRelationships:'love hate romance enemies lovers family relationship character bond',nhPersonalRelationshipsOn:'enable love hate romance relationships',nhRelationship_type:'romantic relationship enemies to lovers lovers to enemies rivalry affection',nhRelationship_love:'love hate romantic passion resentment hostility balance',nhRelationship_intensity:'love hate romantic emotional intensity',nhCompositionEnabled:'composition on off automatic framing camera 16:9 toggle',nhRandomPlacement:'random x y anchors position placement',nhCenterAll:'center all anchors x y midpoint exact 50',nhPreset:'infernal romanticism cinematic epic realism',nhStudies:'grok japan iran heritage echoes let freedom ring visual density test comparison',nhGallery:'community gallery generation archive pin settings match share import export',nhDrama:'tragedy comedy expressions mask symbolism emotional contrast',nhReflection:'chrome true mirror material direction reflection fix repair mask angle calculator viewpoint',nhGenesis:'create from anything character creation random images references blank scratch inspiration evolution',nhTransformStyle:'craft material medium complete artistic style transformation',v_noir:'black white monochrome grayscale selective colour sin city',v_color:'noir monochrome selective color colour',v_dystopia:'dystopian dark oppressive',v_patriot:'patriotic nationalism country homeland flag',v_wardrobe:'prohibition vintage 1920s 1930s clothing',v_anime:'animation manga',v_castScale:'squad battlefield ensemble team',v_textmode:'exact random wording title display text',v_world:'world to type type to world font',nhPlatform:'aspect ratio instagram social media output canvas',nhExport:'prompt length optimized compact full master',nhReferences:'character sheet reference identity'};
+const navAliases={nhRandomTextBlocks:'random multiple text boxes multiline narrative captions text blocks panel typography',nhPersonalRelationships:'love hate romance enemies lovers family relationship character bond',nhPersonalRelationshipsOn:'enable love hate romance relationships',nhRelationship_type:'romantic relationship enemies to lovers lovers to enemies rivalry affection',nhRelationship_love:'love hate romantic passion resentment hostility balance',nhRelationship_intensity:'love hate romantic emotional intensity',nhCompositionEnabled:'composition on off automatic framing camera 16:9 toggle',nhRandomPlacement:'random x y anchors position placement',nhCenterAll:'center all anchors x y midpoint exact 50',nhPreset:'infernal romanticism cinematic epic realism',nhStudies:'grok japan iran heritage echoes let freedom ring visual density test comparison',nhGallery:'community gallery generation archive pin settings match share import export',nhDrama:'tragedy comedy expressions mask symbolism emotional contrast',nhReflection:'chrome true mirror material direction reflection fix repair mask angle calculator viewpoint',nhGenesis:'create from anything character creation random images references blank scratch inspiration evolution',nhTransformStyle:'craft material medium complete artistic style transformation',v_noir:'black white monochrome grayscale selective colour sin city',v_color:'noir monochrome selective color colour',v_dystopia:'dystopian dark oppressive',v_patriot:'patriotic nationalism country homeland flag',v_wardrobe:'prohibition vintage 1920s 1930s clothing',v_anime:'animation manga',v_castScale:'squad battlefield ensemble team',v_textmode:'exact random wording title display text',v_world:'world to type type to world font',nhPlatform:'aspect ratio instagram social media output canvas',nhExport:'prompt length optimized compact full master',nhReferences:'character sheet reference identity'};
 let navigationPopup=null;
 const navNormalize=value=>String(value||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 function navSectionId(section){
