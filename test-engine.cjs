@@ -240,6 +240,9 @@ function checkReferenceOverride(prompt,expectFallback=true){
  assert.match(prompt,/not visions, portals, reflections, separate panels or reference lineups/);
  assert.match(prompt,/overrides earlier one-body and no-echo rules only for that identity; all other identities appear once/);
  assert.match(prompt,/A transformation sheet alone does not activate this exception/);
+ assert.match(prompt,/complete starting-to-final-form sequence for 16:9 or banner canvases/);
+ assert.match(prompt,/Partial progressions and a single intermediate form may use any selected aspect ratio/);
+ assert.match(prompt,/ask the user to switch before rendering, never silently change the ratio/);
  assert.equal(prompt.split('MATERIAL INTEGRITY — Dynamic reflections.').length-1,1);
  assert.match(prompt,/visibly reflect the current scene/);
  assert.match(prompt,/Never copy sample reflections or invent faces/);
