@@ -22,6 +22,14 @@ In Composition and camera, enable Random Placement to delegate each unlocked X/Y
 
 The creative workspace groups the original controls with their corresponding 3.0 additions: creative direction and surrealism; character/camera/composition; typography and font interactions; art/media/rendering; fantasy and science fiction; cultural fusion, patriotism, factions and historical eras; and export/configuration. Each area can be collapsed or reached from the section navigation. Grouping does not change prompt rules or saved settings.
 
+## Comic Module
+
+Open **Comic Module** in the Creative workspace sidebar and enable it. Choose a panel count or let the image generator choose. Give each panel its own action in reading order. The canvas ratio applies to the whole page. Anime and comics still controls the art style separately.
+
+Use **Limit what readers see** for spoiler-sensitive scenes. Specify permitted details per character and panel, including anything hidden in reflections. Turning the module off also turns off its reveal limits. For a series, update the page number and continuity record after each approved page.
+
+Keep the main typography settings, choose Exact for comic-specific wording, or choose None for a silent page. Upload a TXT with a marked comic selection to resume its active fields. Save a JSON backup to retain hidden beats and disabled controls as well.
+
 ## Chromatic studio layout
 
 The 4.0 interface uses a prismatic midnight palette, color-coded creative sections, and a split desktop workspace with the starting controls and navigation in a left rail. Smaller screens retain a responsive single-column layout. All generation settings, locks, exports and saved configurations are unchanged.
@@ -68,7 +76,7 @@ No installation, database, account or build step is required. Keep the app files
 
 The original Alpha 2f anatomy, visibility, reference-pose and equipment contact rules remain active. No open-source software license has been selected yet. Use your own or authorized reference assets; style entries describe techniques and genres rather than implying affiliation with named artists or franchises.
 
-Community gallery, comic page layout and future Character Genesis, Poetic Hallucinations and audio/visual translation modules remain future work.
+Community gallery and future Character Genesis, Poetic Hallucinations and audio/visual translation modules remain future work.
 
 See [CHANGELOG.md](CHANGELOG.md).
 

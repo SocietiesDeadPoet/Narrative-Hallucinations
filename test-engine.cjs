@@ -49,7 +49,7 @@ function checkIntegrity(prompt){
 assert.ok(html.indexOf('src="./prompt-integrity.js')<html.indexOf('<script>'));
 run(source);
 run(fs.readFileSync('catalog.js','utf8'));
-let ext=fs.readFileSync('convergence.js','utf8').replace(/\}\)\(\);\s*$/, 'globalThis.test={mirrorRay,reflectionRepair,studyConfig,densityVariant,output,configuration,restore,addInfluence,applyPreset,state:()=>state,activeInfluences,warnings,referenceContract,selectionExport,optimizedRules,optimizedSelection,revisedBlock,materialSelection,catalog,renderExpansion,worldDirection,worldFamilies,poseDirection};})();');
+let ext=fs.readFileSync('convergence.js','utf8').replace(/\}\)\(\);\s*$/, 'globalThis.test={parseComic,mirrorRay,reflectionRepair,studyConfig,densityVariant,output,configuration,restore,addInfluence,applyPreset,state:()=>state,activeInfluences,warnings,referenceContract,selectionExport,optimizedRules,optimizedSelection,revisedBlock,materialSelection,catalog,renderExpansion,worldDirection,worldFamilies,poseDirection};})();');
 run(ext);
 const api=ctx.test;
 const get=id=>registry.get(id);
@@ -146,9 +146,36 @@ console.log('PASS: absolute anatomical priority across 4.0 image exports and ref
 }
 console.log('PASS: local motion, occlusion, panel cast and caption scope in 80 variants, single scenes, transformation stages and EXACT blocks.');
 
+// Comic Module is a page control, independent of anime style and camera placement.
+{
+ const saved=api.configuration(),before=api.output();
+ assert.doesNotMatch(before,/\[COMIC SELECTION\]/);
+ get('nhComicEnabled').onchange({target:{checked:true}});
+ const c=api.state().comic;
+ Object.assign(c,{count:3,reveal:true,limits:'Only sleeves, no faces.',beats:['A','B','C','UNUSED'],delivery:'Series',page:2,record:'A closed door',mode:'Exact',copy:'Panel 3 “Home.”'});
+ for(const format of ['Optimized master','Full master','Model-adaptive','Modular','Selection only']){
+  api.state().format=format;
+  const text=api.output();
+  assert.equal(text.split('[COMIC SELECTION]').length,2);
+  assert.ok(text.includes('Panel count: 3')&&text.includes('Only sleeves, no faces.')&&text.includes('Panel 3 — "C"'));
+  assert.doesNotMatch(text,/UNUSED|Default to one scene|ORIGINAL TITLE:/);
+  assert.equal(api.parseComic(text).copy,c.copy);
+  assert.equal(api.parseComic(text).record,c.record);
+ }
+ api.restore(api.configuration());
+ assert.equal(api.state().comic.beats[3],'UNUSED');
+ api.state().comic.mode='None';
+ assert.doesNotMatch(api.selectionExport(),/Home\.|ORIGINAL TITLE:/);
+ api.state().comic.enabled=false;
+ assert.doesNotMatch(api.selectionExport(),/Only sleeves|COMIC SELECTION/);
+ api.restore(saved);
+ assert.equal(api.output(),before);
+ console.log('PASS: comic sidebar, visibility, saved beats, TXT and JSON round trips and all prompt exports.');
+}
+
 // Grouping tests inspect actual parent chains and original controls after rebuilding.
 function within(id,area){let node=get(id);while(node){if(node.id===area)return true;node=node.parentElement}return false}
-assert.equal(get('fields').children.length,8);
+assert.equal(get('fields').children.length,9);
 for(const[id,area]of Object.entries({
  nhImage:'nhTools',nhGenesis:'nhTools',
  v_balance:'nhAreaCreative',v_engine:'nhAreaCreative',moodSummary:'nhAreaCreative',
@@ -156,7 +183,7 @@ for(const[id,area]of Object.entries({
  v_world:'nhAreaTypography',v_textmode:'nhAreaTypography',nhFontMode:'nhAreaTypography',
  v_anime:'nhAreaArt',v_noir:'nhAreaArt',v_dystopia:'nhAreaArt',
  v_patriot:'nhAreaPatriot',v_patriotCast:'nhAreaPatriot',v_relationship:'nhAreaPatriot',v_castScale:'nhAreaPatriot',nhEra:'nhAreaPatriot',
- nhModel:'nhAreaExport',nhConfigs:'nhAreaExport',nhGenerationExport:'nhAreaExport'
+ nhComicEnabled:'nhAreaComic',nhModel:'nhAreaExport',nhConfigs:'nhAreaExport',nhGenerationExport:'nhAreaExport'
 }))assert.ok(within(id,area),id+' should be grouped under '+area);
 get('nhAreaPatriot').open=true;get('nhEra').open=true;
 run('vals.patriot="On";render()');

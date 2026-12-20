@@ -338,6 +338,11 @@ function materialSelection(){
  let base=original.block(state.scripture.enabled);const direction=surfaceDirection();
   if(!state.compositionEnabled)base=base.split('\n').filter(line=>!/^(Character screen-space anchor X\/Y:|Typography screen-space anchor X\/Y:|Anchor placement mode:|Character-led \/ Typography-led positioning:|Camera azimuth:|Camera inclination:|Camera distance:|Pose \/ activity:)/.test(line)).join('\n').replace(/^Aspect ratio: .*$/m,'Aspect ratio: 16:9');
   base=base.replace('These settings are explicit user overrides. Do not resample them. Resolve other variables independently.',match=>match+'\nComposition controls: '+(state.compositionEnabled?'On':'Off\nAutomatically resolve placement, camera, pose and framing from the scene, without fixed screen anchors or camera values. Use the 16:9 canvas; retain identity, visibility and all anatomy safeguards.'));
+ if(comicWords()){
+  base=base.split('\n').filter(line=>!/^(Random title form:|Exact display blocks:|Render every supplied nonblank text block)/.test(line)).join('\n')
+   .replace(/^Display text mode: .*$/m,'Comic lettering overrides global display text.')
+   .replace(/the authorized (EXACT display|RANDOM text) blocks/,'the wording authorized in COMIC SELECTION');
+ }
  return direction?base.replace(MATERIAL_INTEGRITY,()=>direction+'\n'+MATERIAL_INTEGRITY):base;
 }
 
@@ -577,7 +582,154 @@ function worldDirection(){
 }
 const WORLD_RULE='04 — INDEPENDENT WORLD DESIGN / DIVERSITY\nBuild a fresh physical layout from the selected setting and world starting point, then resolve material, scale, spatial rhythm, light and story consequence independently. Let active genres enrich this layout without replacing it. Reference imagery supplies identity and type, not scenery. Transfer glyph proportions and construction into non-linguistic forms rather than repeated literal symbols. If prior art is actually supplied, vary the underlying mechanism, composition and dominant material rather than rearranging the same scene. Keep motifs sparse and meaningful.';
 function modernWorldSection(master){return master.replace(/04 — INDEPENDENT WORLD DESIGN \/ DIVERSITY[\s\S]*?(?=\n\n05 —)/,WORLD_RULE);}
-const defaults=()=>({theme:themeSettings(),scripture:verseSettings(),direction:directionDefaults(),personalRelationship:personalRelationshipDefaults(),worldSeed:freshWorldSeed(),poseSeed:freshPoseSeed(),preset:'',scene:'',identity:'',randomTextBlocks:false,faithful:false,continuity:false,transformStyle:false,groups:Object.fromEntries(Object.keys(NH_CATALOG).map(g=>[g,false])),influences:[],ui:'Expert',language:'Expert',model:'Universal',format:'Optimized master',reference:referenceModes[0],fontMode:fontModes[0],fonts:[],era:eras[0],eraMode:interpretations[0],accuracy:85,eraLocked:false,compositionEnabled:false,formatPreset:'Manual ratio',ratioWidth:4,ratioHeight:5,formatLocked:true});
+// Comics describe the page, independently of anime rendering and camera settings.
+const comicOptions={
+ delivery:['Delivery','Single page','Series'],
+ format:['Format','Comic page','Teaser','Comic strip','Cinematic sequence','Graphic novel','Storyboard','RANDOM'],
+ layout:['Layout','Asymmetric','Uniform','Overlapping','Borderless','Dynamic','RANDOM'],
+ reading:['Reading','Left to right, then down','Right to left, then down','Vertical'],
+ borders:['Borders','Traditional','Environmental','Ornamental','Character-inspired','None','RANDOM'],
+ progression:['Progression','Sequential','Simultaneous','Flashback','Emotional','RANDOM'],
+ continuity:['Continuity','Locked','Progressive','Independent'],
+ mode:['Text mode','Use typography settings','Exact','None'],
+ dialogue:['Dialogue','None','Bubbles','Integrated'],
+ narration:['Narration','Integrated','Boxes','None'],
+ final:['Final panel reveal','Withheld','Partial','Full','RANDOM']
+};
+function comicSettings(raw={}){
+ const c={};
+ for(const [k,options] of Object.entries(comicOptions))
+  c[k]=options.slice(1).includes(raw?.[k])?raw[k]:options[1];
+ for(const k of ['enabled','random','cliff','reveal','progressive','names','sound','masthead'])
+  c[k]=raw?.[k]===true;
+ for(const k of ['count','page','relationship','narrative']){
+  const n=raw?.[k],min=k==='count'||k==='page'?1:0,max=k==='count'?100:k==='page'?9999:100;
+  c[k]=Number.isInteger(n)&&n>=min&&n<=max?n:k==='count'?4:min;
+ }
+ for(const k of ['record','direction','limits','copy','header','emotions','borderDetail'])
+  c[k]=typeof raw?.[k]==='string'?raw[k]:'';
+ c.beats=Array.isArray(raw?.beats)?raw.beats.slice(0,100).map(s=>typeof s==='string'?s:''):[];
+ return c;
+}
+function parseComic(text){
+ const block=text.match(/^\[COMIC SELECTION\]\r?\n([\s\S]*?)^\[\/COMIC SELECTION\]/m)?.[1];
+ if(!block||!/^Comic module: On\s*$/mi.test(block))return comicSettings();
+ const raw={enabled:true,beats:[]};
+ const read=key=>block.match(new RegExp('(?:^| \\| )'+key+': ([^|\\r\\n]*)','mi'))?.[1].trim()||'';
+ for(const [k,options] of Object.entries(comicOptions))raw[k]=read(options[0]);
+ if(raw.borders?.startsWith('Traditional,')){
+  raw.borderDetail=raw.borders.slice(12).trim();raw.borders='Traditional';
+ }
+ for(const [k,label] of Object.entries({cliff:'Cliffhanger',reveal:'Reveal controls',progressive:'Progressive reveal',names:'Name disclosure',sound:'Sound effects'}))
+  raw[k]=read(label)==='On';
+ raw.count=Number(read('Panel count'));raw.random=read('Panel count')==='RANDOM';
+ raw.page=Number(read('Page'));raw.relationship=Number(read('Relationship disclosure'));raw.narrative=Number(read('Narrative disclosure'));
+ raw.masthead=read('Promo masthead').startsWith('On');
+ const unpack=s=>{try{const v=JSON.parse(s);if(typeof v==='string')return v}catch{}return s};
+ const line=label=>unpack(block.match(new RegExp('^'+label+': (.*)$','m'))?.[1]||'');
+ for(const [k,label] of Object.entries({record:'Continuity record',direction:'Page direction',limits:'Reveal limits',copy:'Only story text',header:'Masthead wording',emotions:'Emotion tracks in reading order',borderDetail:'Border detail'}))
+  raw[k]=line(label)||raw[k]||'';
+ // The original teaser master used a multiline cast list and inline masthead.
+ raw.limits=raw.limits||block.match(/^Cast limits[^\n]*\n([\s\S]*?)^Text mode:/m)?.[1].trim()||'';
+ raw.header=raw.header||read('Promo masthead').replace(/^On\.\s*/,'').replace(/^(On|Off)$/,'');
+ for(const m of block.matchAll(/^Panel (\d{1,3}) — (.*)$/gm))if(+m[1]>0&&+m[1]<=100)raw.beats[+m[1]-1]=unpack(m[2]);
+ return comicSettings(raw);
+}
+function comicSelection(c){
+ if(!c.enabled)return '';
+ const yes=b=>b?'On':'Off',rows=['[COMIC SELECTION]','Comic module: On',
+  'Delivery: '+c.delivery+(c.delivery==='Series'?' | Page: '+c.page:'')+' | Format: '+c.format+' | Layout: '+c.layout+' | Reading: '+c.reading,
+  'Panel count: '+(c.random?'RANDOM':c.count)+' | Borders: '+c.borders,
+  'Progression: '+c.progression+' | Continuity: '+c.continuity+' | Cliffhanger: '+yes(c.cliff),
+  'Make one page. '+(c.random?'Choose the panel count.':'Draw exactly '+c.count+' distinct frame(s).')+' One beat per frame in reading order. One body per identity per assigned frame. Recurrence across frames is allowed. Apply camera settings within each shot. Preserve the selected style. Do not print controls or panel numbers.'];
+ const note=(key,value)=>{if(value?.trim())rows.push(key+': '+JSON.stringify(value))};
+ if(c.delivery==='Series'){
+  rows.push('Render only this page. Carry the confirmed state and unreleased secrets forward.');
+  note('Continuity record',c.record);
+ }
+ note('Border detail',c.borderDetail);
+ rows.push('Reveal controls: '+yes(c.reveal));
+ if(c.reveal){
+  rows.push('Progressive reveal: '+yes(c.progressive)+' | Final panel reveal: '+c.final,
+   'Relationship disclosure: '+c.relationship+' | Narrative disclosure: '+c.narrative+' | Name disclosure: '+yes(c.names),
+   'These are explicit visibility exceptions to all cast and visibility rules. Honor assigned crops, hidden participants and withheld features, even in reflections or text. Keep anatomy and contact intact beyond each crop. Disclosure values are ceilings out of 100. No random choice or later panel may exceed them.');
+  note('Reveal limits',c.limits);
+ }
+ rows.push('Text mode: '+c.mode);
+ if(c.mode==='None')rows.push('No title, lettering, captions, dialogue or sound effects anywhere.');
+ else{
+  rows.push('Dialogue: '+c.dialogue+' | Narration: '+c.narration+' | Sound effects: '+yes(c.sound),'Promo masthead: '+yes(c.masthead));
+  if(c.masthead)note('Masthead wording',c.header);
+  if(c.mode==='Exact'){
+   rows.push('Render only the specified wording in the assigned roles, once each. Do not print instructions or JSON delimiters.');
+   note('Only story text',c.copy);
+  }
+ }
+ note('Page direction',c.direction);
+ if(!c.random)c.beats.slice(0,c.count).forEach((beat,i)=>{if(beat?.trim())rows.push('Panel '+(i+1)+' — '+JSON.stringify(beat))});
+ note('Emotion tracks in reading order',c.emotions);
+ rows.push('[/COMIC SELECTION]');
+ return rows.join('\n');
+}
+function comicPanel(){
+ const c=state.comic,id=k=>'nhComic'+k[0].toUpperCase()+k.slice(1);
+ const section=el('section',{},[el('h2',{text:'Comic Module'})]);
+ const help=text=>el('p',{class:'nh-help',text});
+ const grid=(...children)=>el('div',{class:'nh-option-grid'},children);
+ const toggle=(k,label,hint,rebuild=true)=>el('div',{class:'nh-row'},[
+  checkbox(id(k),c[k],v=>{c[k]=v;rebuild?render():update()}),labelInfo(label,hint,id(k))]);
+ const option=(k,hint)=>labelSelect(id(k),comicOptions[k][0],hint,comicOptions[k].slice(1),c[k],v=>{
+  c[k]=v;['delivery','mode'].includes(k)?render():update();
+ });
+ const number=(k,label,min,max,hint)=>el('div',{class:'nh-select-field'},[labelInfo(label,hint,id(k)),
+  el('input',{type:'number',id:id(k),min,max,step:1,value:c[k],onchange:e=>{
+   const n=Number(e.target.value);if(Number.isInteger(n)&&n>=min&&n<=max)c[k]=n;
+   e.target.value=c[k];k==='count'?render():update();
+  }})]);
+ function field(k,label,hint,i){
+  const key=id(k),beat=i!==undefined;
+  return el('div',{class:'nh-select-field'},[labelInfo(label,hint,key),
+   el('textarea',{id:key,rows:beat?2:3,placeholder:hint,value:beat?(c.beats[i]||''):c[k],
+    oninput:e=>{if(beat)c.beats[i]=e.target.value;else c[k]=e.target.value;update()}})]);
+ }
+ section.append(toggle('enabled','Enable Comic Module','Arrange a page without changing the art style. Off retains your comic settings.'),
+  help('Set the panel order and what readers discover. Use Anime and comics under Artistic movements to change the drawing style.'));
+ if(!c.enabled)return section;
+ section.append(grid(option('delivery','Create one page or continue an existing series.'),option('format','Choose a storytelling format.'),option('layout','Arrange the frames on the canvas.'),option('reading','Order frames and dialogue.')),
+  toggle('random','Random panel count','Let the generator choose. Numbered beats stay saved and are omitted while random count is on.'));
+ if(!c.random)section.append(number('count','Panel count',1,100,'Choose 1–12 or a larger custom count up to 100. Reducing the count keeps unused beats saved.'));
+ if(c.delivery==='Series')section.append(number('page','Page number',1,9999,'Render one page per generation.'),field('record','Continuity record','Last action, costume, light, remaining secrets and changes for this page.'));
+ section.append(grid(option('progression','How time or emotion changes between frames.'),option('continuity','Keep physical state locked, allow gradual changes or stage separate shots.'),option('borders','Choose how frames are separated.')),
+  field('borderDetail','Border detail','Optional material, color or gutter instructions.'),
+  toggle('cliff','End on a cliffhanger','Stop just before the answer.',false),
+  el('h3',{text:'Reveal controls'}),toggle('reveal','Limit what readers see','Allow deliberate concealment while preserving anatomy and contact.'));
+ if(c.reveal)section.append(grid(option('final','Keep the ending within the limits below.'),number('relationship','Relationship disclosure (%)',0,100,'How much of the bond can be revealed?'),number('narrative','Narrative disclosure (%)',0,100,'How much of the story can be revealed?')),
+  toggle('progressive','Reveal clues gradually','Clues accumulate within your limits.',false),
+  toggle('names','Allow names','Off prevents names from appearing in the artwork.',false),
+  field('limits','Character and panel limits','Name each participant and permitted details. For example, panel 1 shows only a hand. Keep faces and emblems hidden in every frame.'));
+ section.append(el('h3',{text:'Words and lettering'}),option('mode','Use existing typography, supply comic wording here, or create a silent page without lettering.'));
+ if(c.mode!=='None'){
+  section.append(grid(option('dialogue','Choose how characters speak.'),option('narration','Choose how captions appear.')),
+   toggle('sound','Sound effects','Allow written sounds within the text rules.',false),
+   toggle('masthead','Include a masthead','Place a heading outside the panels.'));
+  if(c.masthead)section.append(field('header','Masthead wording','Give the words and lettering style.'));
+  if(c.mode==='Exact')section.append(field('copy','Exact story text','Assign quoted lines to panels. For example, Panel 4 caption “At last.”'));
+ }
+ section.append(el('h3',{text:'Story beats'}),field('direction','Page direction','Describe the whole page, focal point and pacing.'));
+ if(!c.random)for(let i=0;i<c.count;i++)section.append(field('beat'+(i+1),'Panel '+(i+1),'Optional action, framing and visible participants.',i));
+ section.append(field('emotions','Emotion tracks','One value per panel in reading order, such as Hope 15/40/75/100.'));
+ return section;
+}
+
+function comicWords(){return state.comic.enabled&&state.comic.mode!=='Use typography settings'}
+function comicIssue(){
+ const c=state.comic;
+ if(!c.enabled)return '';
+ if(comicWords()&&state.scripture.enabled)return 'Use typography settings in Comic Module or disable Scripture to avoid conflicting text instructions.';
+ if(c.mode==='Exact'&&!c.copy.trim()&&!(c.masthead&&c.header.trim()))return 'Enter exact story text or a masthead in Comic Module, or choose None.';
+ return '';
+}
+const defaults=()=>({comic:comicSettings(),theme:themeSettings(),scripture:verseSettings(),direction:directionDefaults(),personalRelationship:personalRelationshipDefaults(),worldSeed:freshWorldSeed(),poseSeed:freshPoseSeed(),preset:'',scene:'',identity:'',randomTextBlocks:false,faithful:false,continuity:false,transformStyle:false,groups:Object.fromEntries(Object.keys(NH_CATALOG).map(g=>[g,false])),influences:[],ui:'Expert',language:'Expert',model:'Universal',format:'Optimized master',reference:referenceModes[0],fontMode:fontModes[0],fonts:[],era:eras[0],eraMode:interpretations[0],accuracy:85,eraLocked:false,compositionEnabled:false,formatPreset:'Manual ratio',ratioWidth:4,ratioHeight:5,formatLocked:true});
 let state=defaults();
  active=function(k){return (!compositionKeys.has(k)||state.compositionEnabled)&&original.active(k)};
 const clone=x=>JSON.parse(JSON.stringify(x));
@@ -634,11 +786,15 @@ function imagePrompt(body){
  const edge=(tx!==null&&(tx<10||tx>90))||(ty!==null&&(ty<15||ty>85))?' At the typography anchor, move the wording inward only as far as necessary to keep every glyph visible.':'';
  const frame=!state.compositionEnabled?'FRAME CHECK — Compose the scene freely within 16:9; select camera, pose and placements from the narrative, preserving required anatomy, identity, equipment and text visibility.':`FRAME CHECK — If characters are present, place the visible center of the character or cast at X ${anchorLabel('cx')} from the left and Y ${anchorLabel('cy')} from the top of the full canvas.${center} Measure the body independently of equipment, reflections, scenery and text. Keep the typography at its own anchor. Adjust framing before rendering.${edge}${random?' Resolve each Independent RANDOM axis independently once per generation before staging; retain fixed coordinates and avoid default centering.':''}${vals.anchorMode==='Center'?' Both character and typography target X/Y 50% / 50%; preserve readability and identity through layering.':''}`;
  const scopeCheck=isLegacy()?'':'FINAL INFLUENCE CHECK — Restore overridden controls locally. '+(vals.dystopia==='On'?'Dystopian On requires unmistakable visual evidence of oppression, deprivation, decay or instability, even with hope or bright art. ':'')+(state.scripture.enabled?'Render the entire approved quotation as well as title, reference and translation; reserve sufficient readable space. ':'')+'Do not print this check.\n';
- const suffix='\n\n'+themeRule()+verseRule()+scopeCheck+TURNAROUND_CHECK+'\n'+frame;
+ const comic=state.comic.enabled&&body.includes('[COMIC SELECTION]');
+ const cast=comic?TURNAROUND_CHECK.replace('Default to one scene.','Use the comic panel count. Honor explicit visibility exceptions in the comic selection.'):TURNAROUND_CHECK;
+ const check=comic?'FRAME CHECK — Verify reading order, panel count, contacts, reveal limits and authorized wording. Apply framing within panels on the '+currentRatio()+' page.':frame;
+ const suffix='\n\n'+themeRule()+verseRule()+scopeCheck+cast+'\n'+check;
  return signedPrompt(body.endsWith(suffix)?body:body+suffix);
 }
 function referenceContract(standalone=true){
- const lines=[CHARACTER_REFERENCE_OVERRIDE,'Reference contract: Use content or assigned roles, never filenames. Characters define identity, not pose or setting. Glyphs define design unless wording is specified. Authorized originals need no sheets.',"ANATOMICAL INTEGRITY — ABSOLUTE PRIORITY\nReference-defined anatomical structure, appendage count, attachment points and bodily continuity take precedence over composition, pose, action, typography, perspective, surrealism and all randomized settings.\nIf a creative decision conflicts with anatomical integrity, change the creative decision, never the anatomy.\nValidate each character independently in every scene, panel and transformation phase.\nBefore posing, classify each part as rigid, jointed or flexible. Rigid parts turn with their parent, preserving local direction even when screen direction reverses. Only move joints within their limits and bend flexible parts with forces and contact. Randomize supported motion only. Trace each structure from its own root through occlusions to its end. Reconnect visible segments without adding roots, branches or tips."];
+ const override=state.comic.enabled&&state.comic.reveal?CHARACTER_REFERENCE_OVERRIDE.replace('Show every distinct referenced character visibly and recognizably.', 'Show each referenced character subject to explicit comic reveal limits.'):CHARACTER_REFERENCE_OVERRIDE;
+ const lines=[override,'Reference contract: Use content or assigned roles, never filenames. Characters define identity, not pose or setting. Glyphs define design unless wording is specified. Authorized originals need no sheets.',"ANATOMICAL INTEGRITY — ABSOLUTE PRIORITY\nReference-defined anatomical structure, appendage count, attachment points and bodily continuity take precedence over composition, pose, action, typography, perspective, surrealism and all randomized settings.\nIf a creative decision conflicts with anatomical integrity, change the creative decision, never the anatomy.\nValidate each character independently in every scene, panel and transformation phase.\nBefore posing, classify each part as rigid, jointed or flexible. Rigid parts turn with their parent, preserving local direction even when screen direction reverses. Only move joints within their limits and bend flexible parts with forces and contact. Randomize supported motion only. Trace each structure from its own root through occlusions to its end. Reconnect visible segments without adding roots, branches or tips."];
  // All selection blocks already carry the material rule, including legacy exports.
  if(standalone)lines.push(...[surfaceDirection(),MATERIAL_INTEGRITY].filter(Boolean));
  if(state.reference===referenceModes[1])lines.push('If an intended existing identity is unknown, ask for its reference before generation.');
@@ -665,7 +821,8 @@ function expansion(){
  }
  lines.push(worldDirection());
  const poseCue=poseDirection();if(poseCue)lines.push(poseCue);
- if(vals.textmode==='RANDOM'){
+ if(state.comic.enabled)lines.push(comicSelection(state.comic));
+ if(vals.textmode==='RANDOM'&&!comicWords()){
   if(state.randomTextBlocks)lines.push('Random text blocks: Independent RANDOM');
   lines.push('ORIGINAL TITLE: '+(state.randomTextBlocks?'Generate fresh original wording appropriate to the narrative.':'Default to one fresh title for standalone artwork.')+' Honor explicit text counts, roles, line counts and placement, including per panel or no text. The selected form applies only to titles. Captions may be multiline narrative prose with scene-specific detail and subtext. Never reuse sheet names, epithets or reference text unless EXACT.'+(state.randomTextBlocks?' ADAPTIVE TEXT BLOCKS: Independently resolve the number, roles, length and line breaks of text blocks from the narrative. Use multiple distinct boxes where needed; never force all wording into one title or one line. Reserve readable space for each before staging without covering required anatomy. Do not add unrelated text.':''));
  }
@@ -824,7 +981,7 @@ function optimizedRules(source=MASTER,values=vals){
   if(id==='02C'&&known('castScale','patriot','patriotCast'))return castRules(values);
   if(id==='03'&&known('engine'))return [lines[0],values.engine==='Narrative symbolic'?lines[1]:lines[2]].join('\n');
   if(id==='06'&&known('textmode')){
-   const wording=values.textmode==='EXACT'?'EXACT: reproduce user wording exactly as specified in the selection block.':'RANDOM: Follow the title and caption rules above. Avoid generic templates and never render the word RANDOM.';
+   const wording=comicWords()?'Follow the comic text mode and panel assignments exactly.':values.textmode==='EXACT'?'EXACT: reproduce user wording exactly as specified in the selection block.':'RANDOM: Follow the title and caption rules above. Avoid generic templates and never render the word RANDOM.';
    return [lines[0],wording,'Integrate the type physically or symbolically in the event. World-to-Type governs how the world shapes lettering. Type-to-World governs how letter construction shapes the world. Keep interaction strengths independent of authority ratios. Character-led placement makes type respond to staging, type-led placement lets it guide staging within explicit anchors. Maintain glyph fidelity, shared light, depth and legibility. Avoid default overlays or oversized blocks.'].join('\n');
   }
   if(id==='07'&&known('dystopia','noir','color','wardrobe','anime'))return styleRules(values);
@@ -875,6 +1032,7 @@ function masterForExport(){let master=modernWorldSection(MASTER).replace(CHARACT
 }
 function warnings(){
  const w=[];
+ if(comicIssue())w.push(comicIssue());
  if(themeIssue(state.theme))w.push(themeIssue(state.theme));
  if(verseIssue(state.scripture))w.push(verseIssue(state.scripture));
  const d=state.direction;
@@ -916,6 +1074,7 @@ function normalizeConfig(raw){
  ns.scripture=verseSettings(e.scripture);
  ns.direction=restoreDirection(e.direction);
   ns.personalRelationship=restorePersonalRelationship(e.personalRelationship);
+ ns.comic=comicSettings(e.comic);
  ns.scene=textValue(e.scene,2400);ns.identity=textValue(e.identity,2400);ns.randomTextBlocks=e.randomTextBlocks===true;
  ns.transformStyle=e.transformStyle===true;ns.faithful=e.faithful===true;ns.continuity=e.continuity===true;
  for(const[g]of Object.entries(ns.groups))ns.groups[g]=e.groups?.[g]===true;
@@ -1509,6 +1668,7 @@ const areas=[
  ['nhAreaArt','Artistic movements, media & rendering','Art movements, techniques, noir, dystopia, anime and comics'],
  ['nhAreaWorld','Fantasy, science fiction & horror','Fantastical, speculative and horror worldbuilding'],
  ['nhAreaPatriot','Cultural fusion, patriotism & factions','Homelands, cultural traditions, historical eras, relationships and squad scale'],
+ ['nhAreaComic','Comic Module','Panel layout, story beats, lettering, series continuity and spoiler controls'],
  ['nhAreaExport','Export, saved settings & help','Target model, prompt language, copy, download and share']
 ];
 let legacyPanels=new Map(),animeLegacyRows=[];
@@ -1645,6 +1805,7 @@ function renderExpansionContents(previousDetails){
   [finishPanel(),materialPanel(),transformationPanel(),legacy('Optional styles'),renderGroup('Anime and comics',openSet),renderGroup('Art movements',openSet),renderGroup('Media and techniques',openSet)],
   [renderGroup('Fantasy',openSet),renderGroup('Science fiction',openSet),renderGroup('Horror',openSet)],
   [renderGroup('Cultural fusion',openSet),legacy('Patriotic artwork'),renderEra(openSet),legacy('Friend / foe and action')],
+  [comicPanel()],
   [exports,config,guide,generation]
  ];
  fields.replaceChildren(...areas.map((area,i)=>workspaceArea(area,grouped[i],details)));
@@ -1659,6 +1820,11 @@ function updatePreview(){
 }
 update=function(){
  original.update(false);
+ if(state.comic.enabled){
+  const issue=comicIssue()||moodIssue()||countryIssue()||(!comicWords()&&vals.textmode==='EXACT'&&!exactBlocks().length?'Enter exact wording before exporting.':'');
+  $('status').textContent=issue;
+  for(const id of ['copy','copyblock','save'])$(id).disabled=!!issue;
+ }
  const repair=$('nhFixText');
  if(repair&&repair.value!==reflectionRepair()){
   repair.value=reflectionRepair();
@@ -1707,7 +1873,7 @@ importSavedPrompt=async function(file){
  if(match||data.trim().startsWith('{')){const raw=JSON.parse(match?match[1]:data);restore(raw);status.textContent='Restored Alpha 4.0 configuration, including locks and creative influences.';return}
  // Alpha 2f prompt migration. Do not import instructions as executable source.
  const parsed=parseSavedPrompt(data);if(!Object.keys(parsed.values).length&&!(parsed.hasMood&&parsed.moodState)){status.textContent='No compatible generation settings found. Current settings were not changed.';return}
- state=defaults();state.personalRelationship=parsePersonalRelationship(data);state.randomTextBlocks=/^Random text blocks: Independent RANDOM\s*$/m.test(data);state.compositionEnabled=!/^Composition controls: Off\s*$/mi.test(data);await original.importSavedPrompt(file);status.textContent+=' Loaded compatible base settings. For all 4.0 settings and locks, import a settings JSON backup.';
+ state=defaults();state.comic=parseComic(data);state.personalRelationship=parsePersonalRelationship(data);state.randomTextBlocks=/^Random text blocks: Independent RANDOM\s*$/m.test(data);state.compositionEnabled=!/^Composition controls: Off\s*$/mi.test(data);await original.importSavedPrompt(file);if(state.comic.enabled){$('nhAreaComic').open=true;status.textContent+=' Comic Module restored.'}status.textContent+=' Loaded compatible base settings. For all 4.0 settings and locks, import a settings JSON backup.';
  }catch(e){status.textContent='Unable to load configuration: '+e.message+'. Current settings were not changed.'}
 };
 $('importFile').accept='.txt,.json,text/plain,application/json';
@@ -1744,7 +1910,7 @@ for(const [id,help] of Object.entries({copy:'Copy the exact preview',save:'Downl
 $('nhRatioNote').textContent='The aspect ratio in Composition and camera applies when Manual ratio is selected. A social media preset or custom ratio takes priority.';
 
 /* Search and browse the live settings without changing prompt state. */
-const navAliases={nhRandomTextBlocks:'random multiple text boxes multiline narrative captions text blocks panel typography',nhPersonalRelationships:'love hate romance enemies lovers family relationship character bond',nhPersonalRelationshipsOn:'enable love hate romance relationships',nhRelationship_type:'romantic relationship enemies to lovers lovers to enemies rivalry affection',nhRelationship_love:'love hate romantic passion resentment hostility balance',nhRelationship_intensity:'love hate romantic emotional intensity',nhCompositionEnabled:'composition on off automatic framing camera 16:9 toggle',nhRandomPlacement:'random x y anchors position placement',nhCenterAll:'center all anchors x y midpoint exact 50',nhPreset:'infernal romanticism cinematic epic realism',nhStudies:'grok japan iran heritage echoes let freedom ring visual density test comparison',nhGallery:'community gallery generation archive pin settings match share import export',nhDrama:'tragedy comedy expressions mask symbolism emotional contrast',nhReflection:'chrome true mirror material direction reflection fix repair mask angle calculator viewpoint',nhGenesis:'create from anything character creation random images references blank scratch inspiration evolution',nhTransformStyle:'craft material medium complete artistic style transformation',v_noir:'black white monochrome grayscale selective colour sin city',v_color:'noir monochrome selective color colour',v_dystopia:'dystopian dark oppressive',v_patriot:'patriotic nationalism country homeland flag',v_wardrobe:'prohibition vintage 1920s 1930s clothing',v_anime:'animation manga',v_castScale:'squad battlefield ensemble team',v_textmode:'exact random wording title display text',v_world:'world to type type to world font',nhPlatform:'aspect ratio instagram social media output canvas',nhExport:'prompt length optimized compact full master',nhReferences:'character sheet reference identity'};
+const navAliases={nhAreaComic:'comic panels storyboard sequential reveal spoilers series dialogue captions',nhRandomTextBlocks:'random multiple text boxes multiline narrative captions text blocks panel typography',nhPersonalRelationships:'love hate romance enemies lovers family relationship character bond',nhPersonalRelationshipsOn:'enable love hate romance relationships',nhRelationship_type:'romantic relationship enemies to lovers lovers to enemies rivalry affection',nhRelationship_love:'love hate romantic passion resentment hostility balance',nhRelationship_intensity:'love hate romantic emotional intensity',nhCompositionEnabled:'composition on off automatic framing camera 16:9 toggle',nhRandomPlacement:'random x y anchors position placement',nhCenterAll:'center all anchors x y midpoint exact 50',nhPreset:'infernal romanticism cinematic epic realism',nhStudies:'grok japan iran heritage echoes let freedom ring visual density test comparison',nhGallery:'community gallery generation archive pin settings match share import export',nhDrama:'tragedy comedy expressions mask symbolism emotional contrast',nhReflection:'chrome true mirror material direction reflection fix repair mask angle calculator viewpoint',nhGenesis:'create from anything character creation random images references blank scratch inspiration evolution',nhTransformStyle:'craft material medium complete artistic style transformation',v_noir:'black white monochrome grayscale selective colour sin city',v_color:'noir monochrome selective color colour',v_dystopia:'dystopian dark oppressive',v_patriot:'patriotic nationalism country homeland flag',v_wardrobe:'prohibition vintage 1920s 1930s clothing',v_anime:'animation manga',v_castScale:'squad battlefield ensemble team',v_textmode:'exact random wording title display text',v_world:'world to type type to world font',nhPlatform:'aspect ratio instagram social media output canvas',nhExport:'prompt length optimized compact full master',nhReferences:'character sheet reference identity'};
 let navigationPopup=null;
 const navNormalize=value=>String(value||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 function navSectionId(section){

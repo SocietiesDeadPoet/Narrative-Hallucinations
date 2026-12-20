@@ -175,7 +175,12 @@ select:disabled,input:disabled,textarea:disabled{opacity:.45}
 #nhAreaArt,.nh-area-nav>button:nth-child(5) {--area:#ff9fca;--area-rgb:255,159,202}
 #nhAreaWorld,.nh-area-nav>button:nth-child(6) {--area:#8de5b8;--area-rgb:141,229,184}
 #nhAreaPatriot,.nh-area-nav>button:nth-child(7) {--area:#ffa998;--area-rgb:255,169,152}
-#nhAreaExport,.nh-area-nav>button:nth-child(8) {--area:#8ed7fb;--area-rgb:142,215,251}
+#nhAreaComic,.nh-area-nav>button:nth-child(8) {--area:#eaba77;--area-rgb:234,186,119}
+#nhAreaComic .nh-select-field {min-width:0;margin-bottom:10px}
+#nhAreaComic textarea,#nhAreaComic input[type=number] {width:100%;min-width:0;box-sizing:border-box}
+#nhAreaComic textarea {resize:vertical;min-height:4.5em;line-height:1.45}
+#nhAreaComic h3 {font-size:15px;color:var(--area);margin:20px 0 10px}
+#nhAreaExport,.nh-area-nav>button:nth-child(9) {--area:#8ed7fb;--area-rgb:142,215,251}
 #nhTheme {--area:#ffd18f;--area-rgb:255,209,143}
 #nhScripture {--area:#b6b8ff;--area-rgb:182,184,255}
 #nhExpansion>section:first-child {--area:#c4a5ff;--area-rgb:196,165,255}
