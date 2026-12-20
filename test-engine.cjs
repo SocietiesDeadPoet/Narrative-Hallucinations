@@ -75,6 +75,56 @@ const anatomyPriority="ANATOMICAL INTEGRITY — ABSOLUTE PRIORITY\nReference-def
 }
 console.log('PASS: absolute anatomical priority across 4.0 image exports and reference contracts.');
 
+// Layout is an instruction to the generator, never a keyword guess or a rewrite of user text.
+{
+ const saved=api.configuration();
+ const page='Three panels. The two participants meet, part and return. One original caption per panel.';
+ const single='One character repairing a control panel. No transformation.';
+ const stages='Show four physical transformation stages in one continuous environment.';
+ const fixed='Keep the same attached mechanisms and markings across views.';
+ Object.assign(api.state(),{scene:page,identity:fixed,continuity:true});
+ let variants=0;
+ for(const format of ['Full master','Optimized master','Model-adaptive','Modular','Selection only'])
+ for(const language of ['Expert','Accessible'])
+ for(const model of ['Universal','GPT-Image / ChatGPT','Grok','Gemini','FLUX','Midjourney','Stable Diffusion','Ideogram']){
+  Object.assign(api.state(),{format,language,model});
+  const p=api.output();
+  assert.ok(p.includes('Scene direction: '+page));
+  assert.ok(p.includes('Keep these details fixed across scenes: '+fixed));
+  assert.equal(p.split('Before posing, classify each part as rigid, jointed or flexible.').length,2);
+  assert.ok(p.indexOf('Before posing, classify')<p.indexOf('Appendage articulation'));
+  assert.match(p,/preserving local direction even when screen direction reverses/);
+  assert.match(p,/Trace each structure from its own root through occlusions to its end/);
+  assert.match(p,/One body per identity, including referenced familiars, per assigned scene or panel/);
+  assert.match(p,/Default to one fresh title per artwork.*explicit title or caption counts and placement, including per panel/);
+  assert.match(p,/sequential caption advance the story or reveal subtext/);
+  assert.doesNotMatch(p,/the one scene-relevant RANDOM title|choose one concise original title|Exactly ONE body in the entire scene|every distinct referenced character exactly once/);
+  if(format!=='Full master'||language!=='Expert')assert.ok(Array.from(p).length<=32000);
+  variants++;
+ }
+ assert.equal(variants,80);
+ api.state().format='Optimized master';
+ api.state().language='Expert';
+ api.state().model='Universal';
+ for(const scene of [single,stages]){
+  api.state().scene=scene;
+  const p=api.output();
+  assert.ok(p.includes('Scene direction: '+scene));
+  assert.match(p,/Default to one scene/);
+  assert.match(p,/Only an explicit physical transformation sequence permits multiple stages/);
+  assert.ok(!p.includes(page));
+ }
+ api.state().scene='Assign the supplied text blocks to the panels in order.';
+ const blocks=['A control panel','One title per panel','A line\nbreak'];
+ run('vals.textmode="EXACT";vals.exact='+JSON.stringify(blocks));
+ const exact=api.output();
+ assert.ok(exact.includes('Exact display blocks: '+JSON.stringify(blocks)));
+ assert.match(exact,/Honor assigned panels and roles/);
+ assert.doesNotMatch(exact,/ORIGINAL TITLE:|the requested RANDOM title or captions|sequential caption advance/);
+ api.restore(saved);
+}
+console.log('PASS: local motion, occlusion, panel cast and caption scope in 80 variants, single scenes, transformation stages and EXACT blocks.');
+
 // Grouping tests inspect actual parent chains and original controls after rebuilding.
 function within(id,area){let node=get(id);while(node){if(node.id===area)return true;node=node.parentElement}return false}
 assert.equal(get('fields').children.length,8);
@@ -145,6 +195,9 @@ api.state().groups['Media and techniques']=false;
 assert.doesNotMatch(api.output(),/Happy Little Landscapes 50%/);
 api.state().groups['Media and techniques']=true;
 api.state().formatPreset='Instagram portrait';
+assert.equal(api.state().compositionEnabled,false);
+assert.match(api.output(),/Aspect ratio: 16:9/);
+api.state().compositionEnabled=true;
 assert.match(api.output(),/Aspect ratio: 4:5/);
 assert.match(api.output(),/1080 × 1350/);
 run('vals.patriot="On"');
@@ -187,7 +240,7 @@ for(const name of ['Creative convergence','Structural hallucination','Cinematic 
 // Placement toggles leave manual coordinates and individual locks intact.
 {
  const original=api.configuration();
- run('reset();render();Object.assign(vals,{cx:50,cy:65,tx:82,ty:50});Object.assign(locks,{cx:true,cy:false,tx:false,ty:true});render()');
+ run('reset()');api.state().compositionEnabled=true;run('render();Object.assign(vals,{cx:50,cy:65,tx:82,ty:50});Object.assign(locks,{cx:true,cy:false,tx:false,ty:true});render()');
  const base=api.configuration();
  const setToggle=(id,checked)=>{const toggle=get(id);toggle.checked=checked;toggle.onchange({target:toggle})};
  const coordinates=()=>run('anchorKeys.map(k=>vals[k]).join("/")');
@@ -254,24 +307,24 @@ const fallbackPattern=/Environment\/typography-only fallback: only when no chara
 function checkReferenceOverride(prompt,expectFallback=true){
  assert.match(prompt,overridePattern);
  assert.equal(prompt.split('FINAL CAST CHECK — TURNAROUND SHEETS').length-1,1);
- assert.match(prompt,/Exactly ONE body in the entire scene/);
- assert.match(prompt,/multiple distinct identities/);
+ assert.match(prompt,/One body per identity, including referenced familiars/);
+ assert.match(prompt,/per assigned scene or panel. Default to one scene. Follow explicit cast changes between panels/);
  assert.equal(prompt.split('SEQUENTIAL METAMORPHOSIS — TEMPORAL PROGRESSION (explicit opt-in only)').length-1,1);
- assert.match(prompt,/If the user requests a physical transformation sequence/);
- assert.match(prompt,/embodied chronological moments of one identity in one continuous environment/);
- assert.match(prompt,/not visions, portals, reflections, separate panels or reference lineups/);
- assert.match(prompt,/overrides earlier one-body and no-echo rules only for that identity; all other identities appear once/);
- assert.match(prompt,/A transformation sheet alone does not activate this exception/);
- assert.match(prompt,/complete starting-to-final-form sequence for 16:9 or banner canvases/);
- assert.match(prompt,/Partial progressions and a single intermediate form may use any selected aspect ratio/);
- assert.match(prompt,/ask the user to switch before rendering, never silently change the ratio/);
+ assert.match(prompt,/Only an explicit physical transformation sequence permits multiple stages of that identity within one scene/);
+ assert.match(prompt,/ordered, embodied stages in one continuous environment/);
+ assert.match(prompt,/never visions, portals, reflections, separate panels or reference lineups/);
+ assert.match(prompt,/Keep stage count, identity, authorized anatomy, materials and contact/);
+ assert.match(prompt,/A reference sheet alone never triggers this exception/);
+ assert.match(prompt,/Full start-to-finish sequences require 16:9 or 3:1/);
+ assert.match(prompt,/Partial sequences and single intermediate forms allow any ratio/);
+ assert.match(prompt,/ask before changing an incompatible ratio/);
  assert.equal(prompt.split('MATERIAL INTEGRITY — Dynamic reflections.').length-1,1);
  assert.match(prompt,/visibly reflect the current scene/);
  assert.match(prompt,/Never copy sample reflections or invent faces/);
  assert.doesNotMatch(prompt,/\bReflections optional/i);
- assert.match(prompt,/include every distinct referenced character exactly once/);
+ assert.match(prompt,/Show every distinct referenced character visibly and recognizably/);
  assert.match(prompt,/glyph\/typography specimens are not characters/);
- assert.match(prompt,/Only a separate, explicit instruction from the user for the current generation to exclude a supplied identity/);
+ assert.match(prompt,/Only explicit user exclusions for this generation may omit supplied identities/);
  assert.doesNotMatch(prompt,/This is an environment\/typography-only composition: no character is required/);
  if(expectFallback){assert.match(prompt,fallbackPattern);assert.ok(prompt.search(overridePattern)<prompt.search(fallbackPattern),'reference override must precede fallback')}
 }
@@ -318,7 +371,7 @@ for(const phrase of [
  'grasp/brace stays on its rear face','never penetration','Two-handed items need two valid distinct contacts',
  'For a genuinely lone character',
  'never render the word RANDOM','INDEPENDENT WORLD DESIGN / DIVERSITY',
- 'PLACEMENT FIRST / CAMERA / CHARACTER BEHAVIOR','Build a fresh physical layout from the selected setting'
+ 'AUTOMATIC COMPOSITION / CAMERA / CHARACTER BEHAVIOR','Build a fresh physical layout from the selected setting'
 ])assert.ok(baselineOptimized.includes(phrase),'missing optimized rule: '+phrase);
 assert.doesNotMatch(baselineOptimized,/07A? — |01A — |Small squads|Battlefield squads|EXACT: reproduce/);
 assert.ok(baselineOptimized.length<=32000);
@@ -340,7 +393,7 @@ function checkSelectionRows(prompt){
 checkSelectionRows(baselineOptimized);
 // Preserve explicit text, custom mood, multi-font roles, ratio, art influence and fictional casting.
 run('vals.textmode="EXACT";vals.exact=["The \\"Last\\" Frame\\nNever Alone","Briar & Cellion"];loadMoods({"Fatalism":50,"Unexpected tenderness":72});vals.cx=37;vals.cy=57;vals.tx=62;vals.ty=76;vals.world=5;vals.position=75;vals.cw=55;vals.tw=65;vals.ct=40;vals.cc=35;vals.azimuth=183;vals.inclination=-12;vals.distance=42;vals.country=[{name:"USA",association:"lead"},{name:"Japan",association:"opponent"}];vals.relationship="Foes / hostile opposition";vals.castScale="Small squads (3–5 per faction)";vals.hue="Red";vals.animeStyle="Manga ink";vals.animeStrength=80');
-api.state().formatPreset='Instagram portrait';api.state().fontMode='Individual font roles';
+api.state().compositionEnabled=true;api.state().formatPreset='Instagram portrait';api.state().fontMode='Individual font roles';
 api.state().fonts=[{label:'Kell',role:'Displayed glyphs / fidelity'},{label:'Cellion',role:'Structural geometry'}];
 api.state().era='World War I';api.state().eraMode='Historical fantasy';
 api.addInfluence([...api.catalog.values()].find(r=>r.name==='Biomechanical nightmare'),86);
@@ -427,7 +480,7 @@ console.log('PASS: original and extension scripts executed, core/legacy output, 
 // Stress-test 100% anime + 90% paint + 65% biblical influence at 100% per axis.
 {
  const initial=api.configuration();
- run('reset();render();Object.assign(vals,{balance:70,dystopia:"On",anime:"On",animeStrength:65,cx:85,cy:55,tx:50,ty:75,azimuth:35,inclination:-10,distance:50,world:95,cw:55,tw:75,ct:40,pose:"Walking or moving",ratio:"16:9"})');
+ run('reset()');api.state().compositionEnabled=true;run('render();Object.assign(vals,{balance:70,dystopia:"On",anime:"On",animeStrength:65,cx:85,cy:55,tx:50,ty:75,azimuth:35,inclination:-10,distance:50,world:95,cw:55,tw:75,ct:40,pose:"Walking or moving",ratio:"16:9"})');
  const state=api.state();
  api.addInfluence(api.catalog.get('Anime and comics/Retro 1980s anime'),100);
  state.direction.paintOn=true;state.direction.paint=90;
@@ -715,6 +768,7 @@ async function testExports(){
  get('copyblock').click();assert.match(clipboard,/SCRIPTURE VERIFICATION FIRST/);
  api.restore(api.configuration());assert.equal(api.state().scripture.approved,undefined);
  assert.match(out.value,/Wait for their explicit approval/);
+ assert.match(out.value,/Render only the approved Scripture with reference and translation plus the requested RANDOM title or captions/);
  await checkPreview();
  run('reset();render()');await checkPreview();
  console.log('PASS: in-conversation Scripture approval gate, required inputs, exact exports and preserved settings.');
@@ -777,7 +831,7 @@ console.log('PASS: shared integrity protocol in all prompt formats, repair, refe
 // not sourced from identity labels, modern export never contains the old motif inventory.
 {
  const saved=api.configuration();
- run('reset();render();vals.setting="Built outdoor space";render()');
+ run('reset()');api.state().compositionEnabled=true;run('render();vals.setting="Built outdoor space";render()');
  const modern=['Optimized master','Full master','Model-adaptive','Modular','Selection only'];
  const hints=new Set();
  for(let i=0;i<api.worldFamilies['Built outdoor space'].length;i++){
@@ -888,14 +942,21 @@ console.log('PASS: 4.0 varied world starting points, deterministic exports, lock
 console.log('PASS: Horror catalog, opt-in UI, export formats, independent scope, and settings round-trip.');
 
 
-// Curated public gallery: the archived prompt must be reproducible from its editable settings.
+// Curated gallery: preserve the original artwork prompt while applying current rules to its settings.
 {
  const saved=api.configuration();
  const directory='hall-of-illusions/carnival-reckoning/';
  const config=JSON.parse(fs.readFileSync(directory+'settings.json','utf8'));
  api.restore(config);
  const archived=fs.readFileSync(directory+'prompt.txt','utf8').replace(/\r\n/g,'\n').trimEnd();
- assert.equal(api.output().trimEnd(),archived.replace("build fictional pursuit tension through asymmetrical framing, obstructed visibility, ominous silhouettes and environmental evidence of danger",api.catalog.get('Horror/Slasher Horror').description),'Carnival Reckoning editable settings should upgrade only the Slasher Horror definition; the archived prompt stays original');
+ // Compare every unchanged line. Test evolved rules independently of the archived wording.
+ const current=api.output().trimEnd();
+ assert.ok(current.includes(anatomyPriority));
+ assert.match(current,/Composition controls: On/);
+ assert.ok(current.includes(api.catalog.get('Horror/Slasher Horror').description));
+ const normalizeRules=text=>text.replace(anatomyPriority+'\n','').replace(/^Before posing, classify .*\n/m,'').replace('Composition controls: On\n','')
+   .split('\n').map(line=>line.replace(/^(MANDATORY CHARACTER REFERENCE OVERRIDE|Reference contract|Typography content safeguard|ORIGINAL TITLE|REFERENCE POSE DECOUPLING|Respect fictional alignment|RANDOM:|FINAL CAST CHECK).*/, '$1')).join('\n');
+ assert.equal(normalizeRules(current),normalizeRules(archived.replace("build fictional pursuit tension through asymmetrical framing, obstructed visibility, ominous silhouettes and environmental evidence of danger",api.catalog.get('Horror/Slasher Horror').description)),'gallery settings must reproduce all unchanged prompt lines');
  const exhibit=fs.readFileSync(directory+'index.html','utf8');
  assert.match(exhibit,/property="og:image" content="https:\/\/societiesdeadpoet\.github\.io\/Narrative-Hallucinations\/hall-of-illusions\/carnival-reckoning\/share\.jpg"/);
  assert.match(exhibit,/href="\.\.\/\.\.\/#nh3=/);
