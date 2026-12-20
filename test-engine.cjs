@@ -234,6 +234,12 @@ function checkReferenceOverride(prompt,expectFallback=true){
  assert.equal(prompt.split('FINAL CAST CHECK — TURNAROUND SHEETS').length-1,1);
  assert.match(prompt,/Exactly ONE body in the entire scene/);
  assert.match(prompt,/multiple distinct identities/);
+ assert.equal(prompt.split('SEQUENTIAL METAMORPHOSIS — TEMPORAL PROGRESSION (explicit opt-in only)').length-1,1);
+ assert.match(prompt,/If the user requests a physical transformation sequence/);
+ assert.match(prompt,/embodied chronological moments of one identity in one continuous environment/);
+ assert.match(prompt,/not visions, portals, reflections, separate panels or reference lineups/);
+ assert.match(prompt,/overrides earlier one-body and no-echo rules only for that identity; all other identities appear once/);
+ assert.match(prompt,/A transformation sheet alone does not activate this exception/);
  assert.equal(prompt.split('MATERIAL INTEGRITY — Dynamic reflections.').length-1,1);
  assert.match(prompt,/visibly reflect the current scene/);
  assert.match(prompt,/Never copy sample reflections or invent faces/);
