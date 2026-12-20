@@ -769,7 +769,12 @@ function groupRandom(g){
  if(!rows.length){const pool=NH_CATALOG_ROWS.filter(r=>r.group===g);addInfluence(pick(pool),roll())}
  else rows.forEach(r=>{if(!r.locked&&r.enabled)r.value=roll()});
 }
-function influenceLine(r){return r.name+' '+r.value+'% ('+safeWeight(r.value)+'): '+r.description}
+const SLASHER_ID='Horror/Slasher Horror';
+const OC_SLASHER_RULE='OC Slasher — The OC from the first character sheet in upload order (@image1 when first) is the slasher. A lone OC always takes this role. Skip glyphs and other non-character references. Preserve each identity and leave other roles as directed. Build pursuit tension without inventing a separate slasher';
+function influenceLine(r){
+ const description=r.id===SLASHER_ID&&r.ocSlasher?OC_SLASHER_RULE:r.description;
+ return r.name+' '+r.value+'% ('+safeWeight(r.value)+'): '+description
+}
 const CORE_LOCKS='Preserve each intended character: identity, face, gender presentation, species, intrinsic anatomy and materials, proportions, limb and appendage counts, laterality, and distinguishing equipment. Repeated reference views are the same identity. Ignore reference filename, sheet layout and pose; generate a new suitable pose. Fix anatomical and mechanical attachment roots in body-local space. Each paired structure has its own left/right root; scapular structures attach at their actual shoulder-blade mounts, not the neck or same side. Body posture and parent motion determine attachment orientation; rigid mounts stay rigid, joints and flexible structures articulate within their limits. Wings, tails, limbs, prostheses and carried equipment remain attached and anatomically supported; retain visibility through camera/framing, never duplicated or relocated anatomy. Establish functional grips, support points, hand anatomy, wrist alignment and front/back orientation before composing; hands stay behind a held shield at its rear contact, never through the face. Keep projected items attached to their source without inventing hardware. Preserve natural occlusion and coherent contact. New art influences never override identity, anatomical roots, equipment integrity, explicit exact wording or strict noir color restrictions.';
 const ACCESS_LOCKS='Keep each character recognizable. Keep their face, species, gender presentation, body materials, proportions, limbs and equipment. Make a new pose, not a copy of the reference pose. Fix the roots and count of every body part. Left and right paired structures stay on their own sides; shoulder-mounted appendages follow their real shoulder-blade attachments. Let posture and movement guide attached parts. Rigid mounts stay fixed; flexible or jointed parts move naturally. Show important anatomy by adjusting framing, not by adding, moving or duplicating body parts. Keep all grips, wrists, hands and equipment supports physically correct. A shield hand stays behind the shield, never through it. Projected equipment stays linked to its source. Preserve exact text and strict noir color rules. No style may change these rules.';
 // Scope comes from explicit directions. Never infer a layout by searching user text for keywords.
@@ -1083,6 +1088,7 @@ function normalizeConfig(raw){
   let d=catalog.get(r.id);
   if(!d&&typeof r.id==='string'&&r.id.startsWith('custom:')&&textValue(r.name)&&textValue(r.description))d={id:textValue(r.id,500),name:textValue(r.name,120),description:textValue(r.description,300),group:r.group,family:'Custom'};
   if(!d||d.group!==r.group||seen.has(d.id))continue;seen.add(d.id);
+  if(d.id===SLASHER_ID&&r.ocSlasher===true)d={...d,ocSlasher:true};
   ns.influences.push({...d,value:clamp(r.value),enabled:r.enabled!==false,locked:r.locked===true})
  }}
  // Upgrade old independently enabled Anime catalog without dropping its selected types.
@@ -1142,13 +1148,20 @@ function applyPreset(p){
 function renderInfluence(row){
  const name=row.name, id='nhStyle'+state.influences.indexOf(row),box=el('div',{class:'nh-style'});
  const tick=checkbox(id+'Enabled',row.enabled,n=>{row.enabled=n;update()});tick.setAttribute('aria-label','Enable '+name);
- const label=labelInfo(name,row.description,id);
+ const label=labelInfo(name,row.id===SLASHER_ID?'Enable OC Slasher to cast the first supplied character. Otherwise, '+row.description:row.description,id);
  const out=el('output',{text:row.value+'%'});
  const slider=range(id,row.value,0,100,v=>{row.value=v;out.textContent=v+'%';update()});
  const dice=btn('🎲',()=>{if(!row.locked){row.value=roll();renderExpansion();update()}},'Randomize '+name+' intensity');dice.disabled=row.locked;
  const lock=btn(row.locked?'🔒':'🔓',()=>{row.locked=!row.locked;renderExpansion();update()},(row.locked?'Unlock ':'Lock ')+name);
  const remove=btn('Remove',()=>{state.influences=state.influences.filter(r=>r!==row);renderExpansion();update()},'Remove '+name);remove.className='nh-remove';
- box.append(tick,label,slider,out,dice,lock,remove);return box
+ box.append(tick,label,slider,out,dice,lock,remove);
+ if(row.id===SLASHER_ID){
+  const oc=checkbox('nhOcSlasher',row.ocSlasher===true,v=>{row.ocSlasher=v;update()});
+  box.append(el('div',{class:'nh-row',style:'grid-column:1/-1'},[
+   oc,labelInfo('OC Slasher','Upload the slasher’s character sheet first. A lone OC automatically gets the role. Font sheets are ignored. Leave unchecked for the usual randomized slasher.',oc.id)
+  ]));
+ }
+ return box
 }
 function renderGroup(g,openSet){
  const id='nhGroup'+Object.keys(NH_CATALOG).indexOf(g),ct=el('span',{class:'nh-count',id:id+'Count',text:groupCount(g)?groupCount(g)+' active':groupEnabled(g)?'On':'Off'});
