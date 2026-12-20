@@ -635,7 +635,7 @@ function imagePrompt(body){
  return signedPrompt(body.endsWith(suffix)?body:body+suffix);
 }
 function referenceContract(standalone=true){
- const lines=[CHARACTER_REFERENCE_OVERRIDE,'Reference contract: Identify attachments by their visual content or explicit roles, never filenames. Character references establish identity, not pose or setting. A glyph specimen supplies type design, not exact wording unless specified. Multiple versions of one identity are not multiple people. References are optional when original identities are authorized.'];
+ const lines=[CHARACTER_REFERENCE_OVERRIDE,'Reference contract: Identify attachments by their visual content or explicit roles, never filenames. Character references establish identity, not pose or setting. A glyph specimen supplies type design, not exact wording unless specified. Multiple versions of one identity are not multiple people. References are optional when original identities are authorized.',"ANATOMICAL INTEGRITY — ABSOLUTE PRIORITY\nReference-defined anatomical structure, appendage count, attachment points and bodily continuity take precedence over composition, pose, action, typography, perspective, surrealism and all randomized settings.\nIf a creative decision conflicts with anatomical integrity, change the creative decision, never the anatomy.\nValidate each character independently in every scene, panel and transformation phase."];
  // All selection blocks already carry the material rule, including legacy exports.
  if(standalone)lines.push(...[surfaceDirection(),MATERIAL_INTEGRITY].filter(Boolean));
  if(state.reference===referenceModes[1])lines.push('If an intended existing identity is unknown, ask for its reference before generation.');

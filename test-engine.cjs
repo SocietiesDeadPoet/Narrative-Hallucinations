@@ -53,6 +53,28 @@ let ext=fs.readFileSync('convergence.js','utf8').replace(/\}\)\(\);\s*$/, 'globa
 run(ext);
 const api=ctx.test;
 const get=id=>registry.get(id);
+// NH 4.0 anatomy priority must precede all creative controls in every active image export.
+const anatomyPriority="ANATOMICAL INTEGRITY — ABSOLUTE PRIORITY\nReference-defined anatomical structure, appendage count, attachment points and bodily continuity take precedence over composition, pose, action, typography, perspective, surrealism and all randomized settings.\nIf a creative decision conflicts with anatomical integrity, change the creative decision, never the anatomy.\nValidate each character independently in every scene, panel and transformation phase.";
+{
+ const initial=api.configuration();
+ for(const format of ['Full master','Optimized master','Model-adaptive','Modular','Selection only']){
+  api.state().format=format;
+  for(const language of ['Expert','Accessible']){
+   api.state().language=language;
+   for(const model of ['Universal','GPT-Image / ChatGPT','Grok','Gemini','FLUX','Midjourney','Stable Diffusion','Ideogram']){
+    api.state().model=model;
+    for(const prompt of [api.output(),api.selectionExport(),api.referenceContract()]){
+     assert.equal(prompt.split(anatomyPriority).length-1,1,'anatomy priority once: '+format+' / '+language+' / '+model);
+     assert.ok(prompt.indexOf(anatomyPriority)>prompt.indexOf('Reference contract:'),'priority follows references');
+     if(prompt.includes('GENERATION-SPECIFIC SELECTION BLOCK'))assert.ok(prompt.indexOf(anatomyPriority)<prompt.indexOf('GENERATION-SPECIFIC SELECTION BLOCK'),'priority precedes selection');
+    }
+   }
+  }
+ }
+ api.restore(initial);
+}
+console.log('PASS: absolute anatomical priority across 4.0 image exports and reference contracts.');
+
 // Grouping tests inspect actual parent chains and original controls after rebuilding.
 function within(id,area){let node=get(id);while(node){if(node.id===area)return true;node=node.parentElement}return false}
 assert.equal(get('fields').children.length,8);
