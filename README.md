@@ -30,6 +30,8 @@ Use **Limit what readers see** for spoiler-sensitive scenes. Specify permitted d
 
 Keep the main typography settings, choose Exact for comic-specific wording, or choose None for a silent page. Upload a TXT with a marked comic selection to resume its active fields. Save a JSON backup to retain hidden beats and disabled controls as well.
 
+Under **Words and lettering**, **Spell Check** asks a chat generator to check visible text and pause for suspected typos before drawing. **Auto-Correct** turns on Spell Check and offers numbered suggestions, **Keep as written**, or a spelling you supply. Reply in the same chat. Only approved changes apply. Both controls start off and are omitted on silent pages. These instructions require a generator that can ask questions. Check the finished lettering for rendering errors before posting.
+
 ## Chromatic studio layout
 
 The 4.0 interface uses a prismatic midnight palette, color-coded creative sections, and a split desktop workspace with the starting controls and navigation in a left rail. Smaller screens retain a responsive single-column layout. All generation settings, locks, exports and saved configurations are unchanged.

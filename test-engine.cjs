@@ -146,6 +146,45 @@ console.log('PASS: absolute anatomical priority across 4.0 image exports and ref
 }
 console.log('PASS: local motion, occlusion, panel cast and caption scope in 80 variants, single scenes, transformation stages and EXACT blocks.');
 
+// Comic spelling is an opt-in instruction for the generator. Preserve the user's source.
+{
+ const saved=api.configuration();
+ const toggle=(id,checked)=>get('nhComic'+id).onchange({target:{checked}});
+ toggle('Enabled',true);
+ const old=api.output();
+ assert.doesNotMatch(old,/COMIC SPELLING REVIEW/);
+ assert.equal(api.parseComic(old).spellCheck,false);
+ toggle('SpellCheck',true);
+ assert.match(api.output(),/Spell Check: On \| Auto-Correct: Off/);
+ assert.doesNotMatch(api.output(),/numbered likely corrections/);
+ assert.equal(api.parseComic(api.output()).autoCorrect,false);
+ toggle('SpellCheck',false);
+ assert.equal(api.output(),old);
+ toggle('AutoCorrect',true);
+ assert.equal(get('nhComicSpellCheck').checked,true);
+ assert.match(api.output(),/including generated captions/);
+ const copy='Panel 2 “Aurelius drew himself inwarl.”';
+ Object.assign(api.state().comic,{mode:'Exact',copy});
+ for(const format of ['Optimized master','Full master','Model-adaptive','Modular','Selection only']){
+  api.state().format=format;
+  const text=api.output(),parsed=api.parseComic(text.replace(/\n/g,'\r\n'));
+  assert.equal(text.split('COMIC SPELLING REVIEW').length,2);
+  assert.match(text,/numbered likely corrections.*Keep as written.*custom entry.*Stop and wait.*only approved changes/);
+  assert.ok(parsed.spellCheck&&parsed.autoCorrect);
+  assert.equal(parsed.copy,copy);
+ }
+ api.restore(api.configuration());
+ assert.ok(api.state().comic.spellCheck&&api.state().comic.autoCorrect);
+ api.state().comic.mode='None';
+ assert.doesNotMatch(api.output(),/Spell Check|COMIC SPELLING REVIEW/);
+ api.state().comic.mode='Use typography settings';
+ toggle('SpellCheck',false);
+ assert.equal(api.state().comic.autoCorrect,false);
+ assert.doesNotMatch(api.output(),/COMIC SPELLING REVIEW/);
+ api.restore(saved);
+ console.log('PASS: comic spell check, correction choices, approval, silent pages and export round trips.');
+}
+
 // Comic Module is a page control, independent of anime style and camera placement.
 {
  const saved=api.configuration(),before=api.output();

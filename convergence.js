@@ -600,7 +600,7 @@ function comicSettings(raw={}){
  const c={};
  for(const [k,options] of Object.entries(comicOptions))
   c[k]=options.slice(1).includes(raw?.[k])?raw[k]:options[1];
- for(const k of ['enabled','random','cliff','reveal','progressive','names','sound','masthead'])
+ for(const k of ['enabled','random','cliff','reveal','progressive','names','sound','masthead','spellCheck','autoCorrect'])
   c[k]=raw?.[k]===true;
  for(const k of ['count','page','relationship','narrative']){
   const n=raw?.[k],min=k==='count'||k==='page'?1:0,max=k==='count'?100:k==='page'?9999:100;
@@ -608,6 +608,7 @@ function comicSettings(raw={}){
  }
  for(const k of ['record','direction','limits','copy','header','emotions','borderDetail'])
   c[k]=typeof raw?.[k]==='string'?raw[k]:'';
+ if(c.autoCorrect)c.spellCheck=true;
  c.beats=Array.isArray(raw?.beats)?raw.beats.slice(0,100).map(s=>typeof s==='string'?s:''):[];
  return c;
 }
@@ -622,6 +623,10 @@ function parseComic(text){
  }
  for(const [k,label] of Object.entries({cliff:'Cliffhanger',reveal:'Reveal controls',progressive:'Progressive reveal',names:'Name disclosure',sound:'Sound effects'}))
   raw[k]=read(label)==='On';
+ // Read only a settings line, never a phrase inside quoted story text.
+ const spelling=block.match(/^Spell Check: On \| Auto-Correct: (On|Off)$/m);
+ raw.spellCheck=!!spelling;
+ raw.autoCorrect=spelling?.[1]==='On';
  raw.count=Number(read('Panel count'));raw.random=read('Panel count')==='RANDOM';
  raw.page=Number(read('Page'));raw.relationship=Number(read('Relationship disclosure'));raw.narrative=Number(read('Narrative disclosure'));
  raw.masthead=read('Promo masthead').startsWith('On');
@@ -634,6 +639,14 @@ function parseComic(text){
  raw.header=raw.header||read('Promo masthead').replace(/^On\.\s*/,'').replace(/^(On|Off)$/,'');
  for(const m of block.matchAll(/^Panel (\d{1,3}) — (.*)$/gm))if(+m[1]>0&&+m[1]<=100)raw.beats[+m[1]-1]=unpack(m[2]);
  return comicSettings(raw);
+}
+function comicSpellingRule(c){
+ return [
+  'COMIC SPELLING REVIEW — Before rendering, draft and check all visible lettering panel by panel, including generated captions and supplied text. Preserve names, invented words, dialect, sound effects and verified quotations.',
+  'For each suspected typo, give the panel or location and quote the word in context in chat.',
+  c.autoCorrect?'Offer numbered likely corrections, “Keep as written” and a custom entry. Ask which word the user meant.':'Ask for the intended spelling or confirmation to keep it.',
+  'Stop and wait for every choice before generating. This overrides direct generation and image-only rules until resolved. Apply only approved changes, even in exact text. If clear, proceed immediately. Match the final wording letter for letter. Never print review notes or choices in the art.'
+ ].join(' ');
 }
 function comicSelection(c){
  if(!c.enabled)return '';
@@ -659,6 +672,7 @@ function comicSelection(c){
  if(c.mode==='None')rows.push('No title, lettering, captions, dialogue or sound effects anywhere.');
  else{
   rows.push('Dialogue: '+c.dialogue+' | Narration: '+c.narration+' | Sound effects: '+yes(c.sound),'Promo masthead: '+yes(c.masthead));
+  if(c.spellCheck)rows.push('Spell Check: On | Auto-Correct: '+yes(c.autoCorrect),comicSpellingRule(c));
   if(c.masthead)note('Masthead wording',c.header);
   if(c.mode==='Exact'){
    rows.push('Render only the specified wording in the assigned roles, once each. Do not print instructions or JSON delimiters.');
@@ -677,7 +691,12 @@ function comicPanel(){
  const help=text=>el('p',{class:'nh-help',text});
  const grid=(...children)=>el('div',{class:'nh-option-grid'},children);
  const toggle=(k,label,hint,rebuild=true)=>el('div',{class:'nh-row'},[
-  checkbox(id(k),c[k],v=>{c[k]=v;rebuild?render():update()}),labelInfo(label,hint,id(k))]);
+  checkbox(id(k),c[k],v=>{
+   c[k]=v;
+   if(k==='autoCorrect'&&v)c.spellCheck=true;
+   if(k==='spellCheck'&&!v)c.autoCorrect=false;
+   rebuild?render():update();
+  }),labelInfo(label,hint,id(k))]);
  const option=(k,hint)=>labelSelect(id(k),comicOptions[k][0],hint,comicOptions[k].slice(1),c[k],v=>{
   c[k]=v;['delivery','mode'].includes(k)?render():update();
  });
@@ -712,6 +731,10 @@ function comicPanel(){
   section.append(grid(option('dialogue','Choose how characters speak.'),option('narration','Choose how captions appear.')),
    toggle('sound','Sound effects','Allow written sounds within the text rules.',false),
    toggle('masthead','Include a masthead','Place a heading outside the panels.'));
+  section.append(grid(
+   toggle('spellCheck','Spell Check','Ask the generator to flag possible typos in visible lettering before drawing. Turning this off also turns off Auto-Correct.'),
+   toggle('autoCorrect','Auto-Correct','Enable Spell Check and offer numbered replacements, your own spelling or Keep as written. Only your choice is applied.')),
+   help('In a chat, the generator asks about suspected typos before drawing. Auto-Correct adds choices. Final lettering can still contain errors.'));
   if(c.masthead)section.append(field('header','Masthead wording','Give the words and lettering style.'));
   if(c.mode==='Exact')section.append(field('copy','Exact story text','Assign quoted lines to panels. For example, Panel 4 caption “At last.”'));
  }
@@ -1923,7 +1946,7 @@ for(const [id,help] of Object.entries({copy:'Copy the exact preview',save:'Downl
 $('nhRatioNote').textContent='The aspect ratio in Composition and camera applies when Manual ratio is selected. A social media preset or custom ratio takes priority.';
 
 /* Search and browse the live settings without changing prompt state. */
-const navAliases={nhAreaComic:'comic panels storyboard sequential reveal spoilers series dialogue captions',nhRandomTextBlocks:'random multiple text boxes multiline narrative captions text blocks panel typography',nhPersonalRelationships:'love hate romance enemies lovers family relationship character bond',nhPersonalRelationshipsOn:'enable love hate romance relationships',nhRelationship_type:'romantic relationship enemies to lovers lovers to enemies rivalry affection',nhRelationship_love:'love hate romantic passion resentment hostility balance',nhRelationship_intensity:'love hate romantic emotional intensity',nhCompositionEnabled:'composition on off automatic framing camera 16:9 toggle',nhRandomPlacement:'random x y anchors position placement',nhCenterAll:'center all anchors x y midpoint exact 50',nhPreset:'infernal romanticism cinematic epic realism',nhStudies:'grok japan iran heritage echoes let freedom ring visual density test comparison',nhGallery:'community gallery generation archive pin settings match share import export',nhDrama:'tragedy comedy expressions mask symbolism emotional contrast',nhReflection:'chrome true mirror material direction reflection fix repair mask angle calculator viewpoint',nhGenesis:'create from anything character creation random images references blank scratch inspiration evolution',nhTransformStyle:'craft material medium complete artistic style transformation',v_noir:'black white monochrome grayscale selective colour sin city',v_color:'noir monochrome selective color colour',v_dystopia:'dystopian dark oppressive',v_patriot:'patriotic nationalism country homeland flag',v_wardrobe:'prohibition vintage 1920s 1930s clothing',v_anime:'animation manga',v_castScale:'squad battlefield ensemble team',v_textmode:'exact random wording title display text',v_world:'world to type type to world font',nhPlatform:'aspect ratio instagram social media output canvas',nhExport:'prompt length optimized compact full master',nhReferences:'character sheet reference identity'};
+const navAliases={nhAreaComic:'comic panels storyboard sequential reveal spoilers series dialogue captions lettering spell check spelling auto correct autocorrect',nhRandomTextBlocks:'random multiple text boxes multiline narrative captions text blocks panel typography',nhPersonalRelationships:'love hate romance enemies lovers family relationship character bond',nhPersonalRelationshipsOn:'enable love hate romance relationships',nhRelationship_type:'romantic relationship enemies to lovers lovers to enemies rivalry affection',nhRelationship_love:'love hate romantic passion resentment hostility balance',nhRelationship_intensity:'love hate romantic emotional intensity',nhCompositionEnabled:'composition on off automatic framing camera 16:9 toggle',nhRandomPlacement:'random x y anchors position placement',nhCenterAll:'center all anchors x y midpoint exact 50',nhPreset:'infernal romanticism cinematic epic realism',nhStudies:'grok japan iran heritage echoes let freedom ring visual density test comparison',nhGallery:'community gallery generation archive pin settings match share import export',nhDrama:'tragedy comedy expressions mask symbolism emotional contrast',nhReflection:'chrome true mirror material direction reflection fix repair mask angle calculator viewpoint',nhGenesis:'create from anything character creation random images references blank scratch inspiration evolution',nhTransformStyle:'craft material medium complete artistic style transformation',v_noir:'black white monochrome grayscale selective colour sin city',v_color:'noir monochrome selective color colour',v_dystopia:'dystopian dark oppressive',v_patriot:'patriotic nationalism country homeland flag',v_wardrobe:'prohibition vintage 1920s 1930s clothing',v_anime:'animation manga',v_castScale:'squad battlefield ensemble team',v_textmode:'exact random wording title display text',v_world:'world to type type to world font',nhPlatform:'aspect ratio instagram social media output canvas',nhExport:'prompt length optimized compact full master',nhReferences:'character sheet reference identity'};
 let navigationPopup=null;
 const navNormalize=value=>String(value||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 function navSectionId(section){
