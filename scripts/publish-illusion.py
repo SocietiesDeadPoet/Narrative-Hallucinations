@@ -37,7 +37,7 @@ def metadata(title, desc, slug, image):
 
 def page(title, desc, slug, image, content, script=False):
     prefix = "../../" if slug else "../"
-    css = "../gallery.css" if slug else "gallery.css"
+    css = "../gallery.css?v=2" if slug else "gallery.css"
     return f'''<!doctype html>
 <html lang="en">
 <head>
@@ -75,7 +75,7 @@ def entry_page(e):
     if e.get("replay"):
         replay = """<section class="walkthrough" aria-labelledby="watch">
 <h2 id="watch">Watch how it was made</h2>
-<video controls playsinline preload="none" poster="poster.jpg" aria-label="Browser replay of ChatGPT using Narrative Hallucinations" src="replay.mp4"></video>
+<video width="320" controls playsinline preload="none" poster="poster.jpg" aria-label="Browser replay of ChatGPT using Narrative Hallucinations" src="replay.mp4"></video>
 <p class="note">Browser replay · Music only · <a href="replay.mp4" download>Download video</a></p>
 </section>"""
     if e.get("ai_task"):
