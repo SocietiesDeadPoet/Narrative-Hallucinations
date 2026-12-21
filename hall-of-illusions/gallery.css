@@ -14,3 +14,12 @@ a{color:inherit}main{max-width:1160px;margin:auto;padding:24px 28px 56px}nav{dis
 .ai-guide .btn{margin-bottom:8px}
 #task-status{font-size:14px;padding-left:8px}
 .entry>div{min-width:0}
+.tutorial{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:32px;align-items:start;margin-top:32px;padding-top:28px;border-top:1px solid var(--line)}
+.tutorial>*{min-width:0;margin:0}
+.tutorial>.ai-guide:only-child{grid-column:1/-1}
+.tutorial .walkthrough{padding-top:15px}
+.entry .status:empty{display:none}
+@media(max-width:760px){
+ .tutorial{grid-template-columns:minmax(0,1fr);gap:20px;margin-top:24px;padding-top:20px}
+ .tutorial .walkthrough{width:100%;justify-self:center;padding-top:0}
+}

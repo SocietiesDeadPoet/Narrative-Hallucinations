@@ -37,7 +37,7 @@ def metadata(title, desc, slug, image):
 
 def page(title, desc, slug, image, content, script=False):
     prefix = "../../" if slug else "../"
-    css = "../gallery.css?v=2" if slug else "gallery.css"
+    css = "../gallery.css?v=3" if slug else "gallery.css"
     return f'''<!doctype html>
 <html lang="en">
 <head>
@@ -69,6 +69,7 @@ def entry_page(e):
         config=json.loads((GALLERY/slug/"settings.json").read_text())
         fragment=quote(json.dumps(config,ensure_ascii=False,separators=(",",":")),safe="")
         actions += f' <a class="btn" href="../../#nh3={fragment}">Load settings into NH</a>'
+        actions += ' <a class="btn" href="settings.json" download>Download settings JSON</a>'
     actions += ' <button class="btn" id="share-link" type="button">Copy share link</button>'
     replay = ""
     guidance = ""
@@ -81,29 +82,34 @@ def entry_page(e):
     if e.get("ai_task"):
         guidance = f"""<section class="reference-note ai-guide">
 <h2>Give your AI a task</h2>
-<p>Paste this task into an AI assistant that can click and type in a browser. Change the scene or greeting to suit you. Attach your own character sheet if you want a specific character.</p>
+<p>Copy this task into an AI assistant that can use a browser. Edit the scene, greeting or character before sending.</p>
 <blockquote id="ai-task">{E(e['ai_task'])}</blockquote>
 <button class="btn primary" type="button" id="copy-task">Copy AI task</button>
 <span id="task-status" role="status" aria-live="polite"></span>
 <p>NH writes the prompt. If your assistant can’t generate images, take the exported prompt and any references to your image generator.</p>
 </section>"""
-    else:
-        guidance = """<div class="reference-note"><strong>Make it your own.</strong><p>This prompt is not locked to the character shown. Attach your own character reference and, optionally, your own font specimen in your image generator. The creative settings are shared, but the artwork and scene will be new. RANDOM choices can produce different results even with the same references.</p></div>"""
+    reference = """<div class="reference-note"><strong>Make it your own.</strong><p>This prompt is not locked to the character shown. Attach your own character reference and, optionally, your own font specimen in your image generator. The creative settings are shared, but the artwork and scene will be new. RANDOM choices can produce different results even with the same references.</p></div>"""
+    tutorial = ""
+    if replay or guidance:
+        tutorial = f'<div class="tutorial">{replay}{guidance}</div>'
+    if e.get("settings") and e.get("ai_task"):
+        reference = """<div class="reference-note"><strong>Make it your own</strong><p>Load the settings into NH. In Scene direction, describe your own character. Change the wording under Typography &amp; font interactions, then export the prompt and attach your own character sheet in your image generator.</p></div>"""
     content=f'''<a class="breadcrumb" href="../">← Hall of Illusions</a>
 <article class="entry">
-<div><a href="artwork.webp" aria-label="Open full artwork"><img class="artwork" src="artwork.webp" alt="{E(title)} artwork by {E(creator)}" fetchpriority="high"></a>{replay}</div>
+<div><a href="artwork.webp" aria-label="Open full artwork"><img class="artwork" src="artwork.webp" alt="{E(title)} artwork by {E(creator)}" fetchpriority="high"></a>{reference if tutorial else ""}</div>
 <div>
 <p class="byline">{E(creator)} · Alpha {E(e["engine"])} · Reference-driven prompt</p>
 <h1>{E(title)}</h1>
 <p>{E(category)}</p>
 <p class="desc">{E(e["description"])}</p>
-{guidance}
+{"" if tutorial else reference}
 <div class="actions">{actions}</div>
 <p class="status" role="status" aria-live="polite"></p>
 <p class="note">The original prompt is archived unchanged. The creator’s character and font references are not included.</p>
 <details id="prompt-preview"><summary>View full original prompt</summary><pre>Loading prompt…</pre></details>
 <noscript><p><a href="prompt.txt">Open original prompt</a></p></noscript>
-</div></article>'''
+</div></article>
+{tutorial}'''
     (GALLERY/slug/"index.html").write_text(page(title_full,desc,slug,image,content,True),encoding="utf-8")
 
 def gallery_index(entries):
