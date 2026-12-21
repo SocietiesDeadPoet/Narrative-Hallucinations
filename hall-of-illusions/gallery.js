@@ -1,5 +1,5 @@
 'use strict';
-const status=document.querySelector('[role="status"]');
+const status=document.querySelector('.status');
 const promptUrl=document.querySelector('[data-prompt]')?.href;
 let cachedPrompt;
 async function readPrompt(){
@@ -19,4 +19,13 @@ document.querySelector('#share-link')?.addEventListener('click',async()=>{
 document.querySelector('#prompt-preview')?.addEventListener('toggle',async e=>{
  const d=e.currentTarget;if(!d.open)return;const p=d.querySelector('pre');
  try{p.textContent=await readPrompt()}catch{p.textContent='The preview could not load. Use the original TXT link.'}
+});
+document.querySelector('#copy-task')?.addEventListener('click',async()=>{
+ const message=document.querySelector('#task-status');
+ try{
+  await copyText(document.querySelector('#ai-task').textContent);
+  message.textContent='AI task copied.';
+ }catch{
+  message.textContent='Select the task above and copy it manually.';
+ }
 });

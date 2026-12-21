@@ -1,5 +1,16 @@
 [
   {
+    "slug": "good-morning-by-the-lakeside",
+    "title": "Good Morning by the Lakeside",
+    "creator": "DaMadHattah",
+    "category": "Fantasy · Morning greeting",
+    "description": "A lion-dragon has saved you a seat at sunrise. ChatGPT used the public studio to set Joy to 80%, Warmth to 90% and the greeting to “Good Morning”. The image generator received the unchanged NH prompt and a character sheet.",
+    "engine": "4.0",
+    "settings": true,
+    "ai_task": "Open https://societiesdeadpoet.github.io/Narrative-Hallucinations/ in your browser and show me as you use the studio. Make a friendly sunrise greeting with the exact words “Good Morning”. Use my attached character sheet if I provided one. Otherwise, choose an original character. Set the scene, mood and lettering in NH. Export the prompt unchanged and give it to me. If you can generate images, use that exact prompt and any attached references to make the image.",
+    "replay": true
+  },
+  {
     "slug": "carnival-reckoning",
     "title": "Carnival Reckoning",
     "creator": "DaMadHattah",

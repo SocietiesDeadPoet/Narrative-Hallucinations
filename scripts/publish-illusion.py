@@ -70,15 +70,34 @@ def entry_page(e):
         fragment=quote(json.dumps(config,ensure_ascii=False,separators=(",",":")),safe="")
         actions += f' <a class="btn" href="../../#nh3={fragment}">Load settings into NH</a>'
     actions += ' <button class="btn" id="share-link" type="button">Copy share link</button>'
+    replay = ""
+    guidance = ""
+    if e.get("replay"):
+        replay = """<section class="walkthrough" aria-labelledby="watch">
+<h2 id="watch">Watch how it was made</h2>
+<video controls playsinline preload="none" poster="poster.jpg" aria-label="Browser replay of ChatGPT using Narrative Hallucinations" src="replay.mp4"></video>
+<p class="note">Browser replay · Music only · <a href="replay.mp4" download>Download video</a></p>
+</section>"""
+    if e.get("ai_task"):
+        guidance = f"""<section class="reference-note ai-guide">
+<h2>Give your AI a task</h2>
+<p>Paste this task into an AI assistant that can click and type in a browser. Change the scene or greeting to suit you. Attach your own character sheet if you want a specific character.</p>
+<blockquote id="ai-task">{E(e['ai_task'])}</blockquote>
+<button class="btn primary" type="button" id="copy-task">Copy AI task</button>
+<span id="task-status" role="status" aria-live="polite"></span>
+<p>NH writes the prompt. If your assistant can’t generate images, take the exported prompt and any references to your image generator.</p>
+</section>"""
+    else:
+        guidance = """<div class="reference-note"><strong>Make it your own.</strong><p>This prompt is not locked to the character shown. Attach your own character reference and, optionally, your own font specimen in your image generator. The creative settings are shared, but the artwork and scene will be new. RANDOM choices can produce different results even with the same references.</p></div>"""
     content=f'''<a class="breadcrumb" href="../">← Hall of Illusions</a>
 <article class="entry">
-<a href="artwork.webp" aria-label="Open full artwork"><img class="artwork" src="artwork.webp" alt="{E(title)} artwork by {E(creator)}" fetchpriority="high"></a>
+<div><a href="artwork.webp" aria-label="Open full artwork"><img class="artwork" src="artwork.webp" alt="{E(title)} artwork by {E(creator)}" fetchpriority="high"></a>{replay}</div>
 <div>
 <p class="byline">{E(creator)} · Alpha {E(e["engine"])} · Reference-driven prompt</p>
 <h1>{E(title)}</h1>
 <p>{E(category)}</p>
 <p class="desc">{E(e["description"])}</p>
-<div class="reference-note"><strong>Make it your own.</strong><p>This prompt is not locked to the character shown. Attach your own character reference and, optionally, your own font specimen in your image generator. The creative settings are shared, but the artwork and scene will be new. RANDOM choices can produce different results even with the same references.</p></div>
+{guidance}
 <div class="actions">{actions}</div>
 <p class="status" role="status" aria-live="polite"></p>
 <p class="note">The original prompt is archived unchanged. The creator’s character and font references are not included.</p>
@@ -91,7 +110,12 @@ def gallery_index(entries):
     tiles=[]
     for e in entries:
         slug, title, creator, category=(e[k] for k in ("slug","title","creator","category"))
-        tiles.append(f'''<article class="tile"><a href="{E(slug)}/"><img src="{E(slug)}/artwork.webp" alt="{E(title)} artwork" loading="lazy"><div class="tile-body"><h2>{E(title)}</h2><p class="meta">{E(creator)} · {E(category)}</p><p class="reference-label">Reference-driven prompt</p><span class="open">View artwork &amp; prompt →</span></div></a></article>''')
+        extra = ' class="wide"' if e.get("replay") else ""
+        label = "Reference-driven prompt"
+        if e.get("ai_task"):
+            label = "Give a browser-capable AI the studio link and a task. Copy this example to try it yourself."
+        link = "View artwork, replay &amp; prompt →" if e.get("replay") else "View artwork &amp; prompt →"
+        tiles.append(f'''<article class="tile"><a href="{E(slug)}/"><img{extra} src="{E(slug)}/artwork.webp" alt="{E(title)} artwork" loading="lazy"><div class="tile-body"><h2>{E(title)}</h2><p class="meta">{E(creator)} · {E(category)}</p><p class="reference-label">{label}</p><span class="open">{link}</span></div></a></article>''')
     content='''<h1>Hall of Illusions</h1><p class="intro">Explore original artwork and tested reference-driven prompts. Use the same creative settings with your own character and optional font reference to create a new scene in Narrative Hallucinations.</p><section class="grid" aria-label="Curated artwork">'''+''.join(tiles)+'''</section>'''
     image=BASE+"hall-of-illusions/"+entries[0]["slug"]+"/share.jpg"
     (GALLERY/"index.html").write_text(page("Hall of Illusions | Narrative Hallucinations","A curated gallery of original artwork and tested generation prompts.",None,image,content),encoding="utf-8")
@@ -103,7 +127,12 @@ def main():
     parser.add_argument("--creator",default="DaMadHattah");parser.add_argument("--category",required=True)
     parser.add_argument("--description",required=True);parser.add_argument("--engine",default="4.0")
     parser.add_argument("--settings",type=Path)
+    parser.add_argument("--ai-task",help="Copyable instructions for a browser-capable assistant")
+    parser.add_argument("--replay",type=Path,help="MP4 browser replay")
+    parser.add_argument("--poster",type=Path,help="JPEG poster for the replay")
     a=parser.parse_args()
+    if bool(a.replay) != bool(a.poster):
+        parser.error("Provide --replay and --poster together.")
     slug=re.sub(r"[^a-z0-9]+","-",a.title.lower()).strip("-")
     if not slug: parser.error("Title must contain a letter or number.")
     manifest=GALLERY/"entries.json"
@@ -124,7 +153,7 @@ def main():
         # A 1200 x 630 social image: fit the whole artwork, preserving its lettering.
         # The right side is reserved for the title and creator, rather than cropping the art.
         font="DejaVu-Sans-Bold"
-        title="\n".join(textwrap.wrap(a.title,width=19,break_long_words=True))
+        title="\n".join(textwrap.wrap(a.title,width=15 if a.replay else 19,break_long_words=True))
         run("-size","1200x630","gradient:#191c32-#392238",
             "(",a.image,"-auto-orient","-resize","492x590","-strip",")","-gravity","West","-geometry","+32+0","-composite",
             "-gravity","NorthWest","-font",font,"-fill","#d7bfff","-pointsize","25","-annotate","+570+105","HALL OF ILLUSIONS",
@@ -133,6 +162,12 @@ def main():
             "-fill","#c5c6d9","-pointsize","20","-annotate","+570+525","NARRATIVE HALLUCINATIONS",
             "-strip","-quality","92",target/"share.jpg")
         entry={"slug":slug,"title":a.title,"creator":a.creator,"category":a.category,"description":a.description,"engine":a.engine,"settings":bool(a.settings)}
+        if a.ai_task:
+            entry["ai_task"]=a.ai_task
+        if a.replay:
+            shutil.copyfile(a.replay,target/"replay.mp4")
+            shutil.copyfile(a.poster,target/"poster.jpg")
+            entry["replay"]=True
         entry_page(entry)
         entries.insert(0,entry)
         gallery_index(entries)
