@@ -12,7 +12,7 @@ const eras=['Unspecified (original Alpha behavior)','Independent RANDOM','Ancien
 const interpretations=['Historically grounded','Historical fantasy','Alternate history','Cross-era fusion'];
 const models=['Universal','GPT-Image / ChatGPT','Grok','Gemini','FLUX','Midjourney','Stable Diffusion','Ideogram'];
 const PROMPT_LIMIT=32000;
-const PROMPT_FOOTER='\n\n[END PROMPT]\n[NON-RENDERING METADATA: Made in NH | DamadHattah]';
+const PROMPT_FOOTER='\n\n[END PROMPT]\n[NON-RENDERING METADATA: Prompt generated with Narrative Hallucinations | App by DamadHattah]';
 function signedPrompt(body){
  const text=nhWithIntegrity(body);
  return text.endsWith(PROMPT_FOOTER)?text:text+PROMPT_FOOTER;
