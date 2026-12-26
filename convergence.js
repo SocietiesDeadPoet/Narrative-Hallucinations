@@ -615,6 +615,7 @@ const comicOptions={
  mode:['Text mode','Use typography settings','Exact','None'],
  dialogue:['Dialogue','None','Bubbles','Integrated'],
  narration:['Narration','Integrated','Boxes','None'],
+ voice:['Caption voice','Scene derived','First person','Second person','Third person'],
  final:['Final panel reveal','Withheld','Partial','Full','RANDOM']
 };
 function comicSettings(raw={}){
@@ -627,6 +628,8 @@ function comicSettings(raw={}){
   const n=raw?.[k],min=['count','page','captions'].includes(k)?1:0,max=k==='captions'?6:k==='count'?100:k==='page'?9999:100;
   c[k]=Number.isInteger(n)&&n>=min&&n<=max?n:k==='count'?4:min;
  }
+ c.wordLimit=Number.isInteger(raw?.wordLimit)&&raw.wordLimit>=1&&raw.wordLimit<=999?raw.wordLimit:0;
+ c.maxBoxes=Number.isInteger(raw?.maxBoxes)&&raw.maxBoxes>=1&&raw.maxBoxes<=6?raw.maxBoxes:6;
  for(const k of ['record','direction','limits','copy','header','emotions','borderDetail'])
   c[k]=typeof raw?.[k]==='string'?raw[k]:'';
  if(c.autoCorrect)c.spellCheck=true;
@@ -637,7 +640,10 @@ function parseComic(text){
  const block=text.match(/^\[COMIC SELECTION\]\r?\n([\s\S]*?)^\[\/COMIC SELECTION\]/m)?.[1];
  if(!block||!/^Comic module: On\s*$/mi.test(block))return comicSettings();
  const raw={enabled:true,beats:[]};
- const read=key=>block.match(new RegExp('(?:^| \\| )'+key+': ([^|\\r\\n]*)','mi'))?.[1].trim()||'';
+ // Parse labels from settings rows only. A pipe in a story beat or a caption
+ // can otherwise smuggle a false count or voice into the next TXT import.
+ const settings=block.split(/\r?\n/).filter(line=>!/^(?:VISUAL ONLY |Panel \d|Scene direction:|Page direction:|Only story text:|Masthead wording:|Continuity record:|Border detail:|Reveal limits:|Emotion tracks in reading order:)/.test(line)).join('\n');
+ const read=key=>settings.match(new RegExp('(?:^| \\| )'+key+': ([^|\\r\\n]*)','mi'))?.[1].trim()||'';
  for(const [k,options] of Object.entries(comicOptions))raw[k]=read(options[0]);
  if(raw.borders?.startsWith('Traditional,')){
   raw.borderDetail=raw.borders.slice(12).trim();raw.borders='Traditional';
@@ -648,6 +654,8 @@ function parseComic(text){
  const spelling=block.match(/^Spell Check: On \| Auto-Correct: (On|Off)$/m);
  raw.spellCheck=!!spelling;
  raw.autoCorrect=spelling?.[1]==='On';
+ raw.wordLimit=Number(read('Maximum words per caption'));
+ raw.maxBoxes=Number(read('Maximum caption boxes per panel'));
  raw.captions=Number(read('Caption boxes per panel'));
  raw.randomCaptions=read('Caption boxes per panel')==='RANDOM';
  raw.count=Number(read('Panel count'));raw.random=read('Panel count')==='RANDOM';
@@ -660,7 +668,7 @@ function parseComic(text){
  // The original teaser master used a multiline cast list and inline masthead.
  raw.limits=raw.limits||block.match(/^Cast limits[^\n]*\n([\s\S]*?)^Text mode:/m)?.[1].trim()||'';
  raw.header=raw.header||read('Promo masthead').replace(/^On\.\s*/,'').replace(/^(On|Off)$/,'');
- for(const m of block.matchAll(/^Panel (\d{1,3}) — (.*)$/gm))if(+m[1]>0&&+m[1]<=100)raw.beats[+m[1]-1]=unpack(m[2]);
+ for(const m of block.matchAll(/^(?:VISUAL ONLY \| )?Panel (\d{1,3}) — (.*)$/gm))if(+m[1]>0&&+m[1]<=100)raw.beats[+m[1]-1]=unpack(m[2]);
  return comicSettings(raw);
 }
 function comicSpellingRule(c){
@@ -671,6 +679,42 @@ function comicSpellingRule(c){
   'Stop and wait for every choice before generating. This overrides direct generation and image-only rules until resolved. Apply only approved changes, even in exact text. If clear, proceed immediately. Match the final wording letter for letter. Never print review notes or choices in the art.'
  ].join(' ');
 }
+// Only generated narration is subject to voice and length controls. Exact text
+// and approved quotations keep their own wording even when settings are retained.
+function generatedComicText(c){
+ return c.mode==='Use typography settings'&&vals.textmode==='RANDOM';
+}
+function comicLetteringRules(c){
+ if(c.mode==='None')return ['No title, lettering, captions, dialogue or sound effects anywhere.'];
+ const rows=['[LETTERING RULES]',
+  'Dialogue: '+c.dialogue+' | Narration: '+c.narration+' | Sound effects: '+(c.sound?'On':'Off'),
+  'Promo masthead: '+(c.masthead?'On':'Off')];
+ const generate=generatedComicText(c),boxes=c.narration==='Boxes',narrate=generate&&c.narration!=='None';
+ if(generate&&!state.scripture.enabled)rows.push('ORIGINAL TITLE: Default to one fresh title per panel in reading order unless directed otherwise. A page masthead is separate. Respect all text limits.');
+ if(boxes){
+  rows.push('Caption boxes per panel: '+(c.randomCaptions?'RANDOM':c.captions));
+  if(!generate)rows.push('Use boxes only for assigned captions. Preserve exact wording and panel assignments. Box count is a layout preference only. Never invent or repeat text.');
+  else if(c.randomCaptions)rows.push('Maximum caption boxes per panel: '+c.maxBoxes,
+   'Choose the count independently for each panel from 1 to '+c.maxBoxes+' within any tighter page or panel limits. Line breaks within a box do not add boxes.');
+  else rows.push('Use the selected number of boxes per panel.');
+ }
+ if(c.masthead&&c.header.trim())rows.push('Masthead wording: '+JSON.stringify(c.header));
+ if(c.mode==='Exact'&&c.copy.trim())rows.push('Only story text: '+JSON.stringify(c.copy));
+ if(narrate){
+  rows.push('Caption voice: '+c.voice);
+  if(c.wordLimit)rows.push('Maximum words per caption: '+c.wordLimit);
+  rows.push('Write fresh narration from what the moment means to the narrator. Follow the requested voice and point of view. Add a thought, memory, stake or detail the drawing alone cannot convey. Avoid reciting visible actions. Keep captions separate from titles and dialogue.');
+ }
+ if(generate){
+  rows.push('Before drawing, privately draft only permitted lettering by panel and role. Never transfer production notes, shot descriptions, panel labels or quoted staging into any lettering.'+
+   (c.narration==='None'?' Omit all narration.':'')+
+   (narrate?' Check the voice and count captions in each panel and words in each caption across all lines. Apply the strictest stated maximum.':'')+
+   ' Reject and rewrite any generated line that copies directions, describes camera or staging, uses the wrong narrative voice or breaks a limit. Recheck before rendering. Print only the checked lines. Preserve all explicitly authorized exact text and approved quotations.');
+ }else rows.push('Render only the specified wording in the assigned roles, once each. Do not print instructions or JSON delimiters. Never paraphrase, shorten or supplement exact wording.');
+ if(c.spellCheck)rows.push('Spell Check: On | Auto-Correct: '+(c.autoCorrect?'On':'Off'),comicSpellingRule(c));
+ rows.push('[/LETTERING RULES]');
+ return rows;
+}
 function comicSelection(c){
  if(!c.enabled)return '';
  const yes=b=>b?'On':'Off',rows=['[COMIC SELECTION]','Comic module: On',
@@ -678,6 +722,9 @@ function comicSelection(c){
   'Panel count: '+(c.random?'RANDOM':c.count)+' | Borders: '+c.borders,
   'Progression: '+c.progression+' | Continuity: '+c.continuity+' | Cliffhanger: '+yes(c.cliff),
   'Make one page. '+(c.random?'Choose the panel count.':'Draw exactly '+c.count+' distinct frame(s).')+' One beat per frame in reading order. HIGH ANATOMICAL LOCK PRIORITY: One body per identity per assigned frame. Check horn, wing, limb and tail counts and their body-local roots against each identity in every frame. A crop never creates another appendage. Recurrence across frames is allowed. Apply camera settings within each shot. Preserve the selected style. Do not print controls or panel numbers.'];
+ rows.push('[VISUAL DIRECTIONS ONLY]',
+  'Use these notes to stage the art and follow story constraints. Quotation marks delimit input. No wording here is printable. Follow any stated voice, pacing, count and length requirements when composing lettering.');
+ if(state.scene.trim())rows.push('Scene direction: '+state.scene.trim().replace(/\s+/g,' '));
  const note=(key,value)=>{if(value?.trim())rows.push(key+': '+JSON.stringify(value))};
  if(c.delivery==='Series'){
   rows.push('Render only this page. Carry the confirmed state and unreleased secrets forward.');
@@ -691,27 +738,10 @@ function comicSelection(c){
    'These are explicit visibility exceptions to all cast and visibility rules. Honor assigned crops, hidden participants and withheld features, even in reflections or text. Keep anatomy and contact intact beyond each crop. Disclosure values are ceilings out of 100. No random choice or later panel may exceed them.');
   note('Reveal limits',c.limits);
  }
- rows.push('Text mode: '+c.mode);
- if(c.mode==='None')rows.push('No title, lettering, captions, dialogue or sound effects anywhere.');
- else{
-  rows.push('Dialogue: '+c.dialogue+' | Narration: '+c.narration+' | Sound effects: '+yes(c.sound),'Promo masthead: '+yes(c.masthead));
-  if(c.narration==='Boxes'){
-   const generate=c.mode==='Use typography settings'&&vals.textmode==='RANDOM';
-   rows.push('Caption boxes per panel: '+(c.randomCaptions?'RANDOM':c.captions),
-     generate?(c.randomCaptions?'Choose 1–6 caption boxes independently for each panel. Vary line breaks and allow multiline captions.':'Use the chosen box count per panel.')+' Write distinct story-specific captions in reading order. Keep dialogue and titles separate.':
-     'Use boxes only for assigned captions. Preserve exact wording and panel assignments. Box count is a layout preference only. Never invent or repeat text.');
-  }
-  if(c.spellCheck)rows.push('Spell Check: On | Auto-Correct: '+yes(c.autoCorrect),comicSpellingRule(c));
-  if(c.masthead)note('Masthead wording',c.header);
-  if(c.mode==='Exact'){
-   rows.push('Render only the specified wording in the assigned roles, once each. Do not print instructions or JSON delimiters.');
-   note('Only story text',c.copy);
-  }
- }
  note('Page direction',c.direction);
- if(!c.random)c.beats.slice(0,c.count).forEach((beat,i)=>{if(beat?.trim())rows.push('Panel '+(i+1)+' — '+JSON.stringify(beat))});
+ if(!c.random)c.beats.slice(0,c.count).forEach((beat,i)=>{if(beat?.trim())rows.push('VISUAL ONLY | Panel '+(i+1)+' — '+JSON.stringify(beat))});
  note('Emotion tracks in reading order',c.emotions);
- rows.push('[/COMIC SELECTION]');
+ rows.push('[/VISUAL DIRECTIONS ONLY]','Text mode: '+c.mode,...comicLetteringRules(c),'[/COMIC SELECTION]');
  return rows.join('\n');
 }
 function comicPanel(){
@@ -763,8 +793,13 @@ function comicPanel(){
    toggle('masthead','Include a masthead','Place a heading outside the panels.'));
   if(c.narration==='Boxes'){
    section.append(toggle('randomCaptions','Random multiline captions','Vary the number of caption boxes by panel. Exact wording stays intact.'));
+   if(c.randomCaptions&&generatedComicText(c))section.append(number('maxBoxes','Maximum caption boxes per panel',1,6,'Set the upper limit for random caption counts. Each panel gets at least one box.'));
    if(!c.randomCaptions)section.append(number('captions','Caption boxes per panel',1,6,'Choose 1 to 6. Exact panel assignments take precedence.'));
   }
+  if(generatedComicText(c)&&c.narration!=='None')section.append(
+   grid(option('voice','Choose the point of view for generated narration. Scene derived follows your story notes.'),
+    number('wordLimit','Maximum words per caption',0,999,'Count all lines of one caption together. Use 0 to follow the page and panel directions.')),
+   help('The generator drafts and checks captions before drawing. A limit of 0 leaves length to your directions. Exact wording stays unchanged.'));
   section.append(grid(
    toggle('spellCheck','Spell Check','Ask the generator to flag possible typos in visible lettering before drawing. Turning this off also turns off Auto-Correct.'),
    toggle('autoCorrect','Auto-Correct','Enable Spell Check and offer numbered replacements, your own spelling or Keep as written. Only your choice is applied.')),
@@ -772,7 +807,7 @@ function comicPanel(){
   if(c.masthead)section.append(field('header','Masthead wording','Give the words and lettering style.'));
   if(c.mode==='Exact')section.append(field('copy','Exact story text','Assign quoted lines to panels. For example, Panel 4 caption “At last.”'));
  }
- section.append(el('h3',{text:'Story beats'}),field('direction','Page direction','Describe the whole page, focal point and pacing.'));
+ section.append(el('h3',{text:'Story beats'}),help('Page and panel notes guide the drawing. Use Exact story text for wording that must appear in the art.'),field('direction','Page direction','Describe the whole page, focal point and pacing.'));
  if(!c.random)for(let i=0;i<c.count;i++)section.append(field('beat'+(i+1),'Panel '+(i+1),'Optional action, framing and visible participants.',i));
  section.append(field('emotions','Emotion tracks','One value per panel in reading order, such as Hope 15/40/75/100.'));
  return section;
@@ -1023,7 +1058,7 @@ function imagePrompt(body){
  const scopeCheck=isLegacy()?'':'FINAL INFLUENCE CHECK — Restore overridden controls locally. '+(vals.dystopia==='On'?'Dystopian On requires unmistakable visual evidence of oppression, deprivation, decay or instability, even with hope or bright art. ':'')+(state.scripture.enabled?'Render the entire approved quotation as well as title, reference and translation; reserve sufficient readable space. ':'')+'Do not print this check.\n';
  const comic=state.comic.enabled&&body.includes('[COMIC SELECTION]');
  const cast=comic?TURNAROUND_CHECK.replace('Default to one scene.','Use the comic panel count. Honor explicit visibility exceptions in the comic selection.'):TURNAROUND_CHECK;
- const check=state.visual.sheet?'FRAME CHECK: Verify exactly '+state.visual.stages+' stages in order on a '+currentRatio()+' canvas. Check anatomy, visibility and continuity at every stage.':comic?'FRAME CHECK — Verify reading order, panel count, contacts, reveal limits and authorized wording. Apply framing within panels on the '+currentRatio()+' page.':frame;
+ const check=state.visual.sheet?'FRAME CHECK: Verify exactly '+state.visual.stages+' stages in order on a '+currentRatio()+' canvas. Check anatomy, visibility and continuity at every stage.':comic?'FRAME CHECK — Verify reading order, panel count, contacts, reveal limits and authorized wording. Exclude all staging notes from lettering. Apply framing within panels on the '+currentRatio()+' page.':frame;
  const suffix='\n\n'+themeRule()+verseRule()+scopeCheck+cast+'\n'+check;
  return signedPrompt(body.endsWith(suffix)?body:body+suffix);
 }
@@ -1058,12 +1093,9 @@ function expansion(){
  const eventCue=eventDirection();if(eventCue)lines.push(eventCue);
  const poseCue=poseDirection();if(poseCue)lines.push(poseCue);
  if(state.comic.enabled)lines.push(comicSelection(state.comic));
- if(vals.textmode==='RANDOM'&&!comicWords()&&!state.scripture.enabled){
-  if(state.comic.enabled)lines.push('ORIGINAL TITLE: Default to one fresh title per panel in reading order unless directed otherwise. A page masthead is separate. Respect all text limits.');
-  else {
+ if(vals.textmode==='RANDOM'&&!state.comic.enabled&&!state.scripture.enabled){
   if(state.randomTextBlocks)lines.push('Random text blocks: Independent RANDOM');
   lines.push('ORIGINAL TITLE: '+(state.randomTextBlocks?'Generate fresh original wording appropriate to the narrative.':'Default to one fresh title for standalone artwork.')+' Honor explicit text counts, roles, line counts and placement, including per panel or no text. The selected form applies only to titles. Captions may be multiline narrative prose with scene-specific detail and subtext. Never reuse sheet names, epithets or reference text unless EXACT.'+(state.randomTextBlocks?' ADAPTIVE TEXT BLOCKS: Independently resolve the number, roles, length and line breaks of text blocks from the narrative. Use multiple distinct boxes where needed; never force all wording into one title or one line. Reserve readable space for each before staging without covering required anatomy. Do not add unrelated text.':''));
- }
  }
  if(vals.noir==='On')lines.push('NOIR PALETTE LOCK: Apply the chosen noir colors across every style and effect.');
  if(vals.wardrobe!=='Off')lines.push('PROHIBITION WARDROBE LOCK: '+(vals.wardrobe==='Full'?'Replace every removable outfit from hat to shoes':'Adapt selected garments')+' for 1920–1933, overriding modern clothing only. Preserve identity, anatomy and scene era.');
@@ -1579,7 +1611,7 @@ function creativeRules(){
   rows.push(...personalRelationshipRules());
  const target=state.transformStyle&&transformationTarget();
  if(target)rows.push(transformationRule(target));
- if(state.scene.trim())rows.push('Scene direction: '+state.scene.trim().replace(/\s+/g,' '));
+ if(!state.comic.enabled&&state.scene.trim())rows.push('Scene direction: '+state.scene.trim().replace(/\s+/g,' '));
  if(state.faithful)rows.push('Respect the requested meaning, emotional tone, symbols, flags and faction assignments. Do not introduce an unrequested moral, hopeful resolution, slogan or allegiance change. Make creative choices only for unspecified details.');
  if(state.identity.trim())rows.push('Keep these details fixed across scenes: '+state.identity.trim().replace(/\s+/g,' '));
  if(state.continuity)rows.push('Before rendering, compare each identity, costume, physical attachment, prop hand, faction, placement, palette and exact title against the supplied references and explicit changes. Correct discrepancies locally without redesigning unrelated elements.');
@@ -2142,7 +2174,14 @@ importSavedPrompt=async function(file){
  if(match||data.trim().startsWith('{')){const raw=JSON.parse(match?match[1]:data);restore(raw);status.textContent='Restored Alpha 4.1 configuration, including locks and creative influences.';return}
  // Alpha 2f prompt migration. Do not import instructions as executable source.
  const parsed=parseSavedPrompt(data);if(!Object.keys(parsed.values).length&&!(parsed.hasMood&&parsed.moodState)){status.textContent='No compatible generation settings found. Current settings were not changed.';return}
- state=defaults();state.comic=parseComic(data);state.visual=parseVisual(data);if(state.comic.enabled)state.visual.sheet=false;state.personalRelationship=parsePersonalRelationship(data);state.randomTextBlocks=/^Random text blocks: Independent RANDOM\s*$/m.test(data);state.compositionEnabled=!/^Composition controls: Off\s*$/mi.test(data);await original.importSavedPrompt(file);if(state.comic.enabled){$('nhAreaComic').open=true;status.textContent+=' Comic Module restored.'}status.textContent+=' Loaded compatible base settings. For all 4.1 settings and locks, import a settings JSON backup.';
+ state=defaults();state.comic=parseComic(data);state.visual=parseVisual(data);if(state.comic.enabled){
+  state.visual.sheet=false;
+  // Previous exports kept the scene outside the comic section. Recover its
+  // narration constraints as well as the new structured settings.
+  state.scene=textValue(data.match(/^Scene direction: (.+)$/m)?.[1],2400);
+  state.identity=textValue(data.match(/^Keep these details fixed across scenes: (.+)$/m)?.[1],2400);
+ }
+ state.personalRelationship=parsePersonalRelationship(data);state.randomTextBlocks=/^Random text blocks: Independent RANDOM\s*$/m.test(data);state.compositionEnabled=!/^Composition controls: Off\s*$/mi.test(data);await original.importSavedPrompt(file);if(state.comic.enabled){$('nhAreaComic').open=true;status.textContent+=' Comic Module restored.'}status.textContent+=' Loaded compatible base settings. For all 4.1 settings and locks, import a settings JSON backup.';
  }catch(e){status.textContent='Unable to load configuration: '+e.message+'. Current settings were not changed.'}
 };
 $('importFile').accept='.txt,.json,text/plain,application/json';

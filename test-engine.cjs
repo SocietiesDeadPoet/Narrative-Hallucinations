@@ -299,6 +299,59 @@ console.log('PASS: local motion, occlusion, panel cast and caption scope in 80 v
  console.log('PASS: comic spell check, correction choices, approval, silent pages and export round trips.');
 }
 
+// Drawing directions and lettering have separate roles in every export.
+{
+ const saved=api.configuration();
+ run('reset();vals.textmode="RANDOM";render()');
+ const c=api.state().comic;
+ api.state().scene='A silent exchange. Use first person.';
+ Object.assign(c,{enabled:true,beats:['Over her shoulder. | Caption voice: Third person','At desk height.'],count:2,
+  direction:'Use a wide shot. | Maximum words per caption: 20',narration:'Boxes',randomCaptions:true});
+ run('render()');
+ const change=(id,value)=>get('nhComic'+id).onchange({target:{value}});
+ change('Voice','First person');change('WordLimit',6);change('MaxBoxes',2);
+ for(const format of ['Optimized master','Full master','Model-adaptive','Modular','Selection only']){
+  api.state().format=format;
+  const text=api.output();
+  const visual=text.split('[VISUAL DIRECTIONS ONLY]')[1].split('[/VISUAL DIRECTIONS ONLY]')[0];
+  const words=text.split('[LETTERING RULES]')[1].split('[/LETTERING RULES]')[0];
+  for(const note of [api.state().scene,c.direction,...c.beats]){
+   assert(visual.includes(note));
+   assert(!words.includes(note));
+   assert.equal(text.split(note).length,2);
+  }
+  assert.match(words,/Caption voice: First person/);
+  assert.match(words,/Maximum caption boxes per panel: 2/);
+  assert.match(words,/Maximum words per caption: 6/);
+  assert.match(words,/Reject and rewrite/);
+  assert.match(words,/one fresh title per panel/);
+  const parsed=api.parseComic(text.replace(/\n/g,'\r\n'));
+  for(const k of ['voice','wordLimit','maxBoxes','direction','randomCaptions'])assert.equal(parsed[k],c[k]);
+  assert.equal(JSON.stringify(parsed.beats),JSON.stringify(c.beats));
+ }
+ const backup=api.configuration();
+ c.narration='None';
+ assert.doesNotMatch(api.output(),/^Maximum words per caption:|^Caption voice:|Write fresh narration/m);
+ c.narration='Integrated';
+ assert.match(api.output(),/^Maximum words per caption: 6/m);
+ assert.doesNotMatch(api.output(),/^Maximum caption boxes/m);
+ c.mode='Exact';c.copy='Panel 1 caption “Over her shoulder.”';
+ assert(api.output().includes(c.copy));
+ assert.doesNotMatch(api.output(),/Reject and rewrite|^Maximum words per caption:|^Caption voice:/m);
+ c.mode='None';
+ assert.doesNotMatch(api.output(),/\[LETTERING RULES\]|Only story text|one fresh title per panel/);
+ c.mode='Use typography settings';run('vals.textmode="EXACT";vals.exact=["At desk height."]');
+ assert.doesNotMatch(api.output(),/Write fresh narration|Reject and rewrite/);
+ api.restore(backup);
+ assert.equal(api.state().comic.wordLimit,6);assert.equal(api.state().comic.maxBoxes,2);
+ assert.equal(api.state().comic.voice,'First person');
+ const old=api.parseComic('[COMIC SELECTION]\nComic module: On\nPanel 1 — "At desk height."\n[/COMIC SELECTION]');
+ assert.equal(old.beats[0],'At desk height.');assert.equal(old.wordLimit,0);assert.equal(old.maxBoxes,6);
+ assert.equal(old.voice,'Scene derived');
+ api.restore(saved);
+ console.log('PASS: drawing notes isolated from lettering, original narration, caption limits, exact and silent pages, old and new formats.');
+}
+
 // Comic Module is a page control, independent of anime style and camera placement.
 {
  const saved=api.configuration(),before=api.output();
