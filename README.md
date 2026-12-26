@@ -8,6 +8,8 @@ Narrative Hallucinations is a free, browser-side creative prompt designer. Combi
 
 ## Alpha 4.1
 
+[![Alpha 4.1 Visual Diffusion featuring Aurelius](assets/nh-share-4.1.jpg)](https://societiesdeadpoet.github.io/Narrative-Hallucinations/?v=4.1)
+
 - Under **Character, camera & composition**, enable **Visual diffusion** independently of camera placement. Set intensity from 0 to 100%, choose the narrative mode and medium, and choose a seamless blend, Particle Dispersion or Dematerialization. Off and 0% add no diffusion instructions.
 - **Transformation sheet** supports 5 to 24 stages in a single 16:9 or 3:1 scene. Give the initial and final forms or use reference sheets. Enabling comics switches off transformation sheets and vice versa. Both keep their settings.
 - In **Comic Module**, set Narration to Boxes for 1 to 6 caption boxes per panel or random multiline captions. Random typography defaults to one title per panel. Exact wording, silent pages and the spelling approval step retain priority.
