@@ -49,10 +49,54 @@ function checkIntegrity(prompt){
 assert.ok(html.indexOf('src="./prompt-integrity.js')<html.indexOf('<script>'));
 run(source);
 run(fs.readFileSync('catalog.js','utf8'));
-let ext=fs.readFileSync('convergence.js','utf8').replace(/\}\)\(\);\s*$/, 'globalThis.test={parseComic,mirrorRay,reflectionRepair,studyConfig,densityVariant,output,configuration,restore,addInfluence,applyPreset,state:()=>state,activeInfluences,warnings,referenceContract,selectionExport,optimizedRules,optimizedSelection,revisedBlock,materialSelection,catalog,renderExpansion,worldDirection,worldFamilies,poseDirection};})();');
+let ext=fs.readFileSync('convergence.js','utf8').replace(/\}\)\(\);\s*$/, 'globalThis.test={parseVisual,parseComic,mirrorRay,reflectionRepair,studyConfig,densityVariant,output,configuration,restore,addInfluence,applyPreset,state:()=>state,activeInfluences,warnings,referenceContract,selectionExport,optimizedRules,optimizedSelection,revisedBlock,materialSelection,catalog,renderExpansion,worldDirection,worldFamilies,poseDirection};})();');
 run(ext);
 const api=ctx.test;
 const get=id=>registry.get(id);
+// 4.1: exercise rendered controls as well as saved and compiled values.
+{
+ const saved=api.configuration(),toggle=(id,checked)=>get(id).onchange({target:{checked}}),change=(id,value)=>{const target=get(id);target.value=value;target.onchange({target})};
+ run('reset();render()');
+ const previous=api.configuration();previous.version='4.0';delete previous.expansion.visual;api.restore(previous);
+ assert.equal(api.state().visual.enabled,false);
+ assert(!api.output().includes('Visual diffusion:'));
+ toggle('nhDiffusion',true);
+ get('nhDiffusionIntensity').oninput({target:{value:0}});
+ assert(!api.output().includes('Visual diffusion:'));
+ get('nhDiffusionIntensity').oninput({target:{value:82}});
+ change('nhDiffusionmedium','Particles and fragments');
+ change('nhDiffusionmode','Temporal');
+ change('nhDiffusioneffect','Particle Dispersion');
+ toggle('nhSheet',true);change('nhStages',7);
+ get('nhSheetTarget').oninput({target:{value:'From human to biomechanical dragon'}});
+ for(const format of ['Optimized master','Model-adaptive','Full master','Modular','Selection only']){
+  api.state().format=format;
+  const p=api.output();
+  assert.match(p,/Visual diffusion: 82% .*Temporal .*Particles and fragments .*Particle Dispersion/);
+  assert.match(p,/Transformation sheet: 7 stages/);
+  assert.match(p,/volumetric trails/);
+  assert.match(p,/Prompt generated with Narrative Hallucinations/);
+  const parsed=api.parseVisual(p);assert.equal(parsed.stages,7);assert.equal(parsed.intensity,82);
+ }
+ change('nhDiffusioneffect','Dematerialization');
+ api.restore(api.configuration());
+ assert.match(api.output(),/luminous particles and energy/);
+ assert(!api.output().includes('volumetric trails'));
+ get('lock').onclick();get('all').onclick();assert.equal(api.state().visual.intensity,82);
+ toggle('nhCompositionEnabled',true);change('v_ratio','1:1');assert.equal(get('copy').disabled,true);
+ change('v_ratio','3:1');assert.equal(get('copy').disabled,false);
+ toggle('nhComicEnabled',true);assert.equal(api.state().visual.sheet,false);
+ change('v_textmode','RANDOM');change('nhComicNarration','Boxes');change('nhComicCaptions',3);
+ assert.equal(api.parseComic(api.output()).captions,3);assert.match(api.output(),/one fresh title per panel/);
+ toggle('nhComicRandomCaptions',true);assert(api.parseComic(api.output()).randomCaptions);
+ change('nhComicMode','None');assert.doesNotMatch(api.output(),/Caption boxes per panel|one fresh title per panel/);
+ change('v_noir','On');change('v_wardrobe','Full');assert.match(api.output(),/NOIR PALETTE LOCK/);
+ change('v_noir','Off');assert.doesNotMatch(api.output(),/NOIR PALETTE LOCK/);assert.match(api.output(),/PROHIBITION WARDROBE LOCK/);
+ assert.equal(api.catalog.size,run('NH_CATALOG_ROWS.length'));
+ api.restore(saved);
+ console.log('PASS: 4.1 visual diffusion, transformation sheets, caption controls, style toggles and 4.0 migration.');
+}
+
 // NH 4.0 anatomy priority must precede all creative controls in every active image export.
 const anatomyPriority="ANATOMICAL INTEGRITY — ABSOLUTE PRIORITY\nReference-defined anatomical structure, appendage count, attachment points and bodily continuity take precedence over composition, pose, action, typography, perspective, surrealism and all randomized settings.\nIf a creative decision conflicts with anatomical integrity, change the creative decision, never the anatomy.\nValidate each character independently in every scene, panel and transformation phase.";
 {
@@ -265,7 +309,7 @@ api.renderExpansion();
 assert.equal(win.scrollY,1100,'redraw without a visible control should restore absolute scroll');
 simulateClamp=false;win.scrollY=0;win.scrollX=0;doc.activeElement=doc.body;
 run('vals.patriot="Off";render()');
-assert.match(get('out').value,/ALPHA 4.0/);
+assert.match(get('out').value,/ALPHA 4.1/);
 assert.match(get('out').value,/MANDATORY ANATOMICAL INTEGRITY/);
 assert.ok(api.catalog.size>=200);console.log('catalog entries',api.catalog.size);
 api.state().format='Legacy Alpha 2f';
@@ -446,7 +490,7 @@ api.state().format='Full master';
 const baselineFull=api.output();
 api.state().format='Optimized master';
 const baselineOptimized=api.output();
-assert.match(baselineOptimized,/ALPHA 4.0 \/ OPTIMIZED MASTER/);
+assert.match(baselineOptimized,/ALPHA 4.1 \/ OPTIMIZED MASTER/);
 assert.equal(baselineOptimized.match(/MANDATORY CHARACTER REFERENCE OVERRIDE — ALWAYS ACTIVE/g).length,1);
 assert.ok(baselineOptimized.length<baselineFull.length*.65,'default optimized prompt should be substantially shorter');
 console.log('Default export characters: full='+baselineFull.length+', optimized='+baselineOptimized.length+', reduction='+Math.round((1-baselineOptimized.length/baselineFull.length)*100)+'%');
@@ -987,7 +1031,7 @@ console.log('PASS: shared integrity protocol in all prompt formats, repair, refe
  const old=api.configuration();
  old.version='3.0';old.expansion.format='Legacy Alpha 2f';delete old.expansion.worldSeed;delete old.expansion.poseSeed;
  api.restore(old);
- assert.equal(api.configuration().version,'4.0');
+ assert.equal(api.configuration().version,'4.1');
  assert.equal(api.state().format,'Optimized master');
  assert.equal(api.state().preset,'Extreme surreal solo');
  api.restore(saved);
@@ -1054,7 +1098,8 @@ console.log('PASS: Horror catalog, opt-in UI, export formats, independent scope,
  assert.ok(current.includes(anatomyPriority));
  assert.match(current,/Composition controls: On/);
  assert.ok(current.includes(api.catalog.get('Horror/Slasher Horror').description));
- const normalizeRules=text=>text.replace(anatomyPriority+'\n','').replace(/^Before posing, classify .*\n/m,'').replace('Composition controls: On\n','')
+ assert.match(current,/Prompt generated with Narrative Hallucinations/);
+ const normalizeRules=text=>text.replace('[NON-RENDERING METADATA: Made in NH | DamadHattah]','[NON-RENDERING METADATA: Prompt generated with Narrative Hallucinations | App by DamadHattah]').replace(/^((?:NARRATIVE HALLUCINATIONS — |END )?ALPHA )4\.0/gm,'$14.1').replace(anatomyPriority+'\n','').replace(/^Before posing, classify .*\n/m,'').replace('Composition controls: On\n','')
    .split('\n').map(line=>line.replace(/^(MANDATORY CHARACTER REFERENCE OVERRIDE|Reference contract|Typography content safeguard|ORIGINAL TITLE|REFERENCE POSE DECOUPLING|Respect fictional alignment|RANDOM:|FINAL CAST CHECK).*/, '$1')).join('\n');
  assert.equal(normalizeRules(current),normalizeRules(archived.replace("build fictional pursuit tension through asymmetrical framing, obstructed visibility, ominous silhouettes and environmental evidence of danger",api.catalog.get('Horror/Slasher Horror').description)),'gallery settings must reproduce all unchanged prompt lines');
  const exhibit=fs.readFileSync(directory+'index.html','utf8');

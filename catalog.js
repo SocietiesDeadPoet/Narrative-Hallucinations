@@ -239,4 +239,15 @@ extendCatalog('Horror',"Media & hybrid horror",[
   "turn familiar visual relationships into meaningful unsettling impossibilities within the user's selected cinematic and surreal balance"
  ]
 ]);
+extendCatalog('Media and techniques','Dramatic light and surface',[
+ ['Extreme chiaroscuro','carve selected planes with brilliant highlights against deep sculpted shadow, preserving essential silhouettes'],
+ ['Directional illumination','anchor cast shadows, rim light and reflected light to one clear source'],
+ ['Oppressive negative space','use a large unbroken field of darkness to compress the visible action'],
+ ['Muted earth palette','temper ochre, sienna and umber with charcoal within the active palette'],
+ ['Wet specular highlights','show thin sharp reflections following damp surfaces and the light source'],
+ ['Aged canvas','let worn linen weave and fine paint cracks show selectively through the pigment'],
+ ['Meticulous material rendering','distinguish metal, cloth, glass and skin by roughness, reflected light and edge quality'],
+ ['Psychological unease','use posture, gaze and spatial tension to imply an unseen disturbance'],
+ ['Symbolic deterioration','let meaningful objects weather and decay with the story while keeping identity and anatomy intact']
+]);
 const NH_CATALOG_ROWS=Object.entries(NH_CATALOG).flatMap(([group,sub])=>Object.entries(sub).flatMap(([family,entries])=>entries.split(";").map(entry=>{const [name,description]=entry.split("|");return {id:group+"/"+name,group,family,name,description}})));

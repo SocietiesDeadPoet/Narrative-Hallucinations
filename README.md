@@ -1,10 +1,19 @@
 # Narrative Hallucinations
 
-**Alpha 4.0 — The Overhaul** · MadHouse Creations
+**Alpha 4.1 · Visual Diffusion** · MadHouse Creations
 
 *Don't just imagine the world. Rewrite its rules.*
 
 Narrative Hallucinations is a free, browser-side creative prompt designer. Combine character references, glyph specimens, visual direction, artistic techniques, culture, narrative and world interaction. The application does not generate images or make calls to an AI provider.
+
+## Alpha 4.1
+
+- Under **Character, camera & composition**, enable **Visual diffusion** independently of camera placement. Set intensity from 0 to 100%, choose the narrative mode and medium, and choose a seamless blend, Particle Dispersion or Dematerialization. Off and 0% add no diffusion instructions.
+- **Transformation sheet** supports 5 to 24 stages in a single 16:9 or 3:1 scene. Give the initial and final forms or use reference sheets. Enabling comics switches off transformation sheets and vice versa. Both keep their settings.
+- In **Comic Module**, set Narration to Boxes for 1 to 6 caption boxes per panel or random multiline captions. Random typography defaults to one title per panel. Exact wording, silent pages and the spelling approval step retain priority.
+- In **Media and techniques**, look for **Dramatic light and surface**. The original Chiaroscuro, Tenebrism and Sfumato remain in Painting techniques.
+- Noir controls the palette independently of Prohibition clothing. Full wardrobe applies to every clothed identity. Manual unlocked X/Y axes each have a 50% chance of changing during global randomization. Individual dice, Random Placement and Center All remain separate.
+- Existing 4.0, 3.0 and 2f settings remain readable. Use JSON to retain inactive values and locks.
 
 ## Quick start
 
