@@ -591,6 +591,49 @@ function nextChoice(seed,count){
  if(count<2)return seed;
  return (seed%count+1+Math.floor(Math.random()*(count-1)))%count;
 }
+// Recent history stays local to the setup. Serialize the active cues only.
+const recentChoices=new WeakMap();
+function variedIndex(key,pool,current){
+ if(pool.length<2)return 0;
+ if(!recentChoices.has(state))recentChoices.set(state,new Map());
+ const history=recentChoices.get(state);
+ const last=[...new Set([pool[current%pool.length],...(history.get(key)||[])])]
+  .filter(value=>pool.includes(value)).slice(0,Math.min(4,pool.length-1));
+ history.set(key,last);
+ const available=pool.map((_,i)=>i).filter(i=>!last.includes(pool[i]));
+ return available[Math.floor(Math.random()*available.length)];
+}
+const cuePools={
+ story:['a familiar task interrupted','the first sign of change','the cost of a choice','an attempted repair','a discovery almost overlooked','a narrow opportunity','the aftermath of a mistake','an irreversible change'],
+ material:['elasticity','porosity','density','brittleness','surface friction','thermal expansion','adhesion','transparency','compressibility','tensile strength'],
+ feature:['stroke contrast','counter proportions','spacing rhythm','stroke junctions','width variation','terminal angles','balance of solid and empty space','changes of stroke direction'],
+ title:['a concrete detail that changed','a consequence still to come','the price of the action','the one thing left unaffected','a sensory detail','the instant before the change','a trace the event left behind','an unexpected limit of the event']
+};
+const cueLocks={story:'story',material:'domain',feature:'typeInfluence',title:'title'};
+function cueEnabled(key){
+ const free=!state.scene.trim()&&!state.comic.enabled&&!state.visual.sheet&&!state.scripture.enabled;
+ if(key==='story')return free&&vals.story==='Independent RANDOM';
+ if(key==='material')return free&&vals.engine==='Conceptual experiment'&&vals.domain==='Material properties and state';
+ if(key==='feature')return vals.typeVariety==='On'&&chosenModes().length>0;
+ return free&&vals.textmode==='RANDOM';
+}
+function varyCues(changed=[]){
+ for(const key of Object.keys(cuePools)){
+  if(!cueEnabled(key)||locks[cueLocks[key]])continue;
+  state.cues[key]=variedIndex(key,cuePools[key],state.cues[key]);
+  changed.push({story:'story emphasis',material:'material property',feature:'glyph feature',title:'title focus'}[key]);
+ }
+}
+function cueDirections(){
+ const rows=[];
+ const cue=k=>cueEnabled(k)&&Number.isInteger(state.cues[k])?cuePools[k][state.cues[k]]:'';
+ const story=cue('story'),material=cue('material'),feature=cue('feature'),title=cue('title');
+ if(story)rows.push('Ground the event in '+story+'.');
+ if(material)rows.push('Apply the chosen operation to '+material+' in a material native to the setting. Show the physical consequence.');
+ if(feature)rows.push('Transfer '+feature+' through the chosen channels only. Keep decorative motifs local.');
+ if(title)rows.push('Build the title around '+title+' using the selected form and scene-specific wording.');
+ return rows.length?'VARIATION CUES (honor explicit directions first): '+rows.join(' '):'';
+}
 const concreteWorlds=Object.keys(worldFamilies).filter(k=>k!=='Independent RANDOM').flatMap(k=>worldFamilies[k]);
 function worldPool(){
  return vals.setting==='Independent RANDOM'&&!state.legacyWorld?concreteWorlds:worldFamilies[vals.setting]||worldFamilies['Independent RANDOM'];
@@ -600,22 +643,23 @@ function rollVariation(){
  if(!state.scene.trim()){
   if(!locks.setting){
    state.legacyWorld=false;
-   state.worldSeed=nextChoice(state.worldSeed,worldPool().length);
+   state.worldSeed=variedIndex('world',worldPool(),state.worldSeed);
    changed.push('setting');
   }
   if(state.compositionEnabled&&!locks.pose&&vals.pose==='Independent RANDOM'){
-   state.poseSeed=nextChoice(state.poseSeed,randomPoseCues.length);
+   state.poseSeed=variedIndex('pose',randomPoseCues,state.poseSeed);
    changed.push('pose');
   }
   if(!locks.surrealEvent&&vals.surrealEvent==='Independent RANDOM'&&active('surrealEvent')){
-   state.randomEvent=drawEvent(state.randomEvent);
+   state.randomEvent=eventNames[variedIndex('event',eventNames,eventNames.indexOf(state.randomEvent))];
    changed.push('surreal event');
   }
  }
  if(!locks.typeInfluence&&chosenModes().length){
-  state.typeSeed=nextChoice(state.typeSeed,vals.typeInfluence==='Hybrid'?modePairs.length:modeNames.length);
+  state.typeSeed=variedIndex('type',vals.typeInfluence==='Hybrid'?modePairs:modeNames,state.typeSeed);
   changed.push('typography');
  }
+ varyCues(changed);
  return changed;
 }
 function freshPoseSeed(){return freshWorldSeed()}
@@ -648,7 +692,7 @@ function worldDirection(){
  if(state.scene.trim())return 'WORLD DESIGN: Follow explicit scene direction; independently resolve geometry, materials, atmosphere and spatial rhythm where unspecified. Do not import layouts from the reference sheet.';
  const pool=worldPool();
  const seed=state.worldSeed>>>0;
- return 'WORLD DESIGN STARTING POINT (app-randomized within selected setting): '+pool[seed%pool.length]+'. Adapt its construction and materials to the selected era, narrative and styles; preserve its overall spatial grammar unless explicit scene direction requires otherwise. Derive environmental colors from the setting and active palette independently of jewelry and lettering. Use the physical detail of this setting as the source of the event and title unless explicitly directed otherwise.';
+ return 'WORLD DESIGN STARTING POINT (app-randomized within selected setting): '+pool[seed%pool.length]+'. Adapt its construction and materials to the selected era, narrative and styles; preserve its overall spatial grammar unless explicit scene direction requires otherwise. Derive environmental colors from the setting and active palette independently of jewelry and lettering. Derive the event and any generated title from a distinctive local detail. Use the setting for layout. Keep reference ornament local. Honor explicit directions first.';
 }
 const WORLD_RULE='04 — INDEPENDENT WORLD DESIGN / DIVERSITY\nBuild a fresh physical layout from the selected setting and world starting point, then resolve material, scale, spatial rhythm, light and story consequence independently. Let active genres enrich this layout without replacing it. Reference imagery supplies identity and type, not scenery. Transfer glyph proportions and construction into non-linguistic forms rather than repeated literal symbols. If prior art is actually supplied, vary the underlying mechanism, composition and dominant material rather than rearranging the same scene. Keep motifs sparse and meaningful.';
 function modernWorldSection(master){return master.replace(/04 — INDEPENDENT WORLD DESIGN \/ DIVERSITY[\s\S]*?(?=\n\n05 —)/,WORLD_RULE);}
@@ -923,26 +967,32 @@ function visualRules(){
  }
  if(!f.enabled||!f.intensity)return rows;
  const meaning={Random:'Choose one coherent transition logic.',Narrative:'Connect cause and consequence through shared details.',Environmental:'Blend the subject with surrounding terrain, weather and atmosphere.',Temporal:'Show time passing through the same surfaces without cloning bodies.',Material:'Grade one substance into the next through continuous texture.',Emotional:'Let shifts in feeling alter contours, light and texture.',Hybrid:'Interweave compatible kinds of change along one continuous transition.'};
- const effect={'Seamless transition':'Blend connected forms across soft, continuous boundaries.','Particle Dispersion':'Progress from a solid core through eroding edges to scattered particles with directional volumetric trails.','Dematerialization':'Gradually dissolve physical form into luminous particles and energy, retaining a recognizable silhouette.'};
+ const extent=['','a small local transition','a clearly bounded region','a substantial connected region','a broad continuous transition across eligible surfaces','the full eligible transition area'][strengthBand(f.intensity)];
+ const evidence=item=>{
+  const band=strengthBand(item.influence);
+  if(item.name==='Particle Dispersion')return 'Show '+['','a few grains lifting from a solid edge','visible edge erosion and short fragment trails','distinct bands of eroding material feeding directional volumetric particle trails','dense volumetric trails breaking away from multiple eroding edges','fully developed breakup from solid core through eroding edges into deep directional particle clouds'][band]+'. Trace particles back to their source. Ambient specks alone are insufficient.';
+  if(item.name==='Dematerialization')return 'Show '+['','a faint edge losing opacity','clear translucent patches becoming light','recognizable areas dissolving into luminous particles','broad surfaces losing solidity into energy','the fullest loss of surface solidity into energy consistent with a recognizable silhouette'][band]+'.';
+  return 'Blend connected forms across soft, continuous boundaries.';
+ };
  const active=k=>f.stacks[k].filter(x=>x.influence>0);
  const [modes,media,effects]=fxKeys.map(active);
  if(!modes.length&&!media.length&&!effects.length)return rows;
  const simple=fxKeys.every(k=>active(k).length===1&&active(k)[0].influence===100);
- const describe=({name,influence})=>simple?name:name+' '+influence+'%';
+ const describe=({name,influence})=>name+' '+influence+'%';
  const material=name=>name==='Random'?'one independently chosen compatible medium':name==='Reference-derived'?'materials derived from the references or scene':name.toLowerCase();
  const rules=[];
  rows.push('Visual diffusion: '+f.intensity+'% | '+fxKeys.map(k=>active(k).map(describe).join(' + ')||'Off').join(' | '));
  if(simple){
-  rules.push(meaning[modes[0].name],effect[effects[0].name],'Use '+material(media[0].name)+' for the transition.');
+  rules.push(meaning[modes[0].name],evidence(effects[0]),'Use '+material(media[0].name)+' for the transition.');
  }else{
-  rules.push('Combine all active modes, media and effects in one continuous transition. Each percentage sets independent local influence. Do not normalize or replace selected layers.');
+  rules.push('Combine all layers in one transition. Make each medium identifiable at its own strength.');
   const compact=state.format==='Optimized master';
   const label=item=>compact?item.name:describe(item);
   for(const item of modes)rules.push(label(item)+': '+meaning[item.name]);
   if(!compact)for(const item of media)rules.push('Use '+material(item.name)+' at '+item.influence+'% influence.');
-  for(const item of effects)rules.push(label(item)+': '+effect[item.name]);
+  for(const item of effects)rules.push(label(item)+': '+evidence(item));
  }
- rules.push('Intensity controls the extent of change only. No collage seams, new lettering, duplicate bodies or detached anatomy. Keep identities, joint and appendage roots, palette, authorized text and panel boundaries intact.');
+ rules.push('Overall diffusion sets extent only. Show '+extent+'. No collage seams, new lettering, duplicate bodies or detached anatomy. Keep identities, joint and appendage roots, palette, authorized text and panel boundaries intact.');
  rows.push(rules.join(' '));
  return rows;
 }
@@ -1045,7 +1095,7 @@ function sheetIssue(){
  return w*9===h*16||w===3*h?'':'Transformation sheets need 16:9 or 3:1. Select a wide canvas or turn off composition controls for 16:9.';
 }
 
-const defaults=()=>({visual:visualSettings(),comic:comicSettings(),theme:themeSettings(),scripture:verseSettings(),direction:directionDefaults(),personalRelationship:personalRelationshipDefaults(),legacyWorld:false,typeSeed:freshWorldSeed(),worldSeed:freshWorldSeed(),poseSeed:freshPoseSeed(),randomEvent:drawEvent(),preset:'',scene:'',identity:'',randomTextBlocks:false,faithful:false,continuity:false,transformStyle:false,groups:Object.fromEntries(Object.keys(NH_CATALOG).map(g=>[g,false])),influences:[],ui:'Expert',language:'Expert',model:'Universal',format:'Optimized master',reference:referenceModes[0],fontMode:fontModes[0],fonts:[],era:eras[0],eraMode:interpretations[0],accuracy:85,eraLocked:false,compositionEnabled:false,formatPreset:'Manual ratio',ratioWidth:4,ratioHeight:5,formatLocked:true});
+const defaults=()=>({visual:visualSettings(),comic:comicSettings(),theme:themeSettings(),scripture:verseSettings(),direction:directionDefaults(),personalRelationship:personalRelationshipDefaults(),legacyWorld:false,cues:Object.fromEntries(Object.entries(cuePools).map(([k,p])=>[k,Math.floor(Math.random()*p.length)])),typeSeed:freshWorldSeed(),worldSeed:freshWorldSeed(),poseSeed:freshPoseSeed(),randomEvent:drawEvent(),preset:'',scene:'',identity:'',randomTextBlocks:false,faithful:false,continuity:false,transformStyle:false,groups:Object.fromEntries(Object.keys(NH_CATALOG).map(g=>[g,false])),influences:[],ui:'Expert',language:'Expert',model:'Universal',format:'Optimized master',reference:referenceModes[0],fontMode:fontModes[0],fonts:[],era:eras[0],eraMode:interpretations[0],accuracy:85,eraLocked:false,compositionEnabled:false,formatPreset:'Manual ratio',ratioWidth:4,ratioHeight:5,formatLocked:true});
 let state=defaults();
  active=function(k){if(k==='surrealEvent')return vals.engine==='Narrative symbolic'&&!isLegacy();return (!compositionKeys.has(k)||state.compositionEnabled)&&original.active(k)};
 const clone=x=>JSON.parse(JSON.stringify(x));
@@ -1072,7 +1122,8 @@ const currentRatio=()=>!state.compositionEnabled?'16:9':state.formatPreset==='Cu
 const isLegacy=()=>state.format==='Legacy Alpha 2f';
 const selectedRatioOptions=[...new Set([...by.ratio[3],...Object.values(profiles).map(x=>x[0])])];
 by.ratio[3].splice(0,by.ratio[3].length,...selectedRatioOptions);
-const safeWeight=n=>n>=85?'very strong within scope':n>=65?'strong':n>=40?'moderate':n>=15?'subtle':'trace';
+const strengthBand=n=>n<=0?0:n<=25?1:n<=50?2:n<=75?3:n<100?4:5;
+const safeWeight=n=>['inactive','subtle but visible','clear','prominent','extensive','maximum within scope'][strengthBand(n)];
 function addInfluence(row,strength=50){
  if(!row||state.influences.some(r=>r.id===row.id))return;
  state.groups[row.group]=true;if(row.group===ANIME_GROUP)vals.anime='On';
@@ -1106,10 +1157,10 @@ function imagePrompt(body){
  const center=cx===50&&cy===50?' Center the subject directly on the intersection of the horizontal and vertical midlines, with equal space on opposite sides.':'';
  const edge=(tx!==null&&(tx<10||tx>90))||(ty!==null&&(ty<15||ty>85))?' At the typography anchor, move the wording inward only as far as necessary to keep every glyph visible.':'';
  const frame=!state.compositionEnabled?'FRAME CHECK — Compose the scene freely within 16:9; select camera, pose and placements from the narrative, preserving required anatomy, identity, equipment and text visibility.':`FRAME CHECK — If characters are present, place the visible center of the character or cast at X ${anchorLabel('cx')} from the left and Y ${anchorLabel('cy')} from the top of the full canvas.${center} Measure the body independently of equipment, reflections, scenery and text. Keep the typography at its own anchor. Adjust framing before rendering.${edge}${random?' Resolve each Independent RANDOM axis independently once per generation before staging; retain fixed coordinates and avoid default centering.':''}${vals.anchorMode==='Center'?' Both character and typography target X/Y 50% / 50%; preserve readability and identity through layering.':''}`;
- const scopeCheck=isLegacy()?'':'FINAL INFLUENCE CHECK — Restore overridden controls locally. '+(vals.dystopia==='On'?'Dystopian On requires unmistakable visual evidence of oppression, deprivation, decay or instability, even with hope or bright art. ':'')+(state.scripture.enabled?'Render the entire approved quotation as well as title, reference and translation; reserve sufficient readable space. ':'')+'Do not print this check.\n';
+ const scopeCheck=isLegacy()?'':'FINAL INFLUENCE CHECK — Verify each strength against visible evidence. Restore weak effects locally through staging, lighting or material response. '+(vals.dystopia==='On'?'Dystopian On requires unmistakable visual evidence of oppression, deprivation, decay or instability, even with hope or bright art. ':'')+(state.scripture.enabled?'Render the entire approved quotation as well as title, reference and translation; reserve sufficient readable space. ':'')+'Do not print this check.\n';
  const comic=state.comic.enabled&&body.includes('[COMIC SELECTION]');
  const compactSingle=state.format==='Optimized master'&&!comic&&!state.visual.sheet&&vals.castScale==='Individual characters'&&vals.patriot==='Off';
- const cast=compactSingle?'FINAL CAST CHECK: One visible body per distinct identity, including familiars. If the cast contains one identity, show exactly one subject once. Preserve required reflections. Only explicit requests for multiple incarnations or sequential transformation permit repeated stages. A reference sheet never requests a sequence. For such sequences show ordered physical stages together in one continuous setting without panels or visions. Full sequences require 16:9 or 3:1, ask before changing ratio. Partial sequences allow any ratio.':comic?TURNAROUND_CHECK.replace('Default to one scene.','Use the comic panel count. Honor explicit visibility exceptions in the comic selection.'):TURNAROUND_CHECK;
+ const cast=compactSingle?'FINAL CAST CHECK: One visible body per distinct identity, including familiars. For one identity, stage a solitary figure. Keep background and foreground clear of additional figures unless the story explicitly requires them. Preserve required reflections. Only explicit requests for multiple incarnations or sequential transformation permit repeated stages. A reference sheet never requests a sequence. For such sequences show ordered physical stages together in one continuous setting without panels or visions. Full sequences require 16:9 or 3:1, ask before changing ratio. Partial sequences allow any ratio.':comic?TURNAROUND_CHECK.replace('Default to one scene.','Use the comic panel count. Honor explicit visibility exceptions in the comic selection.'):TURNAROUND_CHECK;
  const check=state.visual.sheet?'FRAME CHECK: Verify exactly '+state.visual.stages+' stages in order on a '+currentRatio()+' canvas. Check anatomy, visibility and continuity at every stage.':comic?'FRAME CHECK — Verify reading order, panel count, contacts, reveal limits and authorized wording. Exclude all staging notes from lettering. Apply framing within panels on the '+currentRatio()+' page.':frame;
  const suffix='\n\n'+themeRule()+verseRule()+scopeCheck+cast+'\n'+check;
  return signedPrompt(body.endsWith(suffix)?body:body+suffix);
@@ -1133,7 +1184,7 @@ function referenceContract(standalone=true){
 }
 function expansion(){
  const lines=['ALPHA 4.1 — CREATIVE CONVERGENCE / INDEPENDENT INFLUENCE SCOPE',
-  'SCOPE LOCK — 100% is maximum local emphasis, never global precedence. Resolve story, setting, pose, anchors, camera, balance and interactions independently first. Styles affect rendering; themes/genres enrich that world. Never normalize, cancel, resample or replace another control. Every active module and interaction stays visible.'];
+  'SCOPE LOCK — Honor each value independently. Effect strengths only: 0% off, 1–25% subtle but visible, 26–50% clear, 51–75% prominent, 76–99% extensive, 100% maximum within scope. Scale continuously within bands. Preserve actual positions, ratios, camera, balances and relative mixes. Resolve story, setting, pose and framing first. Styles govern rendering, themes enrich the world. Stage distinct visible evidence for each active influence and interaction. Never average, normalize, replace or weaken one to fit another. Preserve explicit directions, identity, anatomy, equipment and wording.'];
  for(const g of Object.keys(NH_CATALOG)){const list=activeInfluences().filter(r=>r.group===g);if(!list.length)continue;
  lines.push(g.toUpperCase()+': '+(g===ANIME_GROUP?'Relative type mix within the overall Anime influence; no additional anime style. Rendering only. ':'')+list.map(influenceLine).join('; ')+'.');
  if(g===NH_SURREAL_GROUP)lines.push('The cinematic/surreal balance remains the overall creative balance. The selected interpretations determine how surrealism manifests, rather than automatically increasing structural impossibility.');
@@ -1143,9 +1194,10 @@ function expansion(){
  }
  if(state.fontMode==='Individual font roles'&&state.fonts.length){lines.push('MULTIPLE GLYPH REFERENCES: '+state.fonts.map((f,i)=>'Glyph reference '+(i+1)+(f.label?' ('+f.label+')':'')+' → '+f.role).join('; ')+'. Assign sheets in supplied order or explicit role; keep each reference’s specified contribution distinct, integrate them coherently, and never require a missing optional sheet.')}
  if(vals.patriot==='On'&&state.era!==eras[0]){
- lines.push('HISTORICAL WARFARE ERA: '+state.era+'; interpretation: '+state.eraMode+'; historical accuracy target: '+state.accuracy+'% ('+safeWeight(state.accuracy)+'). '+(vals.wardrobe==='Off'?'Translate wardrobe, architecture':'Keep the selected Prohibition wardrobe. Translate architecture')+', equipment appearance and faction symbols to the appropriate historical cultures and era, preserving identity-bearing materials and anatomical roots. Do not insert modern flags into an older era unless explicitly requested. Authorize distinct fictional era-appropriate participants where needed; no real-world hostility inferred from homelands. Depict fictional narrative scenes, not operational instructions.');
+ lines.push('HISTORICAL WARFARE ERA: '+state.era+'; interpretation: '+state.eraMode+'; historical accuracy target: '+state.accuracy+'% ('+(state.accuracy>=85?'very high':state.accuracy>=65?'high':state.accuracy>=40?'moderate':'low')+'). '+(vals.wardrobe==='Off'?'Translate wardrobe, architecture':'Keep the selected Prohibition wardrobe. Translate architecture')+', equipment appearance and faction symbols to the appropriate historical cultures and era, preserving identity-bearing materials and anatomical roots. Do not insert modern flags into an older era unless explicitly requested. Authorize distinct fictional era-appropriate participants where needed; no real-world hostility inferred from homelands. Depict fictional narrative scenes, not operational instructions.');
  }
  lines.push(worldDirection());
+ const variation=cueDirections();if(variation)lines.push(variation);
  const eventCue=eventDirection();if(eventCue)lines.push(eventCue);
  const poseCue=poseDirection();if(poseCue)lines.push(poseCue);
  if(state.comic.enabled)lines.push(comicSelection(state.comic));
@@ -1410,6 +1462,12 @@ function normalizeConfig(raw){
  const ns=defaults(),e=raw.expansion||{};
   ns.compositionEnabled=e.compositionEnabled!==false;
  ns.randomEvent=choice(e.randomEvent,eventNames,ns.randomEvent);
+ // Older files have no additional cues until the next roll.
+ ns.cues={};
+ for(const [key,pool] of Object.entries(cuePools)){
+  const index=e.cues?.[key];
+  if(Number.isInteger(index)&&index>=0&&index<pool.length)ns.cues[key]=index;
+ }
  ns.legacyWorld=e.legacyWorld===true||(!Object.hasOwn(e,'typeSeed')&&Number.isInteger(e.worldSeed));
  ns.typeSeed=Number.isInteger(e.typeSeed)&&e.typeSeed>=0&&e.typeSeed<=0xffffffff?e.typeSeed:ns.typeSeed;
  ns.worldSeed=Number.isInteger(e.worldSeed)&&e.worldSeed>=0&&e.worldSeed<=0xffffffff?e.worldSeed:freshWorldSeed();
@@ -2126,7 +2184,7 @@ function renderExpansionContents(previousDetails){
   const changes=rollVariation();
   if(changes.length)render();
   $('nhVariationStatus').textContent=changes.length?'Changed '+changes.join(', ')+'. '+variationSummary():'No unlocked random choices available. Check scene direction and locks.';
- },'Reroll unlocked setting details, random pose, surreal event and typography while keeping sliders, wording and manual choices.');
+ },'Vary unlocked scene details, pose, event, glyph treatment and title focus. Keep sliders, exact text, title form and manual choices.');
  variation.id='nhNewVariation';
  function variationSummary(){return chosenModes().length?'Typography · '+chosenModes().join(' + '):''}
  quick.append(el('div',{class:'nh-row'},[variation,el('span',{id:'nhVariationStatus',role:'status',class:'nh-help',text:variationSummary()})]));
@@ -2230,12 +2288,12 @@ const baseRand=rand;
 rand=function(k){
  if(k==='ratio'&&state.formatPreset!=='Manual ratio')return;
  if(k==='typeInfluence'&&chosenModes().length){
-  if(!locks[k])state.typeSeed=nextChoice(state.typeSeed,vals.typeInfluence==='Hybrid'?modePairs.length:modeNames.length);
+  if(!locks[k])state.typeSeed=variedIndex('type',vals.typeInfluence==='Hybrid'?modePairs:modeNames,state.typeSeed);
   return;
  }
  if(k==='surrealEvent'){
   if(locks[k]||!active(k))return;
-  state.randomEvent=drawEvent(selectedEvent());
+  state.randomEvent=eventNames[variedIndex('event',eventNames,eventNames.indexOf(selectedEvent()))];
   vals[k]='Independent RANDOM';
   return;
  }
@@ -2277,6 +2335,7 @@ $('all').onclick=()=>{
   if(anchorKey(k)&&vals.anchorMode==='Manual'&&Math.random()>=.5)continue;
   rand(k);
  }
+ varyCues();
  for(const g of Object.keys(state.groups))if(groupEnabled(g)&& (g!==ANIME_GROUP||state.influences.some(r=>r.group===g)))groupRandom(g);if(vals.patriot==='On'&&!state.eraLocked&&state.era!==eras[0]){state.era=pick(eras.slice(2));state.eraMode=pick(interpretations);state.accuracy=roll()}if(state.compositionEnabled&&!state.formatLocked&&state.formatPreset!=='Manual ratio'){state.formatPreset=pick(Object.keys(profiles));vals.ratio=profiles[state.formatPreset][0]}render()};
 $('lock').onclick=()=>{lockVisual(true);for(const k of personalRelationshipKeys)state.personalRelationship.locked[k]=true;for(const k of Object.keys(directionFields))state.direction.locked[k]=true;for(let k in locks)locks[k]=true;state.influences.forEach(r=>r.locked=true);state.eraLocked=true;state.formatLocked=true;render()};
 $('unlock').onclick=()=>{lockVisual(false);state.personalRelationship.locked={};state.direction.locked={};for(let k in locks)locks[k]=false;state.influences.forEach(r=>r.locked=false);state.eraLocked=false;state.formatLocked=false;render()};
