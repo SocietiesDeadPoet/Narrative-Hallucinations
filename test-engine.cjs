@@ -97,6 +97,53 @@ const get=id=>registry.get(id);
  console.log('PASS: 4.1 visual diffusion, transformation sheets, caption controls, style toggles and 4.0 migration.');
 }
 
+// Diffusion target is independent of global extent, stack weights and transformation sheets.
+{
+ const saved=api.configuration(),legacy=api.configuration();
+ legacy.expansion.visual={enabled:true,intensity:80,mode:'Environmental',medium:'Light and energy',effect:'Dematerialization'};
+ api.restore(legacy);
+ const fx=k=>get('nhDiffusion'+k);
+ const specific=checked=>fx('Specific').onchange({target:{checked}});
+ const choose=(key,value)=>fx(key).onchange({target:{value}});
+ assert.equal(fx('Scope').value,'Auto');
+ assert.doesNotMatch(api.output(),/Diffusion target:/);
+ choose('Scope','Blend both');
+ fx('Balance').oninput({target:{value:25}});
+ const mixed='Diffusion target: Character 75% / World 25%';
+ assert(api.output().includes(mixed));
+ assert.equal(api.parseVisual(api.output()).worldShare,25);
+ specific(true);
+ assert.match(api.output(),/Diffusion target: Character only/);
+ assert.match(api.output(),/scenery and lettering free of diffusion/);
+ fx('effectAdd').click();
+ choose('Only','World only');
+ const config=api.configuration();
+ api.restore(JSON.parse(JSON.stringify(config)));
+ assert.equal(fx('Only').value,'World only');
+ for(const format of ['Optimized master','Model-adaptive','Full master','Modular','Selection only']){
+  api.state().format=format;
+  const p=api.output();
+  assert.match(p,/Visual diffusion: 80%/);
+  assert.match(p,/Diffusion target: World only/);
+  assert.match(p,/No particles or trails originate on them/);
+  assert.doesNotMatch(p,/Blend the subject with|Apply diffusion to both|Character 75%/);
+  const parsed=api.parseVisual(p.replace(/\\r?\\n/g,'\\r\\n'));
+  assert(parsed.specific);
+  assert.equal(parsed.only,'World only');
+ }
+ get('all').click();
+ assert.equal(api.state().visual.only,'World only');
+ assert(api.state().visual.specific);
+ assert.equal(api.state().visual.worldShare,25);
+ api.restore(config);
+ specific(false);
+ assert(api.output().includes(mixed));
+ fx('Intensity').oninput({target:{value:0}});
+ assert.doesNotMatch(api.output(),/Diffusion target:|Visual diffusion:/);
+ api.restore(saved);
+ console.log('PASS: Auto, mixed and exclusive diffusion targets, JSON and prompt round trips.');
+}
+
 // Diffusion layers share an extent but retain independent influences and locks.
 {
  const saved=api.configuration(),legacy=api.configuration();

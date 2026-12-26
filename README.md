@@ -9,6 +9,7 @@ Narrative Hallucinations is a free, browser-side creative prompt designer. Combi
 ## Alpha 4.1
 
 - Under **Character, camera & composition**, enable **Visual diffusion**. Global intensity sets how much of the scene changes. Off and 0% leave diffusion out of the prompt.
+- **Diffusion target** defaults to **Auto** for existing settings. Choose **Blend both** for a Character ↔ World slider. Both sides receive some of the effect. For a strict boundary, turn on **Specific target** and choose **Character only** or **World only**. This applies to all diffusion layers. Turning it off restores your previous target setting.
 - Use **+ Add mode**, **+ Add medium** or **+ Add effect** to combine choices in one transition. For example, blend Material and Environmental with Typography and Liquid and ink, then combine Seamless transition with Particle Dispersion. Hybrid still lets the generator mix modes.
 - Set each layer's influence independently from 0 to 100%. They do not need to total 100%. Zero mutes a layer. The dice beside a choice or slider randomize that control. A lock protects both from randomization. Use × to remove a layer. JSON backups keep muted layers and locks. Text prompts include only active choices.
 - **Transformation sheet** supports 5 to 24 stages in a single 16:9 or 3:1 scene. Give the initial and final forms or use reference sheets. Enabling comics switches off transformation sheets and vice versa. Both keep their settings.

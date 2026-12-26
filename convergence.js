@@ -788,7 +788,12 @@ function visualSettings(raw){
  v.intensity=Number.isInteger(r.intensity)&&r.intensity>=0&&r.intensity<=100?r.intensity:50;
  v.stages=Number.isInteger(r.stages)&&r.stages>=5&&r.stages<=24?r.stages:5;
  v.target=typeof r.target==='string'?r.target.slice(0,500):'';
- for(const k of ['intensity','stages'])v.locked[k]=r.locked?.[k]===true;
+ // Scope is separate from the transformation sheet's free-text target.
+ v.specific=r.specific===true;
+ v.only=r.only==='World only'?'World only':'Character only';
+ v.blend=r.blend===true;
+ v.worldShare=Number.isInteger(r.worldShare)&&r.worldShare>0&&r.worldShare<100?r.worldShare:50;
+ for(const k of ['intensity','stages','worldShare'])v.locked[k]=r.locked?.[k]===true;
  return v;
 }
 function parseVisual(text){
@@ -797,6 +802,13 @@ function parseVisual(text){
  if(fx){
   raw.enabled=true;
   raw.intensity=+fx[1];
+  const scope=text.slice(fx.index+fx[0].length).match(/^\r?\nDiffusion target: (Character only|World only|Character (\d{1,2})% \/ World (\d{1,2})%)\r?(?=\n|$)/);
+  if(scope){
+   if(!scope[2]){raw.specific=true;raw.only=scope[1]}
+   else if(+scope[2]>0&&+scope[3]>0&&Number(scope[2])+Number(scope[3])===100){
+    raw.blend=true;raw.worldShare=+scope[3];
+   }
+  }
   raw.stacks={};
   fxKeys.forEach((k,i)=>{
    const field=fx[i+2].trim();
@@ -809,6 +821,9 @@ function parseVisual(text){
  const sheet=text.match(/^Transformation sheet: (\d+) stages \| (".*")\r?$/m);
  if(sheet)try{Object.assign(raw,{sheet:true,stages:+sheet[1],target:JSON.parse(sheet[2])})}catch{}
  return visualSettings(raw);
+}
+function diffusionBalance(f){
+ return 'Character '+(100-f.worldShare)+'% / World '+f.worldShare+'%';
 }
 function visualRules(){
  const f=state.visual,rows=[];
@@ -827,6 +842,20 @@ function visualRules(){
  const material=name=>name==='Random'?'one independently chosen compatible medium':name==='Reference-derived'?'materials derived from the references or scene':name.toLowerCase();
  const rules=[];
  rows.push('Visual diffusion: '+f.intensity+'% | '+fxKeys.map(k=>active(k).map(describe).join(' + ')||'Off').join(' | '));
+ if(f.specific){
+  rows.push('Diffusion target: '+f.only);
+  const character=f.only==='Character only';
+  rules.push(character
+   ? 'Restrict every diffusion layer to characters and their worn items. Keep terrain, sky, atmosphere, scenery and lettering free of diffusion. Only the characters may shed trails.'
+   : 'Restrict every diffusion layer to the environment. Keep characters, hair, clothing, equipment and lettering fully intact and free of diffusion. No particles or trails originate on them.');
+  rules.push('This restriction applies only to visual diffusion. If the chosen target is absent, skip diffusion without adding a subject or changing targets.');
+  meaning.Environmental=character
+   ? 'Use weather and terrain as cues for changes on the characters alone.'
+   : 'Blend terrain, weather and atmosphere within the world alone.';
+ }else if(f.blend){
+  rows.push('Diffusion target: '+diffusionBalance(f));
+  rules.push('Apply diffusion to both characters and environment in the indicated proportions. The split directs emphasis independently of intensity and layer influence.');
+ }
  if(simple){
   rules.push(meaning[modes[0].name],effect[effects[0].name],'Use '+material(media[0].name)+' for the transition.');
  }else{
@@ -860,7 +889,8 @@ function lockVisual(locked){
 function rollVisual(k){
  const f=state.visual;
  if(f.locked[k]||!(k==='stages'?f.sheet:f.enabled))return;
- const options=Array.from({length:k==='stages'?20:101},(_,i)=>k==='stages'?i+5:i);
+ if(k==='worldShare'&&(f.specific||!f.blend))return;
+ const options=k==='worldShare'?Array.from({length:99},(_,i)=>i+1):Array.from({length:k==='stages'?20:101},(_,i)=>k==='stages'?i+5:i);
  f[k]=pick(options.filter(x=>x!==f[k]));
 }
 function diffusionGroup(k){
@@ -919,7 +949,36 @@ function visualPanel(){
  if(f.enabled){
   const n=el('output',{text:f.intensity+'%'});
   const slider=range('nhDiffusionIntensity',f.intensity,0,100,v=>{f.intensity=v;n.textContent=v+'%';update()});
-  box.append(control('intensity','Diffusion intensity',slider),n,
+  box.append(control('intensity','Diffusion intensity',slider),n);
+  toggle('nhDiffusionSpecific','specific','Specific target','Limit all diffusion layers to one side. The other side stays intact. Switch off to restore Auto or your previous blend.');
+  if(f.specific){
+   const id='nhDiffusionOnly';
+   box.append(el('div',{class:'nh-select-field'},[
+    el('label',{htmlFor:id,text:'Apply diffusion to'}),
+    select(id,['Character only','World only'],f.only,v=>{f.only=v;render()})
+   ]),el('p',{class:'nh-help',text:f.only==='World only'
+    ? 'Characters, clothing and equipment stay intact. Only the environment changes.'
+    : 'Only characters and worn items change. The environment stays intact.'}));
+  }else{
+   const id='nhDiffusionScope';
+   box.append(el('div',{class:'nh-select-field'},[
+    el('label',{htmlFor:id,text:'Diffusion target'}),
+    select(id,['Auto','Blend both'],f.blend?'Blend both':'Auto',v=>{f.blend=v==='Blend both';render()})
+   ]));
+   if(f.blend){
+    const balance=el('output',{'for':'nhDiffusionBalance',text:diffusionBalance(f)});
+    const split=range('nhDiffusionBalance',f.worldShare,1,99,v=>{
+     f.worldShare=v;balance.textContent=diffusionBalance(f);
+     split.setAttribute('aria-valuetext',balance.textContent);update();
+    });
+    split.setAttribute('aria-valuetext',balance.textContent);
+    box.append(control('worldShare','Character ↔ World',split),balance);
+   }
+   box.append(el('p',{class:'nh-help',text:f.blend
+    ? 'Both sides change. Use Specific target to exclude one side.'
+    : 'Auto lets the generator choose. Use Specific target to protect one side.'}));
+  }
+  box.append(
    el('p',{class:'nh-help',text:'Stack modes, media and effects in one transition. Each slider sets its own influence. Set it to 0% to mute that layer. Lock a layer to protect both its choice and influence from randomization. Hybrid lets the generator combine modes.'}),
    el('div',{class:'nh-fx-grid'},fxKeys.map(diffusionGroup)));
  }
@@ -2153,7 +2212,7 @@ for(const [id,help] of Object.entries({copy:'Copy the exact preview',save:'Downl
 $('nhRatioNote').textContent='The aspect ratio in Composition and camera applies when Manual ratio is selected. A social media preset or custom ratio takes priority.';
 
 /* Search and browse the live settings without changing prompt state. */
-const navAliases={nhSheet:'progressive transformation sheet stages phases metamorphosis',nhDiffusion:'visual diffusion stack layers influence hybrid particle dispersion dematerialization medium media mode effects intensity',nhAreaComic:'comic panels storyboard sequential reveal spoilers series dialogue captions lettering spell check spelling auto correct autocorrect',nhRandomTextBlocks:'random multiple text boxes multiline narrative captions text blocks panel typography',nhPersonalRelationships:'love hate romance enemies lovers family relationship character bond',nhPersonalRelationshipsOn:'enable love hate romance relationships',nhRelationship_type:'romantic relationship enemies to lovers lovers to enemies rivalry affection',nhRelationship_love:'love hate romantic passion resentment hostility balance',nhRelationship_intensity:'love hate romantic emotional intensity',nhCompositionEnabled:'composition on off automatic framing camera 16:9 toggle',nhRandomPlacement:'random x y anchors position placement',nhCenterAll:'center all anchors x y midpoint exact 50',nhPreset:'infernal romanticism cinematic epic realism',nhStudies:'grok japan iran heritage echoes let freedom ring visual density test comparison',nhGallery:'community gallery generation archive pin settings match share import export',nhDrama:'tragedy comedy expressions mask symbolism emotional contrast',nhReflection:'chrome true mirror material direction reflection fix repair mask angle calculator viewpoint',nhGenesis:'create from anything character creation random images references blank scratch inspiration evolution',nhTransformStyle:'craft material medium complete artistic style transformation',v_noir:'black white monochrome grayscale selective colour sin city',v_color:'noir monochrome selective color colour',v_dystopia:'dystopian dark oppressive',v_patriot:'patriotic nationalism country homeland flag',v_wardrobe:'prohibition vintage 1920s 1930s clothing',v_anime:'animation manga',v_castScale:'squad battlefield ensemble team',v_textmode:'exact random wording title display text',v_world:'world to type type to world font',nhPlatform:'aspect ratio instagram social media output canvas',nhExport:'prompt length optimized compact full master',nhReferences:'character sheet reference identity'};
+const navAliases={nhSheet:'progressive transformation sheet stages phases metamorphosis',nhDiffusion:'visual diffusion specific target character world only blend both stack layers influence hybrid particle dispersion dematerialization medium media mode effects intensity',nhAreaComic:'comic panels storyboard sequential reveal spoilers series dialogue captions lettering spell check spelling auto correct autocorrect',nhRandomTextBlocks:'random multiple text boxes multiline narrative captions text blocks panel typography',nhPersonalRelationships:'love hate romance enemies lovers family relationship character bond',nhPersonalRelationshipsOn:'enable love hate romance relationships',nhRelationship_type:'romantic relationship enemies to lovers lovers to enemies rivalry affection',nhRelationship_love:'love hate romantic passion resentment hostility balance',nhRelationship_intensity:'love hate romantic emotional intensity',nhCompositionEnabled:'composition on off automatic framing camera 16:9 toggle',nhRandomPlacement:'random x y anchors position placement',nhCenterAll:'center all anchors x y midpoint exact 50',nhPreset:'infernal romanticism cinematic epic realism',nhStudies:'grok japan iran heritage echoes let freedom ring visual density test comparison',nhGallery:'community gallery generation archive pin settings match share import export',nhDrama:'tragedy comedy expressions mask symbolism emotional contrast',nhReflection:'chrome true mirror material direction reflection fix repair mask angle calculator viewpoint',nhGenesis:'create from anything character creation random images references blank scratch inspiration evolution',nhTransformStyle:'craft material medium complete artistic style transformation',v_noir:'black white monochrome grayscale selective colour sin city',v_color:'noir monochrome selective color colour',v_dystopia:'dystopian dark oppressive',v_patriot:'patriotic nationalism country homeland flag',v_wardrobe:'prohibition vintage 1920s 1930s clothing',v_anime:'animation manga',v_castScale:'squad battlefield ensemble team',v_textmode:'exact random wording title display text',v_world:'world to type type to world font',nhPlatform:'aspect ratio instagram social media output canvas',nhExport:'prompt length optimized compact full master',nhReferences:'character sheet reference identity'};
 let navigationPopup=null;
 const navNormalize=value=>String(value||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 function navSectionId(section){
