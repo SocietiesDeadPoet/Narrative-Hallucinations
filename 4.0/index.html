@@ -3,70 +3,25 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Narrative Hallucinations 4.0 — The Overhaul</title>
-<meta name="description" content="Rewrite reality. Explore the all-new color-coded creative studio, improved randomization, and stronger character consistency. Free AI art prompt designer.">
-<link rel="canonical" href="https://societiesdeadpoet.github.io/Narrative-Hallucinations/4.0/">
+<title>Narrative Hallucinations 4.1 | Visual Diffusion</title>
+<meta name="description" content="Turn chrome into ink, smoke or scattered type. Direct how your character dissolves into the scene with Visual Diffusion in Narrative Hallucinations 4.1.">
+<link rel="canonical" href="https://societiesdeadpoet.github.io/Narrative-Hallucinations/4.1/">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Narrative Hallucinations 4.0 — The Overhaul">
-<meta name="twitter:description" content="Rewrite reality. New color-coded UI. More creative control. Less repetition. Free AI art prompt studio.">
-<meta name="twitter:image" content="https://societiesdeadpoet.github.io/Narrative-Hallucinations/assets/nh-share-4.0.jpg">
-<meta name="twitter:image:alt" content="Aurelius holding a brilliant star beside the Narrative Hallucinations 4.0 launch title and new color-coded UI announcement.">
+<meta name="twitter:title" content="Narrative Hallucinations 4.1 | Visual Diffusion">
+<meta name="twitter:description" content="Turn chrome into ink, smoke or scattered type. Direct how your character dissolves into the scene with Visual Diffusion in Narrative Hallucinations 4.1.">
+<meta name="twitter:image" content="https://societiesdeadpoet.github.io/Narrative-Hallucinations/assets/nh-41-hattah-noir.jpg">
+<meta name="twitter:image:alt" content="Narrative Hallucinations 4.1, Visual Diffusion. Hattah’s chrome mask breaks into ink and lettering above a rain-soaked city.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Narrative Hallucinations">
-<meta property="og:url" content="https://societiesdeadpoet.github.io/Narrative-Hallucinations/4.0/">
-<meta property="og:title" content="Narrative Hallucinations 4.0 — The Overhaul">
-<meta property="og:description" content="Rewrite reality. New color-coded UI. More creative control. Less repetition. Free AI art prompt studio.">
-<meta property="og:image" content="https://societiesdeadpoet.github.io/Narrative-Hallucinations/assets/nh-share-4.0.jpg">
-<meta property="og:image:secure_url" content="https://societiesdeadpoet.github.io/Narrative-Hallucinations/assets/nh-share-4.0.jpg">
+<meta property="og:url" content="https://societiesdeadpoet.github.io/Narrative-Hallucinations/4.1/">
+<meta property="og:title" content="Narrative Hallucinations 4.1 | Visual Diffusion">
+<meta property="og:description" content="Turn chrome into ink, smoke or scattered type. Direct how your character dissolves into the scene with Visual Diffusion in Narrative Hallucinations 4.1.">
+<meta property="og:image" content="https://societiesdeadpoet.github.io/Narrative-Hallucinations/assets/nh-41-hattah-noir.jpg">
+<meta property="og:image:secure_url" content="https://societiesdeadpoet.github.io/Narrative-Hallucinations/assets/nh-41-hattah-noir.jpg">
 <meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Aurelius holding a brilliant star beside the Narrative Hallucinations 4.0 launch title and new color-coded UI announcement.">
+<meta property="og:image:alt" content="Narrative Hallucinations 4.1, Visual Diffusion. Hattah’s chrome mask breaks into ink and lettering above a rain-soaked city.">
 <link rel="icon" href="../assets/favicon.png">
-<style>
-:root{color-scheme:dark;--ink:#f4f0ff;--muted:#bac1dd;--line:#474d76}
-*{box-sizing:border-box}body{margin:0;min-height:100vh;color:var(--ink);background:radial-gradient(ellipse at 92% 0%,#1b586066 0%,transparent 50%),radial-gradient(ellipse at 0% 32%,#58358666 0%,transparent 55%),#101326;font:16px/1.55 system-ui,-apple-system,sans-serif}
-a{color:inherit}main{max-width:1100px;padding:24px 28px 44px;margin:0 auto}
-nav{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:0 0 20px}
-.brand{display:flex;align-items:center;gap:12px;font-size:14px;font-weight:700;letter-spacing:.075em;color:#f1d39c;text-transform:uppercase}
-.brand img{width:43px;height:43px;border-radius:10px;border:1px solid #c7ac7966}
-nav a{font-weight:700;font-size:14px;text-decoration:none;color:#bcb1f5}
-.cover{display:block;width:100%;height:auto;border:1px solid #8f82bd85;border-radius:20px;box-shadow:0 18px 70px #06071b66}
-.intro{display:grid;grid-template-columns:1fr auto;align-items:center;gap:28px;padding:25px 0 20px}
-h1{margin:0 0 8px;font-size:clamp(25px,4.4vw,39px);line-height:1.08;letter-spacing:-.045em}
-p{margin:0;color:var(--muted)}
-.launch{display:flex;align-items:center;justify-content:center;text-decoration:none;background:linear-gradient(110deg,#d3b6ff,#83e6df);color:#131629;padding:17px 28px;border-radius:12px;font-size:17px;font-weight:800;white-space:nowrap;box-shadow:0 8px 25px #b89bfd29}
-.launch:hover{filter:brightness(1.13)}
-a:focus-visible{outline:3px solid #f9e3a8;outline-offset:4px}
-.features{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:16px}
-.features article{background:linear-gradient(125deg,#202441de,#171b32eb);border:1px solid var(--line);border-top:3px solid var(--accent);border-radius:12px;padding:17px 18px}
-.features h2{margin:0 0 5px;font-size:17px;color:var(--accent)}.features p{font-size:14px}
-footer{margin-top:24px;text-align:center;font-size:13px;color:#9da6c2}
-@media(max-width:700px){main{padding:15px 15px 30px}.cover{border-radius:12px}.intro{grid-template-columns:1fr;gap:15px;padding:19px 0 5px}.features{grid-template-columns:1fr;gap:8px}.brand{font-size:11px;letter-spacing:.03em}.brand img{width:35px;height:35px}nav{padding-bottom:12px}nav a{font-size:12px}}
-</style>
-</head>
-<body>
-<main>
-<nav aria-label="Site navigation">
-  <div class="brand"><img src="../assets/nh-eye.png" alt="">MadHouse Creations</div>
-  <div style="display:flex;gap:14px;flex-wrap:wrap;justify-content:flex-end"><a href="../hall-of-illusions/">Hall of Illusions</a><a href="../" aria-label="Open the Narrative Hallucinations studio">Open studio</a></div>
-</nav>
-<img class="cover" src="../assets/nh-share-4.0.jpg" width="1200" height="630" alt="Narrative Hallucinations Alpha 4.0: The Overhaul. Aurelius holding a star. Rewrite reality. New color-coded UI." fetchpriority="high">
-<section class="intro" aria-labelledby="release-title">
-<div>
-<h1 id="release-title">Don't just imagine the world. Rewrite its rules.</h1>
-<p>Design original AI art prompts with your characters, typography, visual direction, and creative influences. Build your prompt, then generate in your preferred image model.</p>
-</div>
-<a class="launch" href="../">Launch 4.0 Studio&nbsp; →</a>
-</section>
-<section class="features" aria-label="What's new in 4.0">
-<article style="--accent:#c5a9ff"><h2>A new creative workspace</h2><p>Prismatic colors, organized sections, a wide editor, and clear navigation.</p></article>
-<article style="--accent:#7be1df"><h2>Fresh world and pose cues</h2><p>Independent randomization brings more variety to composition and staging.</p></article>
-<article style="--accent:#f0c681"><h2>Your creative authority</h2><p>Preserve reference identity, lock settings, and export the prompt you designed.</p></article>
-</section>
-<footer>Free browser-based prompt designer · External image generation is separate.</footer>
-</main>
-
-<script data-goatcounter="https://narrativehallucinations.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
-</body>
-</html>
+<meta http-equiv="refresh" content="0;url=../4.1/">
+</head><body style="background:#100e0e"><a style="color:ivory" href="../4.1/">Open Narrative Hallucinations 4.1</a></body></html>
