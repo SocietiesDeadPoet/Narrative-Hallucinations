@@ -13,8 +13,11 @@ async function copyText(text){
 document.querySelector('#copy-prompt')?.addEventListener('click',async e=>{
  const b=e.currentTarget;b.disabled=true;try{await copyText(await readPrompt());status.textContent='Original prompt copied.'}catch{status.textContent='Could not copy. Open the TXT and select its text instead.'}finally{b.disabled=false}
 });
-document.querySelector('#share-link')?.addEventListener('click',async()=>{
- try{await copyText(document.querySelector('link[rel="canonical"]').href);status.textContent='Shareable gallery link copied.'}catch{status.textContent='Copy the page address from your browser to share it.'}
+document.querySelector('#share-link')?.addEventListener('click',async event=>{
+ const url=new URL(document.querySelector('link[rel="canonical"]').href);
+ const version=event.currentTarget.dataset.cardVersion;
+ if(version)url.searchParams.set('card',version);
+ try{await copyText(url.href);status.textContent='Shareable gallery link copied.'}catch{status.textContent='Copy the page address from your browser to share it.'}
 });
 document.querySelector('#prompt-preview')?.addEventListener('toggle',async e=>{
  const d=e.currentTarget;if(!d.open)return;const p=d.querySelector('pre');
