@@ -97,6 +97,76 @@ const get=id=>registry.get(id);
  console.log('PASS: 4.1 visual diffusion, transformation sheets, caption controls, style toggles and 4.0 migration.');
 }
 
+// Diffusion layers share an extent but retain independent influences and locks.
+{
+ const saved=api.configuration(),legacy=api.configuration();
+ legacy.expansion.visual={enabled:true,intensity:68,mode:'Material',medium:'Typography',effect:'Seamless transition',locked:{medium:true}};
+ api.restore(legacy);
+ const fx=k=>get('nhDiffusion'+k);
+ const choose=(k,value)=>fx(k).onchange({target:{value}});
+ const weight=(k,value)=>fx(k+'Influence').oninput({target:{value}});
+ const stacks=()=>api.state().visual.stacks;
+ const header='Visual diffusion: 68% | Material | Typography | Seamless transition';
+ assert(api.output().includes(header));
+ assert(fx('mediumRoll').disabled);
+ for(const [key,name,n] of [['mode','Environmental',65],['medium','Liquid and ink',45],['effect','Particle Dispersion',82]]){
+  fx(key+'Add').click();
+  choose(key+'1',name);
+  weight(key+'1',n);
+ }
+ fx('mode1Lock').click();
+ assert(fx('mode1Roll').disabled&&fx('mode1RollInfluence').disabled);
+ fx('medium1RollInfluence').click();
+ assert.notEqual(stacks().medium[1].influence,45);
+ weight('medium1',45);
+ fx('medium1Roll').click();
+ assert.notEqual(stacks().medium[1].name,'Liquid and ink');
+ assert.notEqual(stacks().medium[1].name,'Typography');
+ choose('medium1','Liquid and ink');
+ const config=api.configuration();
+ api.restore(JSON.parse(JSON.stringify(config)));
+ assert.deepEqual(stacks(),config.expansion.visual.stacks);
+ for(const format of ['Optimized master','Model-adaptive','Full master','Modular','Selection only']){
+  api.state().format=format;
+  const p=api.output();
+  assert(p.includes('Visual diffusion: 68% | Material 100% + Environmental 65% | Typography 100% + Liquid and ink 45% | Seamless transition 100% + Particle Dispersion 82%'));
+  assert.match(p,/volumetric trails/);
+  assert.match(p,/No collage seams, new lettering, duplicate bodies or detached anatomy/);
+  const parsed=api.parseVisual(p);
+  assert.equal(parsed.stacks.mode[1].influence,65);
+  assert.equal(parsed.stacks.medium[1].name,'Liquid and ink');
+  assert.equal(parsed.stacks.effect[1].influence,82);
+ }
+ weight('effect1',0);
+ assert.doesNotMatch(api.output(),/volumetric trails|Particle Dispersion/);
+ weight('effect',0);
+ assert.equal(api.parseVisual(api.output()).stacks.effect[0].influence,0);
+ for(const k of ['mode','mode1','medium','medium1'])weight(k,0);
+ assert.doesNotMatch(api.output(),/Visual diffusion:/);
+ api.restore(config);
+ fx('effectAdd').click();
+ assert(fx('effectAdd').disabled);
+ get('all').click();
+ assert.equal(stacks().mode[1].name,'Environmental');
+ assert.equal(stacks().mode[1].influence,65);
+ assert.equal(stacks().medium[0].name,'Typography');
+ for(const stack of Object.values(stacks()))assert.equal(new Set(stack.map(x=>x.name)).size,stack.length);
+ get('lock').click();
+ const frozen=JSON.stringify(api.state().visual);
+ get('all').click();
+ assert.equal(JSON.stringify(api.state().visual),frozen);
+ get('unlock').click();
+ assert(Object.values(stacks()).flat().every(item=>!item.locked));
+ api.restore(config);
+ for(const key of ['mode','medium','effect'])fx(key+'1Remove').click();
+ assert(api.output().includes(header));
+ config.expansion.visual.stacks.mode.push({name:'Material'},null,{name:'Invalid'});
+ api.restore(config);
+ assert.equal(stacks().mode.length,2);
+ api.restore(saved);
+ console.log('PASS: 4.1 diffusion stacks, legacy settings, prompt import, JSON, mute, locks and dice.');
+}
+
 // NH 4.0 anatomy priority must precede all creative controls in every active image export.
 const anatomyPriority="ANATOMICAL INTEGRITY — ABSOLUTE PRIORITY\nReference-defined anatomical structure, appendage count, attachment points and bodily continuity take precedence over composition, pose, action, typography, perspective, surrealism and all randomized settings.\nIf a creative decision conflicts with anatomical integrity, change the creative decision, never the anatomy.\nValidate each character independently in every scene, panel and transformation phase.";
 {

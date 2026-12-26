@@ -8,7 +8,9 @@ Narrative Hallucinations is a free, browser-side creative prompt designer. Combi
 
 ## Alpha 4.1
 
-- Under **Character, camera & composition**, enable **Visual diffusion** independently of camera placement. Set intensity from 0 to 100%, choose the narrative mode and medium, and choose a seamless blend, Particle Dispersion or Dematerialization. Off and 0% add no diffusion instructions.
+- Under **Character, camera & composition**, enable **Visual diffusion**. Global intensity sets how much of the scene changes. Off and 0% leave diffusion out of the prompt.
+- Use **+ Add mode**, **+ Add medium** or **+ Add effect** to combine choices in one transition. For example, blend Material and Environmental with Typography and Liquid and ink, then combine Seamless transition with Particle Dispersion. Hybrid still lets the generator mix modes.
+- Set each layer's influence independently from 0 to 100%. They do not need to total 100%. Zero mutes a layer. The dice beside a choice or slider randomize that control. A lock protects both from randomization. Use × to remove a layer. JSON backups keep muted layers and locks. Text prompts include only active choices.
 - **Transformation sheet** supports 5 to 24 stages in a single 16:9 or 3:1 scene. Give the initial and final forms or use reference sheets. Enabling comics switches off transformation sheets and vice versa. Both keep their settings.
 - In **Comic Module**, set Narration to Boxes for 1 to 6 caption boxes per panel or random multiline captions. Random typography defaults to one title per panel. Exact wording, silent pages and the spelling approval step retain priority.
 - In **Media and techniques**, look for **Dramatic light and surface**. The original Chiaroscuro, Tenebrism and Sfumato remain in Painting techniques.

@@ -769,19 +769,43 @@ const diffusionModes=['Random','Narrative','Environmental','Temporal','Material'
 const diffusionMedia=['Reference-derived','Random','Light and energy','Particles and fragments','Smoke and mist','Liquid and ink','Organic growth','Digital disintegration','Typography','Mixed media'];
 const diffusionEffects=['Seamless transition','Particle Dispersion','Dematerialization'];
 const fxOptions={mode:diffusionModes,medium:diffusionMedia,effect:diffusionEffects};
+const fxKeys=Object.keys(fxOptions);
+function diffusionLayer(name,influence=100,locked=false){
+ return {name,influence:Number.isInteger(influence)&&influence>=0&&influence<=100?influence:100,locked:locked===true};
+}
 function visualSettings(raw){
- const r=raw||{},v={enabled:r.enabled===true,sheet:r.sheet===true,locked:{}};
- for(const [k,choices] of Object.entries(fxOptions))v[k]=choices.includes(r[k])?r[k]:choices[0];
+ const r=raw||{},v={enabled:r.enabled===true,sheet:r.sheet===true,locked:{},stacks:{}};
+ for(const [k,choices] of Object.entries(fxOptions)){
+  const stack=v.stacks[k]=[];
+  if(Array.isArray(r.stacks?.[k])){
+   for(const item of r.stacks[k]){
+    if(choices.includes(item?.name)&&!stack.some(x=>x.name===item.name))
+     stack.push(diffusionLayer(item.name,item.influence,item.locked));
+   }
+  }
+  if(!stack.length)stack.push(diffusionLayer(choices.includes(r[k])?r[k]:choices[0],100,r.locked?.[k]));
+ }
  v.intensity=Number.isInteger(r.intensity)&&r.intensity>=0&&r.intensity<=100?r.intensity:50;
  v.stages=Number.isInteger(r.stages)&&r.stages>=5&&r.stages<=24?r.stages:5;
  v.target=typeof r.target==='string'?r.target.slice(0,500):'';
- for(const k of [...Object.keys(fxOptions),'intensity','stages'])v.locked[k]=r.locked?.[k]===true;
+ for(const k of ['intensity','stages'])v.locked[k]=r.locked?.[k]===true;
  return v;
 }
 function parseVisual(text){
  const raw={};
  const fx=text.match(/^Visual diffusion: (\d+)% \| ([^|\n]+) \| ([^|\n]+) \| ([^|\r\n]+)\r?$/m);
- if(fx)Object.assign(raw,{enabled:true,intensity:+fx[1],mode:fx[2],medium:fx[3],effect:fx[4]});
+ if(fx){
+  raw.enabled=true;
+  raw.intensity=+fx[1];
+  raw.stacks={};
+  fxKeys.forEach((k,i)=>{
+   const field=fx[i+2].trim();
+   raw.stacks[k]=field==='Off'?[diffusionLayer(fxOptions[k][0],0)]:field.split(' + ').map(part=>{
+    const m=part.match(/^(.+) (\d{1,3})%$/);
+    return m?diffusionLayer(m[1],+m[2]):diffusionLayer(part);
+   });
+  });
+ }
  const sheet=text.match(/^Transformation sheet: (\d+) stages \| (".*")\r?$/m);
  if(sheet)try{Object.assign(raw,{sheet:true,stages:+sheet[1],target:JSON.parse(sheet[2])})}catch{}
  return visualSettings(raw);
@@ -795,15 +819,91 @@ function visualRules(){
  if(!f.enabled||!f.intensity)return rows;
  const meaning={Random:'Choose one coherent transition logic.',Narrative:'Connect cause and consequence through shared details.',Environmental:'Blend the subject with surrounding terrain, weather and atmosphere.',Temporal:'Show time passing through the same surfaces without cloning bodies.',Material:'Grade one substance into the next through continuous texture.',Emotional:'Let shifts in feeling alter contours, light and texture.',Hybrid:'Interweave compatible kinds of change along one continuous transition.'};
  const effect={'Seamless transition':'Blend connected forms across soft, continuous boundaries.','Particle Dispersion':'Progress from a solid core through eroding edges to scattered particles with directional volumetric trails.','Dematerialization':'Gradually dissolve physical form into luminous particles and energy, retaining a recognizable silhouette.'};
- rows.push('Visual diffusion: '+f.intensity+'% | '+f.mode+' | '+f.medium+' | '+f.effect,
-  meaning[f.mode]+' '+effect[f.effect]+' Use '+(f.medium==='Random'?'one independently chosen compatible medium':f.medium==='Reference-derived'?'materials derived from the references or scene':f.medium.toLowerCase())+' for the transition. Intensity controls the extent of change only. No collage seams, new lettering, duplicate bodies or detached anatomy. Keep identities, joint and appendage roots, palette, authorized text and panel boundaries intact.');
+ const active=k=>f.stacks[k].filter(x=>x.influence>0);
+ const [modes,media,effects]=fxKeys.map(active);
+ if(!modes.length&&!media.length&&!effects.length)return rows;
+ const simple=fxKeys.every(k=>active(k).length===1&&active(k)[0].influence===100);
+ const describe=({name,influence})=>simple?name:name+' '+influence+'%';
+ const material=name=>name==='Random'?'one independently chosen compatible medium':name==='Reference-derived'?'materials derived from the references or scene':name.toLowerCase();
+ const rules=[];
+ rows.push('Visual diffusion: '+f.intensity+'% | '+fxKeys.map(k=>active(k).map(describe).join(' + ')||'Off').join(' | '));
+ if(simple){
+  rules.push(meaning[modes[0].name],effect[effects[0].name],'Use '+material(media[0].name)+' for the transition.');
+ }else{
+  rules.push('Combine all active modes, media and effects in one continuous transition. Each percentage sets independent local influence. Do not normalize or replace selected layers.');
+  for(const item of modes)rules.push(describe(item)+': '+meaning[item.name]);
+  for(const item of media)rules.push('Use '+material(item.name)+' at '+item.influence+'% influence.');
+  for(const item of effects)rules.push(describe(item)+': '+effect[item.name]);
+ }
+ rules.push('Intensity controls the extent of change only. No collage seams, new lettering, duplicate bodies or detached anatomy. Keep identities, joint and appendage roots, palette, authorized text and panel boundaries intact.');
+ rows.push(rules.join(' '));
  return rows;
+}
+function availableDiffusion(k){
+ return fxOptions[k].filter(name=>!state.visual.stacks[k].some(item=>item.name===name));
+}
+function rollLayer(k,item){
+ if(item.locked)return;
+ const choices=availableDiffusion(k);
+ if(choices.length)item.name=pick(choices);
+ // A full stack still has independently adjustable influences.
+ if(state.visual.stacks[k].length>1||item.influence!==100)rollInfluence(item);
+}
+function rollInfluence(item){
+ if(!item.locked)item.influence=pick(Array.from({length:100},(_,i)=>i+1).filter(n=>n!==item.influence));
+}
+function lockVisual(locked){
+ const f=state.visual;
+ for(const key of Object.keys(f.locked))f.locked[key]=locked;
+ for(const stack of Object.values(f.stacks))for(const item of stack)item.locked=locked;
 }
 function rollVisual(k){
  const f=state.visual;
  if(f.locked[k]||!(k==='stages'?f.sheet:f.enabled))return;
- const options=fxOptions[k]||Array.from({length:k==='stages'?20:101},(_,i)=>k==='stages'?i+5:i);
+ const options=Array.from({length:k==='stages'?20:101},(_,i)=>k==='stages'?i+5:i);
  f[k]=pick(options.filter(x=>x!==f[k]));
+}
+function diffusionGroup(k){
+ const stack=state.visual.stacks[k],free=availableDiffusion(k);
+ const id='nhDiffusion'+k;
+ const caption={mode:'Modes',medium:'Media',effect:'Effects'}[k];
+ const add=btn('+ Add '+k,()=>{
+  if(!free.length)return;
+  stack.push(diffusionLayer(free[0]));
+  render();
+  $(id+(stack.length-1)).focus({preventScroll:true});
+ },'Add diffusion '+k);
+ add.id=id+'Add';
+ add.disabled=!free.length;
+ const group=el('div',{class:'nh-fx-group'},[el('div',{class:'nh-fx-head'},[el('strong',{text:caption}),add])]);
+ stack.forEach((item,i)=>{
+  const prefix=id+(i||''),label='Diffusion '+k+' '+(i+1);
+  const options=fxOptions[k].filter(name=>name===item.name||free.includes(name));
+  const choice=select(prefix,options,item.name,v=>{
+   if(options.includes(v)){item.name=v;render()}
+  });
+  choice.setAttribute('aria-label',label);
+  const value=el('output',{'for':prefix+'Influence',text:item.influence+'%'});
+  const slider=range(prefix+'Influence',item.influence,0,100,v=>{item.influence=v;value.textContent=v+'%';update()});
+  slider.setAttribute('aria-label',label+' influence');
+  function action(suffix,icon,title,fn,disabled=false){
+   const b=btn(icon,()=>{fn();render()},title);
+   b.id=prefix+suffix;
+   b.setAttribute('aria-label',title);
+   b.disabled=disabled;
+   return b;
+  }
+  const tools=[
+   action('Roll','🎲','Randomize '+label,()=>{item.name=pick(free)},item.locked||!free.length),
+   action('Lock',item.locked?'🔒':'🔓',(item.locked?'Unlock ':'Lock ')+label,()=>{item.locked=!item.locked})
+  ];
+  if(stack.length>1)tools.push(action('Remove','×','Remove '+label,()=>stack.splice(i,1)));
+  group.append(el('div',{class:'nh-fx-layer'},[
+   el('div',{class:'nh-fx-line'},[choice,...tools]),
+   el('div',{class:'nh-fx-line'},[slider,value,action('RollInfluence','🎲','Randomize '+label+' influence',()=>rollInfluence(item),item.locked)])
+  ]));
+ });
+ return group;
 }
 function visualPanel(){
  const f=state.visual,box=el('section',{},[el('h2',{text:'Visual diffusion'})]);
@@ -820,7 +920,8 @@ function visualPanel(){
   const n=el('output',{text:f.intensity+'%'});
   const slider=range('nhDiffusionIntensity',f.intensity,0,100,v=>{f.intensity=v;n.textContent=v+'%';update()});
   box.append(control('intensity','Diffusion intensity',slider),n,
-   el('div',{class:'nh-option-grid'},Object.entries(fxOptions).map(([k,options])=>control(k,'Diffusion '+k,select('nhDiffusion'+k,options,f[k],v=>{f[k]=v;update()})))));
+   el('p',{class:'nh-help',text:'Stack modes, media and effects in one transition. Each slider sets its own influence. Set it to 0% to mute that layer. Lock a layer to protect both its choice and influence from randomization. Hybrid lets the generator combine modes.'}),
+   el('div',{class:'nh-fx-grid'},fxKeys.map(diffusionGroup)));
  }
  box.append(el('h2',{text:'Transformation sheet'}));
  toggle('nhSheet','sheet','Enable transformation sheet','One continuous transformation in 16:9 or 3:1. Enabling this switches off comic panels and keeps their settings.');
@@ -951,6 +1052,12 @@ function expansion(){
 }
 function configuration(){
  const expansion=clone(state);expansion.groups[ANIME_GROUP]=groupEnabled(ANIME_GROUP);expansion.animeUnified=true;
+ // Keep the first choice readable by earlier 4.1 builds.
+ for(const k of fxKeys){
+  const first=expansion.visual.stacks[k][0];
+  expansion.visual[k]=first.name;
+  expansion.visual.locked[k]=first.locked;
+ }
  return {schema:'narrative-hallucinations',version:VERSION,values:clone(vals),locks:clone(locks),moods:clone(moodProfile()),expansion};
 }
 // Count the actual prompt in Unicode code points. Settings backups are data.
@@ -2010,6 +2117,7 @@ $('import').textContent='Upload prompt / JSON';
 $('import').title='Load Alpha 2f text or Alpha 3.0/4.0/4.1 text/JSON configuration';
 $('all').onclick=()=>{
  for(const key of Object.keys(state.visual.locked))rollVisual(key);
+ if(state.visual.enabled)for(const k of fxKeys)for(const item of state.visual.stacks[k])rollLayer(k,item);
  const d=state.direction;
  if(d.focusOn)rollDirection('focus');
  if(d.paintOn)rollDirection('paint');
@@ -2021,8 +2129,8 @@ $('all').onclick=()=>{
   rand(k);
  }
  for(const g of Object.keys(state.groups))if(groupEnabled(g)&& (g!==ANIME_GROUP||state.influences.some(r=>r.group===g)))groupRandom(g);if(vals.patriot==='On'&&!state.eraLocked&&state.era!==eras[0]){state.era=pick(eras.slice(2));state.eraMode=pick(interpretations);state.accuracy=roll()}if(state.compositionEnabled&&!state.formatLocked&&state.formatPreset!=='Manual ratio'){state.formatPreset=pick(Object.keys(profiles));vals.ratio=profiles[state.formatPreset][0]}render()};
-$('lock').onclick=()=>{for(const k of Object.keys(state.visual.locked))state.visual.locked[k]=true;for(const k of personalRelationshipKeys)state.personalRelationship.locked[k]=true;for(const k of Object.keys(directionFields))state.direction.locked[k]=true;for(let k in locks)locks[k]=true;state.influences.forEach(r=>r.locked=true);state.eraLocked=true;state.formatLocked=true;render()};
-$('unlock').onclick=()=>{for(const k of Object.keys(state.visual.locked))state.visual.locked[k]=false;state.personalRelationship.locked={};state.direction.locked={};for(let k in locks)locks[k]=false;state.influences.forEach(r=>r.locked=false);state.eraLocked=false;state.formatLocked=false;render()};
+$('lock').onclick=()=>{lockVisual(true);for(const k of personalRelationshipKeys)state.personalRelationship.locked[k]=true;for(const k of Object.keys(directionFields))state.direction.locked[k]=true;for(let k in locks)locks[k]=true;state.influences.forEach(r=>r.locked=true);state.eraLocked=true;state.formatLocked=true;render()};
+$('unlock').onclick=()=>{lockVisual(false);state.personalRelationship.locked={};state.direction.locked={};for(let k in locks)locks[k]=false;state.influences.forEach(r=>r.locked=false);state.eraLocked=false;state.formatLocked=false;render()};
 $('reset').onclick=()=>{reset();render()};
 $('copyblock').onclick=()=>{if(!$('copyblock').disabled)copy(selectionExport())};
 $('copy').onclick=()=>{if(!$('copy').disabled)copy($('out').value)};
@@ -2045,7 +2153,7 @@ for(const [id,help] of Object.entries({copy:'Copy the exact preview',save:'Downl
 $('nhRatioNote').textContent='The aspect ratio in Composition and camera applies when Manual ratio is selected. A social media preset or custom ratio takes priority.';
 
 /* Search and browse the live settings without changing prompt state. */
-const navAliases={nhSheet:'progressive transformation sheet stages phases metamorphosis',nhDiffusion:'visual diffusion particle dispersion dematerialization medium mode intensity',nhAreaComic:'comic panels storyboard sequential reveal spoilers series dialogue captions lettering spell check spelling auto correct autocorrect',nhRandomTextBlocks:'random multiple text boxes multiline narrative captions text blocks panel typography',nhPersonalRelationships:'love hate romance enemies lovers family relationship character bond',nhPersonalRelationshipsOn:'enable love hate romance relationships',nhRelationship_type:'romantic relationship enemies to lovers lovers to enemies rivalry affection',nhRelationship_love:'love hate romantic passion resentment hostility balance',nhRelationship_intensity:'love hate romantic emotional intensity',nhCompositionEnabled:'composition on off automatic framing camera 16:9 toggle',nhRandomPlacement:'random x y anchors position placement',nhCenterAll:'center all anchors x y midpoint exact 50',nhPreset:'infernal romanticism cinematic epic realism',nhStudies:'grok japan iran heritage echoes let freedom ring visual density test comparison',nhGallery:'community gallery generation archive pin settings match share import export',nhDrama:'tragedy comedy expressions mask symbolism emotional contrast',nhReflection:'chrome true mirror material direction reflection fix repair mask angle calculator viewpoint',nhGenesis:'create from anything character creation random images references blank scratch inspiration evolution',nhTransformStyle:'craft material medium complete artistic style transformation',v_noir:'black white monochrome grayscale selective colour sin city',v_color:'noir monochrome selective color colour',v_dystopia:'dystopian dark oppressive',v_patriot:'patriotic nationalism country homeland flag',v_wardrobe:'prohibition vintage 1920s 1930s clothing',v_anime:'animation manga',v_castScale:'squad battlefield ensemble team',v_textmode:'exact random wording title display text',v_world:'world to type type to world font',nhPlatform:'aspect ratio instagram social media output canvas',nhExport:'prompt length optimized compact full master',nhReferences:'character sheet reference identity'};
+const navAliases={nhSheet:'progressive transformation sheet stages phases metamorphosis',nhDiffusion:'visual diffusion stack layers influence hybrid particle dispersion dematerialization medium media mode effects intensity',nhAreaComic:'comic panels storyboard sequential reveal spoilers series dialogue captions lettering spell check spelling auto correct autocorrect',nhRandomTextBlocks:'random multiple text boxes multiline narrative captions text blocks panel typography',nhPersonalRelationships:'love hate romance enemies lovers family relationship character bond',nhPersonalRelationshipsOn:'enable love hate romance relationships',nhRelationship_type:'romantic relationship enemies to lovers lovers to enemies rivalry affection',nhRelationship_love:'love hate romantic passion resentment hostility balance',nhRelationship_intensity:'love hate romantic emotional intensity',nhCompositionEnabled:'composition on off automatic framing camera 16:9 toggle',nhRandomPlacement:'random x y anchors position placement',nhCenterAll:'center all anchors x y midpoint exact 50',nhPreset:'infernal romanticism cinematic epic realism',nhStudies:'grok japan iran heritage echoes let freedom ring visual density test comparison',nhGallery:'community gallery generation archive pin settings match share import export',nhDrama:'tragedy comedy expressions mask symbolism emotional contrast',nhReflection:'chrome true mirror material direction reflection fix repair mask angle calculator viewpoint',nhGenesis:'create from anything character creation random images references blank scratch inspiration evolution',nhTransformStyle:'craft material medium complete artistic style transformation',v_noir:'black white monochrome grayscale selective colour sin city',v_color:'noir monochrome selective color colour',v_dystopia:'dystopian dark oppressive',v_patriot:'patriotic nationalism country homeland flag',v_wardrobe:'prohibition vintage 1920s 1930s clothing',v_anime:'animation manga',v_castScale:'squad battlefield ensemble team',v_textmode:'exact random wording title display text',v_world:'world to type type to world font',nhPlatform:'aspect ratio instagram social media output canvas',nhExport:'prompt length optimized compact full master',nhReferences:'character sheet reference identity'};
 let navigationPopup=null;
 const navNormalize=value=>String(value||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 function navSectionId(section){
