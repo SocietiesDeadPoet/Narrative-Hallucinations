@@ -574,6 +574,27 @@ function poseDirection(){
  if(!state.compositionEnabled||vals.pose!=='Independent RANDOM'||state.scene.trim())return '';
  return 'POSE STARTING POINT (independent app-randomized cue): '+randomPoseCues[state.poseSeed%randomPoseCues.length]+'. For multiple characters, vary other participants independently. Adapt posture, contact and motion to anatomy, action intensity and camera; retain fixed anchors.';
 }
+// Resolve once per setup, independently of the world seed. A preview, copy or
+// export must never reroll the event. Manual choices remain available on demand.
+const eventNames=Object.keys(surrealEvents);
+function drawEvent(previous){
+ const pool=eventNames.filter(name=>name!==previous);
+ return pool[Math.floor(Math.random()*pool.length)];
+}
+function selectedEvent(){
+ return vals.surrealEvent==='Independent RANDOM'?state.randomEvent:vals.surrealEvent;
+}
+function eventDirection(){
+ if(!active('surrealEvent'))return '';
+ const name=selectedEvent();
+ if(name==='Generator choice')return '';
+ const c=state.comic;
+ const sequence=c.enabled&&c.progression==='Sequential'&&c.continuity!=='Independent'&&(c.random||c.count>1);
+ const heading='Surreal manifestation: '+name+'\n'+surrealEvents[name];
+ if(!sequence)return heading+' Honor explicit directions first.';
+ const follow=' For a multi-panel sequence, establish the affected element early. Stage the final beat around a visible change in that same element, within the established action. Use only places and landmarks already established in earlier panels unless the user directs otherwise.'+(c.cliff?' End mid-consequence. The unfinished action itself must pose the question. Reveal no new destination as a shortcut to suspense.':'');
+ return heading+' Choose a specific element already present in this setting. Make its change the central impossibility and show how it affects the story.'+follow+' Explicit scene, continuity, transformation, panel and reveal directions take priority. Preserve anatomy, materials of the referenced cast, and all selected influence levels. Keep this instruction out of the lettering.';
+}
 function worldDirection(){
  if(state.scene.trim())return 'WORLD DESIGN: Follow explicit scene direction; independently resolve geometry, materials, atmosphere and spatial rhythm where unspecified. Do not import layouts from the reference sheet.';
  const pool=worldFamilies[vals.setting]||worldFamilies['Independent RANDOM'];
@@ -938,9 +959,9 @@ function sheetIssue(){
  return w*9===h*16||w===3*h?'':'Transformation sheets need 16:9 or 3:1. Select a wide canvas or turn off composition controls for 16:9.';
 }
 
-const defaults=()=>({visual:visualSettings(),comic:comicSettings(),theme:themeSettings(),scripture:verseSettings(),direction:directionDefaults(),personalRelationship:personalRelationshipDefaults(),worldSeed:freshWorldSeed(),poseSeed:freshPoseSeed(),preset:'',scene:'',identity:'',randomTextBlocks:false,faithful:false,continuity:false,transformStyle:false,groups:Object.fromEntries(Object.keys(NH_CATALOG).map(g=>[g,false])),influences:[],ui:'Expert',language:'Expert',model:'Universal',format:'Optimized master',reference:referenceModes[0],fontMode:fontModes[0],fonts:[],era:eras[0],eraMode:interpretations[0],accuracy:85,eraLocked:false,compositionEnabled:false,formatPreset:'Manual ratio',ratioWidth:4,ratioHeight:5,formatLocked:true});
+const defaults=()=>({visual:visualSettings(),comic:comicSettings(),theme:themeSettings(),scripture:verseSettings(),direction:directionDefaults(),personalRelationship:personalRelationshipDefaults(),worldSeed:freshWorldSeed(),poseSeed:freshPoseSeed(),randomEvent:drawEvent(),preset:'',scene:'',identity:'',randomTextBlocks:false,faithful:false,continuity:false,transformStyle:false,groups:Object.fromEntries(Object.keys(NH_CATALOG).map(g=>[g,false])),influences:[],ui:'Expert',language:'Expert',model:'Universal',format:'Optimized master',reference:referenceModes[0],fontMode:fontModes[0],fonts:[],era:eras[0],eraMode:interpretations[0],accuracy:85,eraLocked:false,compositionEnabled:false,formatPreset:'Manual ratio',ratioWidth:4,ratioHeight:5,formatLocked:true});
 let state=defaults();
- active=function(k){return (!compositionKeys.has(k)||state.compositionEnabled)&&original.active(k)};
+ active=function(k){if(k==='surrealEvent')return vals.engine==='Narrative symbolic'&&!isLegacy();return (!compositionKeys.has(k)||state.compositionEnabled)&&original.active(k)};
 const clone=x=>JSON.parse(JSON.stringify(x));
 const clamp=x=>Math.max(0,Math.min(100,Math.round(Number(x)||0)));
 const choice=(x,options,fallback)=>options.includes(x)?x:fallback;
@@ -1034,6 +1055,7 @@ function expansion(){
  lines.push('HISTORICAL WARFARE ERA: '+state.era+'; interpretation: '+state.eraMode+'; historical accuracy target: '+state.accuracy+'% ('+safeWeight(state.accuracy)+'). '+(vals.wardrobe==='Off'?'Translate wardrobe, architecture':'Keep the selected Prohibition wardrobe. Translate architecture')+', equipment appearance and faction symbols to the appropriate historical cultures and era, preserving identity-bearing materials and anatomical roots. Do not insert modern flags into an older era unless explicitly requested. Authorize distinct fictional era-appropriate participants where needed; no real-world hostility inferred from homelands. Depict fictional narrative scenes, not operational instructions.');
  }
  lines.push(worldDirection());
+ const eventCue=eventDirection();if(eventCue)lines.push(eventCue);
  const poseCue=poseDirection();if(poseCue)lines.push(poseCue);
  if(state.comic.enabled)lines.push(comicSelection(state.comic));
  if(vals.textmode==='RANDOM'&&!comicWords()&&!state.scripture.enabled){
@@ -1290,9 +1312,12 @@ function normalizeConfig(raw){
   if((k==='country'||k==='exact')&&!value.length)value=clone(def);
   nv[k]=value;nl[k]=typeof raw.locks?.[k]==='boolean'?raw.locks[k]:!!locked;
  }
+ // Older saved setups delegated this choice to the generator. Keep their output stable.
+ if(!Object.hasOwn(raw.values,'surrealEvent'))nv.surrealEvent='Generator choice';
  nv.anchorMode=choice(raw.values.anchorMode,['Manual','Random','Center'],'Manual');
  const ns=defaults(),e=raw.expansion||{};
   ns.compositionEnabled=e.compositionEnabled!==false;
+ ns.randomEvent=choice(e.randomEvent,eventNames,ns.randomEvent);
  ns.worldSeed=Number.isInteger(e.worldSeed)&&e.worldSeed>=0&&e.worldSeed<=0xffffffff?e.worldSeed:freshWorldSeed();
  ns.poseSeed=Number.isInteger(e.poseSeed)&&e.poseSeed>=0&&e.poseSeed<=0xffffffff?e.poseSeed:freshPoseSeed();
  ns.preset=Object.hasOwn(presetRows,e.preset)?e.preset:'';
@@ -2047,7 +2072,7 @@ function renderExpansionContents(previousDetails){
 }
 function tagBasic(){
  for(const section of $('fields').children){const heading=section.querySelector('h2')?.textContent||'';const basic=['Creative direction','Typography and relationships'].includes(heading)||heading.toLowerCase().includes('mood');section.dataset.basic=basic?'true':'false'}
- const basicKeys=new Set(['balance','intensity','story','setting','density','textmode','title']);
+ const basicKeys=new Set(['balance','intensity','surrealEvent','story','setting','density','textmode','title']);
  for(const row of $('fields').querySelectorAll('.field')){const key=row.querySelector('input[id^=v_],select[id^=v_]')?.id.slice(2);row.dataset.basic=basicKeys.has(key)?'true':'false'}
 }
 function updatePreview(){
@@ -2083,6 +2108,8 @@ render=function(){return preserveViewport(()=>{
  const details=detailState();
  keepStaticPanels();
  original.render();
+ const eventInput=$('v_surrealEvent');
+ eventInput.children[0].textContent='Random · '+state.randomEvent;
  tagBasic();
  legacyPanels=new Map([...$('fields').children].map(section=>[section.querySelector('h2')?.textContent||'',section]));
   const composition=legacyPanels.get('Composition and camera');
@@ -2097,6 +2124,12 @@ reset=function(){sample=null;requestId++;original.reset();state=defaults()};
 const baseRand=rand;
 rand=function(k){
  if(k==='ratio'&&state.formatPreset!=='Manual ratio')return;
+ if(k==='surrealEvent'){
+  if(locks[k]||!active(k))return;
+  state.randomEvent=drawEvent(selectedEvent());
+  vals[k]='Independent RANDOM';
+  return;
+ }
  const previous=vals[k];baseRand(k);
  if(vals[k]!==previous&&['setting','pose'].includes(k)){const key=k==='setting'?'worldSeed':'poseSeed';let next=freshWorldSeed();if(next===state[key])next=(next+1)>>>0;state[key]=next;}
 };

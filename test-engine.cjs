@@ -1041,6 +1041,49 @@ for(const mode of ['DISABLED','ENABLED','EVOLUTION','REINCARNATION']){
 }
 console.log('PASS: shared integrity protocol in all prompt formats, repair, reference contracts, analysis, density variants and all four Genesis identity modes; settings imports and JSON unchanged.');
 
+// Narrative manifestation rolls independently. Reusing an export must be deterministic.
+{
+ const saved=api.configuration();
+ run('reset()');
+ const cue=()=>api.output().match(/^Surreal manifestation: (.+)$/m)?.[1];
+ const initial=cue(),world=api.worldDirection();
+ assert.ok(initial);
+ assert.equal(cue(),initial);
+ const first=api.configuration();
+ for(let i=0;i<50;i++){
+  const last=cue();
+  run("rand('surrealEvent')");
+  assert.notEqual(cue(),last);
+  assert.equal(api.worldDirection(),world);
+ }
+ api.restore(first);
+ assert.equal(cue(),initial);
+ run("locks.surrealEvent=true;rand('surrealEvent')");
+ assert.equal(cue(),initial);
+ for(const name of run('Object.keys(surrealEvents)')){
+  run('vals.surrealEvent='+JSON.stringify(name));
+  assert.equal(cue(),name);
+  assert.equal(run('parseSavedPrompt('+JSON.stringify(api.output())+').values.surrealEvent'),name);
+ }
+ const c=api.state().comic;
+ Object.assign(c,{enabled:true,progression:'Sequential',continuity:'Locked',count:4,cliff:true});
+ assert.match(api.output(),/The unfinished action itself must pose the question/);
+ c.cliff=false;
+ assert.doesNotMatch(api.output(),/The unfinished action itself/);
+ c.continuity='Independent';
+ assert.doesNotMatch(api.output(),/Stage the final beat/);
+ run('vals.engine="Conceptual experiment"');
+ assert.equal(cue(),undefined);
+ run('vals.engine="Narrative symbolic"; vals.surrealEvent="Generator choice"');
+ assert.equal(cue(),undefined);
+ delete first.values.surrealEvent;
+ delete first.expansion.randomEvent;
+ api.restore(first);
+ assert.equal(cue(),undefined);
+ api.restore(saved);
+}
+console.log('PASS: surreal manifestations, independent rolls, locks, text and JSON imports, comic endings and older settings.');
+
 // 4.0 regression: world seed stays stable, family drives structural diversity, title is
 // not sourced from identity labels, modern export never contains the old motif inventory.
 {

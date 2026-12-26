@@ -8,6 +8,9 @@ Narrative Hallucinations is a free, browser-side creative prompt designer. Combi
 
 ## Alpha 4.1
 
+- Under **Creative direction & surrealism**, use **Surreal manifestation** with the Narrative symbolic engine. The dice choose one of 12 ways the impossible can happen while leaving the setting and characters alone. Each roll differs from the current choice. Lock the row to keep it during global randomization. Previewing, copying and downloading reuse the same roll. Roll again for a new prompt.
+- Sequential comics with shared continuity carry the change into the final beat. Explicit scene, panel and reveal directions take priority. **Generator choice** restores the open-ended behavior of earlier configurations. Older JSON backups use that setting until you choose or roll a manifestation.
+
 - Under **Character, camera & composition**, enable **Visual diffusion**. Global intensity sets how much of the scene changes. Off and 0% leave diffusion out of the prompt.
 - Use **+ Add mode**, **+ Add medium** or **+ Add effect** to combine choices in one transition. For example, blend Material and Environmental with Typography and Liquid and ink, then combine Seamless transition with Particle Dispersion. Hybrid still lets the generator mix modes.
 - Set each layer's influence independently from 0 to 100%. They do not need to total 100%. Zero mutes a layer. The dice beside a choice or slider randomize that control. A lock protects both from randomization. Use × to remove a layer. JSON backups keep muted layers and locks. Text prompts include only active choices.
