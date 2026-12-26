@@ -8,6 +8,10 @@ Narrative Hallucinations is a free, browser-side creative prompt designer. Combi
 
 ## Alpha 4.1
 
+- Choose **Gilded Ink Gothic** or **Cosmic Decay** under **Starter preset** to load a coordinated set of adjustable influences. Both retain scene directions, camera, palette restrictions, locked styles and existing visual effects. For just the style, add it under **Art movements**. Find the separate finishes, textures and palettes in **Media and techniques → Ink, pigment and surface**.
+- Under **Character, camera & composition → Material deterioration**, select a surface effect, choose **Character only**, **World only** or **Character and world**, and set intensity from 0 to 100%. The default is off. Switching off or setting zero omits this instruction. A JSON backup preserves inactive choices and locks.
+- Use **Ink Bleeding** for feathered ink or **Pigment Bleeding** for gravity-driven streaks. As deterioration they weather surfaces. As **Visual diffusion** effects they spread between forms. Either module works independently.
+
 - Under **Creative direction & surrealism**, use **Surreal manifestation** with the Narrative symbolic engine. The dice choose one of 12 ways the impossible can happen while leaving the setting and characters alone. Each roll differs from the current choice. Lock the row to keep it during global randomization. Previewing, copying and downloading reuse the same roll. Roll again for a new prompt.
 - Sequential comics with shared continuity carry the change into the final beat. Explicit scene, panel and reveal directions take priority. **Generator choice** restores the open-ended behavior of earlier configurations. Older JSON backups use that setting until you choose or roll a manifestation.
 

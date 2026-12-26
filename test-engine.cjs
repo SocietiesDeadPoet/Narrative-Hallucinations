@@ -6,6 +6,7 @@ const registry=new Map();
 const layoutY=new Map();let simulateClamp=false,shiftAtRebuild=null;
 const win={scrollX:0,scrollY:0,innerHeight:800,addEventListener(){},scrollTo(x,y){this.scrollX=x;this.scrollY=y}};
 class Element {
+ get selectedOptions(){return this.children.filter(o=>o.selected||o.value===this.value).slice(0,1)}
  constructor(tag){this.tagName=tag.toUpperCase();this.children=[];this.dataset={};this.style={};this.value='';this.textContent='';this.className='';this.hidden=false;this.checked=false;this.disabled=false;this.classList={toggle(){},add(){},remove(){}};}
  set id(v){this._id=v;registry.set(v,this)}get id(){return this._id||''}
  append(...xs){for(const x of xs){if(x&&typeof x==='object'){if(x.parentElement)x.parentElement.children=x.parentElement.children.filter(n=>n!==x);x.parentElement=this}this.children.push(x)}} appendChild(x){this.append(x);return x}
@@ -53,6 +54,70 @@ let ext=fs.readFileSync('convergence.js','utf8').replace(/\}\)\(\);\s*$/, 'globa
 run(ext);
 const api=ctx.test;
 const get=id=>registry.get(id);
+// Surface wear stays independent from diffusion, styles, composition and sheet mode.
+{
+ const saved=api.configuration(),legacy=api.configuration();
+ legacy.expansion.visual={enabled:false};
+ api.restore(legacy);
+ const wear=()=>api.state().visual;
+ const toggle=(id,checked)=>get(id).onchange({target:{checked}});
+ const change=(id,value)=>get(id).onchange({target:{value}});
+ const slide=(id,value)=>get(id).oninput({target:{value}});
+ assert.equal(wear().wearOn,false);
+ const before=api.output();
+ toggle('nhWear',true);
+ slide('nhWearIntensity',0);
+ assert.equal(api.output(),before);
+ change('nhWearType','Fragmented gilding');
+ change('nhWearScope','World only');
+ slide('nhWearIntensity',82);
+ assert.doesNotMatch(api.output(),/Visual diffusion:/);
+ assert.match(api.output(),/environment surfaces only, leaving characters and their equipment unchanged/);
+ toggle('nhWear',false);
+ assert.equal(api.output(),before);
+ toggle('nhWear',true);
+ toggle('nhDiffusion',true);
+ change('nhDiffusioneffect','Ink Bleeding');
+ get('nhDiffusioneffectAdd').click();
+ change('nhDiffusioneffect1','Pigment Bleeding');
+ slide('nhDiffusioneffect1Influence',35);
+ slide('nhDiffusionIntensity',24);
+ const scene='An empty station at dawn.';
+ api.state().scene=scene;
+ for(const [preset,size] of [['Gilded Ink Gothic',5],['Cosmic Decay',7]]){
+  api.applyPreset(preset);
+  assert.equal(api.activeInfluences().length,size);
+  assert.equal(api.state().scene,scene);
+  for(const format of ['Optimized master','Model-adaptive','Full master','Modular','Selection only']){
+   api.state().format=format;
+   const p=api.output();
+   assert(p.includes(preset+' 90%'));
+   assert.match(p,/Material deterioration: 82% [|] Fragmented gilding [|] World only/);
+   assert.match(p,/Visual diffusion: 24% .*Ink Bleeding 100% [+] Pigment Bleeding 35%/);
+   assert(p.includes('feathered edges')&&p.includes('run under gravity'));
+   assert.equal(api.parseVisual(p).wearScope,'World only');
+   assert.equal(api.parseVisual(p).wearIntensity,82);
+   assert.equal(api.parseVisual(p).stacks.effect[1].name,'Pigment Bleeding');
+   assert.doesNotMatch(p,/blindfold|spider lilies|raven flock/);
+  }
+ }
+ get('lock').click();
+ const config=JSON.parse(JSON.stringify(api.configuration()));
+ api.restore(config);
+ get('all').click();
+ assert.equal(wear().wearIntensity,82);
+ assert.equal(wear().wearType,'Fragmented gilding');
+ assert.equal(wear().wearScope,'World only');
+ get('unlock').click();
+ get('all').click();
+ assert.notEqual(wear().wearIntensity,82);
+ assert.notEqual(wear().wearType,'Fragmented gilding');
+ assert.notEqual(wear().wearScope,'World only');
+ assert.equal(api.parseVisual('Material deterioration: 99% | invalid | World only').wearOn,false);
+ api.restore(saved);
+ console.log('PASS: both presets, independent surface wear, intensity, diffusion effects, exports, imports and locks.');
+}
+
 // 4.1: exercise rendered controls as well as saved and compiled values.
 {
  const saved=api.configuration(),toggle=(id,checked)=>get(id).onchange({target:{checked}}),change=(id,value)=>{const target=get(id);target.value=value;target.onchange({target})};
@@ -74,13 +139,13 @@ const get=id=>registry.get(id);
   const p=api.output();
   assert.match(p,/Visual diffusion: 82% .*Temporal .*Particles and fragments .*Particle Dispersion/);
   assert.match(p,/Transformation sheet: 7 stages/);
-  assert.match(p,/volumetric trails/);
+  assert.match(p,/deep directional particle clouds/);
   assert.match(p,/Prompt generated with Narrative Hallucinations/);
   const parsed=api.parseVisual(p);assert.equal(parsed.stages,7);assert.equal(parsed.intensity,82);
  }
  change('nhDiffusioneffect','Dematerialization');
  api.restore(api.configuration());
- assert.match(api.output(),/luminous particles and energy/);
+ assert.match(api.output(),/loss of surface solidity into energy/);
  assert(!api.output().includes('volumetric trails'));
  get('lock').onclick();get('all').onclick();assert.equal(api.state().visual.intensity,82);
  toggle('nhCompositionEnabled',true);change('v_ratio','1:1');assert.equal(get('copy').disabled,true);
@@ -106,7 +171,7 @@ const get=id=>registry.get(id);
  const choose=(k,value)=>fx(k).onchange({target:{value}});
  const weight=(k,value)=>fx(k+'Influence').oninput({target:{value}});
  const stacks=()=>api.state().visual.stacks;
- const header='Visual diffusion: 68% | Material | Typography | Seamless transition';
+ const header='Visual diffusion: 68% | Material 100% | Typography 100% | Seamless transition 100%';
  assert(api.output().includes(header));
  assert(fx('mediumRoll').disabled);
  for(const [key,name,n] of [['mode','Environmental',65],['medium','Liquid and ink',45],['effect','Particle Dispersion',82]]){
@@ -130,7 +195,7 @@ const get=id=>registry.get(id);
   api.state().format=format;
   const p=api.output();
   assert(p.includes('Visual diffusion: 68% | Material 100% + Environmental 65% | Typography 100% + Liquid and ink 45% | Seamless transition 100% + Particle Dispersion 82%'));
-  assert.match(p,/volumetric trails/);
+  assert.match(p,/dense volumetric trails/);
   assert.match(p,/No collage seams, new lettering, duplicate bodies or detached anatomy/);
   const parsed=api.parseVisual(p);
   assert.equal(parsed.stacks.mode[1].influence,65);
@@ -144,7 +209,7 @@ const get=id=>registry.get(id);
  for(const k of ['mode','mode1','medium','medium1'])weight(k,0);
  assert.doesNotMatch(api.output(),/Visual diffusion:/);
  api.restore(config);
- fx('effectAdd').click();
+ for(let i=0;i<3;i++)fx('effectAdd').click();
  assert(fx('effectAdd').disabled);
  get('all').click();
  assert.equal(stacks().mode[1].name,'Environmental');

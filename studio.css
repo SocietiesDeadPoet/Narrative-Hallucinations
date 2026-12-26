@@ -398,6 +398,9 @@ button.help-dot:hover,button.help-dot:focus-visible,button.help-dot[aria-expande
  align-items:start;
  margin:14px 0 22px;
 }
+.nh-wear-grid {grid-template-columns:repeat(auto-fit,minmax(min(100%,248px),1fr))}
+.nh-wear-grid .nh-select-field {min-width:0}
+.nh-wear-grid .nh-fx-line {min-height:38px}
 .nh-fx-group {
  min-width:0;
  background:#101629;

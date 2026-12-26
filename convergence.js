@@ -916,7 +916,24 @@ function comicIssue(){
 }
 const diffusionModes=['Random','Narrative','Environmental','Temporal','Material','Emotional','Hybrid'];
 const diffusionMedia=['Reference-derived','Random','Light and energy','Particles and fragments','Smoke and mist','Liquid and ink','Organic growth','Digital disintegration','Typography','Mixed media'];
-const diffusionEffects=['Seamless transition','Particle Dispersion','Dematerialization'];
+const bleedEffects={
+ 'Ink Bleeding':'wick ink sideways through fibers, leaving feathered edges and translucent blooms',
+ 'Pigment Bleeding':'let wet pigment pool and run under gravity, tracing contours in tapering streaks'
+};
+const diffusionEffects=['Seamless transition','Particle Dispersion','Dematerialization',...Object.keys(bleedEffects)];
+const wearTypes={
+ 'Material-specific wear':'vary wear by substrate, with abrasion on exposed edges and deposits in recesses',
+ 'Fragmented gilding':'flake thin metallic leaf away in irregular islands, exposing the intact ground',
+ 'Oxidized patina':'build mineral deposits along seams and runoff paths on compatible finishes',
+ 'Cracked impasto':'split raised paint into fine fissures, exposing lower layers at worn peaks',
+ ...bleedEffects
+};
+const wearScopes={
+ 'Character and world':'character and environment surfaces',
+ 'Character only':'character surfaces and worn equipment only, leaving the world unchanged',
+ 'World only':'environment surfaces only, leaving characters and their equipment unchanged'
+};
+const wearChoices={wearType:Object.keys(wearTypes),wearScope:Object.keys(wearScopes)};
 const fxOptions={mode:diffusionModes,medium:diffusionMedia,effect:diffusionEffects};
 const fxKeys=Object.keys(fxOptions);
 function diffusionLayer(name,influence=100,locked=false){
@@ -937,7 +954,10 @@ function visualSettings(raw){
  v.intensity=Number.isInteger(r.intensity)&&r.intensity>=0&&r.intensity<=100?r.intensity:50;
  v.stages=Number.isInteger(r.stages)&&r.stages>=5&&r.stages<=24?r.stages:5;
  v.target=typeof r.target==='string'?r.target.slice(0,500):'';
- for(const k of ['intensity','stages'])v.locked[k]=r.locked?.[k]===true;
+ v.wearOn=r.wearOn===true;
+ v.wearIntensity=Number.isInteger(r.wearIntensity)&&r.wearIntensity>=0&&r.wearIntensity<=100?r.wearIntensity:50;
+ for(const [key,options] of Object.entries(wearChoices))v[key]=options.includes(r[key])?r[key]:options[0];
+ for(const k of ['intensity','stages','wearIntensity',...Object.keys(wearChoices)])v.locked[k]=r.locked?.[k]===true;
  return v;
 }
 function parseVisual(text){
@@ -955,6 +975,9 @@ function parseVisual(text){
    });
   });
  }
+ const wear=text.match(/^Material deterioration: (\d{1,3})% \| ([^|\r\n]+) \| ([^|\r\n]+)\r?$/m);
+ if(wear&&+wear[1]<=100&&Object.hasOwn(wearTypes,wear[2])&&Object.hasOwn(wearScopes,wear[3]))
+  Object.assign(raw,{wearOn:true,wearIntensity:+wear[1],wearType:wear[2],wearScope:wear[3]});
  const sheet=text.match(/^Transformation sheet: (\d+) stages \| (".*")\r?$/m);
  if(sheet)try{Object.assign(raw,{sheet:true,stages:+sheet[1],target:JSON.parse(sheet[2])})}catch{}
  return visualSettings(raw);
@@ -965,11 +988,17 @@ function visualRules(){
   rows.push('Transformation sheet: '+f.stages+' stages | '+JSON.stringify(f.target),
    'EXPLICIT SEQUENTIAL METAMORPHOSIS: Show exactly '+f.stages+' progressive stages from left to right across one continuous wide environment. Show the initial form, '+(f.stages-2)+' distinct intermediate forms and the final form. Use the supplied transition or derive it from scene direction and references. One body per transforming identity per stage. Preserve facial landmarks, intrinsic materials, rooted anatomy, proportions and equipment except where explicitly evolving. No extra copies, panels or printed stage labels. Anchor the sequence as a whole.');
  }
+ if(f.wearOn&&f.wearIntensity){
+  const degree=['','a few fine traces','distinct local patches','prominent connected marks','extensive weathering','maximum surface wear with the underlying form intact'][strengthBand(f.wearIntensity)];
+  rows.push('Material deterioration: '+f.wearIntensity+'% | '+f.wearType+' | '+f.wearScope,
+   'On '+wearScopes[f.wearScope]+', '+wearTypes[f.wearType]+'. Show '+degree+'. Affect the surface finish only. Preserve identity, anatomy, underlying materials, required reflections, palette and legible text. Keep any diffusion transition independent.');
+ }
  if(!f.enabled||!f.intensity)return rows;
  const meaning={Random:'Choose one coherent transition logic.',Narrative:'Connect cause and consequence through shared details.',Environmental:'Blend the subject with surrounding terrain, weather and atmosphere.',Temporal:'Show time passing through the same surfaces without cloning bodies.',Material:'Grade one substance into the next through continuous texture.',Emotional:'Let shifts in feeling alter contours, light and texture.',Hybrid:'Interweave compatible kinds of change along one continuous transition.'};
  const extent=['','a small local transition','a clearly bounded region','a substantial connected region','a broad continuous transition across eligible surfaces','the full eligible transition area'][strengthBand(f.intensity)];
  const evidence=item=>{
   const band=strengthBand(item.influence);
+  if(Object.hasOwn(bleedEffects,item.name))return 'Across the transition, '+bleedEffects[item.name]+' with '+safeWeight(item.influence)+' spread.';
   if(item.name==='Particle Dispersion')return 'Show '+['','a few grains lifting from a solid edge','visible edge erosion and short fragment trails','distinct bands of eroding material feeding directional volumetric particle trails','dense volumetric trails breaking away from multiple eroding edges','fully developed breakup from solid core through eroding edges into deep directional particle clouds'][band]+'. Trace particles back to their source. Ambient specks alone are insufficient.';
   if(item.name==='Dematerialization')return 'Show '+['','a faint edge losing opacity','clear translucent patches becoming light','recognizable areas dissolving into luminous particles','broad surfaces losing solidity into energy','the fullest loss of surface solidity into energy consistent with a recognizable silhouette'][band]+'.';
   return 'Blend connected forms across soft, continuous boundaries.';
@@ -1016,8 +1045,9 @@ function lockVisual(locked){
 }
 function rollVisual(k){
  const f=state.visual;
- if(f.locked[k]||!(k==='stages'?f.sheet:f.enabled))return;
- const options=Array.from({length:k==='stages'?20:101},(_,i)=>k==='stages'?i+5:i);
+ const active=k==='stages'?f.sheet:k==='intensity'?f.enabled:f.wearOn;
+ if(f.locked[k]||!active)return;
+ const options=wearChoices[k]||Array.from({length:k==='stages'?20:101},(_,i)=>k==='stages'?i+5:i);
  f[k]=pick(options.filter(x=>x!==f[k]));
 }
 function diffusionGroup(k){
@@ -1069,8 +1099,10 @@ function visualPanel(){
  }
  function control(k,label,input){
   const locked=f.locked[k],dice=btn('🎲',()=>{rollVisual(k);render()},'Randomize '+label);
+  const lock=btn(locked?'🔒':'🔓',()=>{f.locked[k]=!locked;render()},(locked?'Unlock ':'Lock ')+label);
   dice.disabled=locked;
-  return el('div',{class:'nh-select-field'},[el('div',{class:'nh-row'},[el('label',{htmlFor:input.id,text:label}),dice,btn(locked?'🔒':'🔓',()=>{f.locked[k]=!locked;render()},(locked?'Unlock ':'Lock ')+label)]),input]);
+  for(const button of [dice,lock])button.setAttribute('aria-label',button.title);
+  return el('div',{class:'nh-select-field'},[el('div',{class:'nh-row'},[el('label',{htmlFor:input.id,text:label}),dice,lock]),input]);
  }
  toggle('nhDiffusion','enabled','Enable visual diffusion','Blend forms independently of camera controls. Zero intensity leaves the prompt unchanged.');
  if(f.enabled){
@@ -1079,6 +1111,17 @@ function visualPanel(){
   box.append(control('intensity','Diffusion intensity',slider),n,
    el('p',{class:'nh-help',text:'Stack modes, media and effects in one transition. Each slider sets its own influence. Set it to 0% to mute that layer. Lock a layer to protect both its choice and influence from randomization. Hybrid lets the generator combine modes.'}),
    el('div',{class:'nh-fx-grid'},fxKeys.map(diffusionGroup)));
+ }
+ box.append(el('h2',{text:'Material deterioration'}));
+ toggle('nhWear','wearOn','Enable material deterioration','Weather surface finishes independently of visual diffusion. Keep the underlying materials and anatomy intact.');
+ if(f.wearOn){
+  const field=(key,id,label)=>control(key,label,select(id,wearChoices[key],f[key],v=>{f[key]=v;update()}));
+  const amount=el('output',{'for':'nhWearIntensity',text:f.wearIntensity+'%'});
+  const slider=range('nhWearIntensity',f.wearIntensity,0,100,v=>{f.wearIntensity=v;amount.textContent=v+'%';update()});
+  const strength=control('wearIntensity','Deterioration intensity',slider);
+  strength.append(el('div',{class:'nh-fx-line'},[slider,amount]));
+  box.append(el('p',{class:'nh-help',text:'Choose which surfaces show wear. Use 0% to mute it. Ink and pigment can also spread between forms under Visual diffusion.'}),
+   el('div',{class:'nh-fx-grid nh-wear-grid'},[field('wearType','nhWearType','Surface effect'),field('wearScope','nhWearScope','Apply wear to'),strength]));
  }
  box.append(el('h2',{text:'Transformation sheet'}));
  toggle('nhSheet','sheet','Enable transformation sheet','One continuous transformation in 16:9 or 3:1. Enabling this switches off comic panels and keeps their settings.');
@@ -1511,6 +1554,8 @@ function loadNamed(){const name=$('nhSaved').value,c=savedConfigs();if(!Object.h
 function deleteNamed(){const name=$('nhSaved').value,c=savedConfigs();if(!Object.hasOwn(c,name))return;if(!confirm('Remove locally saved configuration “'+name+'”?'))return;try{delete c[name];localStorage.setItem('nh3-configs',JSON.stringify(c));renderExpansion();configStatus('Removed: '+name)}catch{configStatus('Could not remove local configuration.')}}
 async function shareConfig(){try{const url=new URL(location.href);url.hash='nh3='+encodeURIComponent(JSON.stringify(configuration()));await navigator.clipboard.writeText(url.href);configStatus('Share link copied. Anyone with the link can see the configuration, including exact text and typed descriptions. No reference images are included.')}catch{configStatus('Clipboard unavailable. Download and share JSON instead.')}}
 const presetRows={
+ 'Gilded Ink Gothic':{styles:[['Art movements/Gilded Ink Gothic',90],['Media and techniques/Japanese Ink Wash',85],['Media and techniques/Aged Washi',65],['Media and techniques/Distressed Gold Leaf',80],['Media and techniques/Selective Gilded Monochrome',90]]},
+ 'Cosmic Decay':{styles:[['Art movements/Cosmic Decay',90],['Media and techniques/Textured Oil Realism',85],['Media and techniques/Weathered Impasto',65],['Media and techniques/Oxidized Patina',60],['Media and techniques/Oxidized Metallic',80],['Media and techniques/Cosmic Surrealism',55],['Media and techniques/Chiaroscuro',75]]},
  'Cinematic Epic Realism':{engine:'Narrative symbolic',balance:90,intensity:'Restrained',density:'Rich',position:80,world:75,tw:20,ct:10,distance:58,anime:'Off',noir:'Off',dystopia:'Off',patriot:'On',patriotCast:'Scene symbolism only',patriotDirection:'Cultural heritage',finish:[90,28],styles:[['Media and techniques/Cinematic photography',95],['Art movements/Photorealism',75],['Surrealism interpretation/Aesthetic',65],['Art movements/Symbolism',45]]},
  'Infernal Romanticism':{engine:'Narrative symbolic',balance:70,intensity:'Strong',density:'Dense',position:90,ratio:'2:3',cx:50,cy:50,anime:'Off',noir:'Off',dystopia:'Off',patriot:'Off',finish:[90,88],rollCamera:true,styles:[['Art movements/Dark Romanticism',95],['Art movements/Dark Baroque',78],['Fantasy/Grimdark Fantasy',65],['Fantasy/Infernal fantasy',60],['Media and techniques/Oil painting',88],['Media and techniques/Chiaroscuro',95],['Art movements/Sacred symbolism',65]]},
  'Symbolic atmospheric surrealism':{balance:5,intensity:'Strong',density:'Rich',styles:[['Surrealism interpretation/Aesthetic',95],['Surrealism interpretation/Narrative',65],['Surrealism interpretation/Conceptual',40],['Surrealism interpretation/Structural',10],['Typography interpretation/Glyph fidelity',80],['Art movements/Symbolism',70],['Art movements/Magical Realism',60]]},
@@ -1657,7 +1702,7 @@ function renderFormat(openSet){
 // Keep each legacy panel's own event handlers and values while grouping it with the new modules.
 // Stable IDs keep old badges dismissed as new items are added. Bump the key for a fresh release.
 const releaseKey='nh.index.read.v1';
-const freshIds=new Set(['nhComicCaptions','nhComicRandomCaptions','nhSheet','nhDiffusion','nhPersonalRelationships','nhPersonalRelationshipsOn','nhRelationship_type','nhRelationship_love','nhRelationship_intensity','nhRelationship_participants','nhCompositionEnabled','nhScripture','nhGroup'+Object.keys(NH_CATALOG).indexOf(ANIME_GROUP),'nhRandomPlacement','nhCenterAll','nhAreaComposition','nhAreaArt','nhDramaOn','nhSubjectOnly','nhMaterial','nhPreset','nhStudies','nhGallery','nhFinish','nhDrama','nhReflection','nhImage','nhGenesis','nhIntent','nhScene','nhFaithful','nhContinuity','nhIdentity','nhPhoto','nhGroup0','nhGroup1','nhGroup4','nhGroup6','nhGroup'+Object.keys(NH_CATALOG).indexOf('Horror'),'nhTransformStyle',...NH_NEW_STYLES]);
+const freshIds=new Set(['nhComicCaptions','nhComicRandomCaptions','nhSheet','nhDiffusion','nhWear','nhPersonalRelationships','nhPersonalRelationshipsOn','nhRelationship_type','nhRelationship_love','nhRelationship_intensity','nhRelationship_participants','nhCompositionEnabled','nhScripture','nhGroup'+Object.keys(NH_CATALOG).indexOf(ANIME_GROUP),'nhRandomPlacement','nhCenterAll','nhAreaComposition','nhAreaArt','nhDramaOn','nhSubjectOnly','nhMaterial','nhPreset','nhStudies','nhGallery','nhFinish','nhDrama','nhReflection','nhImage','nhGenesis','nhIntent','nhScene','nhFaithful','nhContinuity','nhIdentity','nhPhoto','nhGroup0','nhGroup1','nhGroup4','nhGroup6','nhGroup'+Object.keys(NH_CATALOG).indexOf('Horror'),'nhTransformStyle',...NH_NEW_STYLES]);
 function readIndexState(){
  try{
   const ids=JSON.parse(localStorage.getItem(releaseKey)||'[]');
@@ -2076,7 +2121,7 @@ function imagePanel(){
 const areas=[
  ['nhTools','Image & character tools','Character Genesis, Image to Settings, Grok studies and gallery'],
  ['nhAreaCreative','Creative direction & surrealism','Story, setting, balance, moods and conceptual operations'],
- ['nhAreaComposition','Character, camera & composition','Visual diffusion, transformation sheets, placement, articulation and canvas formats'],
+ ['nhAreaComposition','Character, camera & composition','Visual diffusion, material deterioration, transformation sheets, placement, articulation and canvas formats'],
  ['nhAreaTypography','Typography & font interactions','Display text, reciprocal influences and individual font roles'],
  ['nhAreaArt','Artistic movements, media & rendering','Art movements, techniques, noir, dystopia, anime and comics'],
  ['nhAreaWorld','Fantasy, science fiction & horror','Fantastical, speculative and horror worldbuilding'],
@@ -2361,7 +2406,7 @@ for(const [id,help] of Object.entries({copy:'Copy the exact preview',save:'Downl
 $('nhRatioNote').textContent='The aspect ratio in Composition and camera applies when Manual ratio is selected. A social media preset or custom ratio takes priority.';
 
 /* Search and browse the live settings without changing prompt state. */
-const navAliases={nhSheet:'progressive transformation sheet stages phases metamorphosis',nhDiffusion:'visual diffusion stack layers influence hybrid particle dispersion dematerialization medium media mode effects intensity',nhAreaComic:'comic panels storyboard sequential reveal spoilers series dialogue captions lettering spell check spelling auto correct autocorrect',nhRandomTextBlocks:'random multiple text boxes multiline narrative captions text blocks panel typography',nhPersonalRelationships:'love hate romance enemies lovers family relationship character bond',nhPersonalRelationshipsOn:'enable love hate romance relationships',nhRelationship_type:'romantic relationship enemies to lovers lovers to enemies rivalry affection',nhRelationship_love:'love hate romantic passion resentment hostility balance',nhRelationship_intensity:'love hate romantic emotional intensity',nhCompositionEnabled:'composition on off automatic framing camera 16:9 toggle',nhRandomPlacement:'random x y anchors position placement',nhCenterAll:'center all anchors x y midpoint exact 50',nhPreset:'infernal romanticism cinematic epic realism',nhStudies:'grok japan iran heritage echoes let freedom ring visual density test comparison',nhGallery:'community gallery generation archive pin settings match share import export',nhDrama:'tragedy comedy expressions mask symbolism emotional contrast',nhReflection:'chrome true mirror material direction reflection fix repair mask angle calculator viewpoint',nhGenesis:'create from anything character creation random images references blank scratch inspiration evolution',nhTransformStyle:'craft material medium complete artistic style transformation',v_noir:'black white monochrome grayscale selective colour sin city',v_color:'noir monochrome selective color colour',v_dystopia:'dystopian dark oppressive',v_patriot:'patriotic nationalism country homeland flag',v_wardrobe:'prohibition vintage 1920s 1930s clothing',v_anime:'animation manga',v_castScale:'squad battlefield ensemble team',v_textmode:'exact random wording title display text',v_world:'world to type type to world font',nhPlatform:'aspect ratio instagram social media output canvas',nhExport:'prompt length optimized compact full master',nhReferences:'character sheet reference identity'};
+const navAliases={nhSheet:'progressive transformation sheet stages phases metamorphosis',nhWear:'material deterioration surface wear oxidation patina weathering gilding impasto ink bleeding pigment bleeding character world',nhDiffusion:'visual diffusion ink bleeding pigment bleeding stack layers influence hybrid particle dispersion dematerialization medium media mode effects intensity',nhAreaComic:'comic panels storyboard sequential reveal spoilers series dialogue captions lettering spell check spelling auto correct autocorrect',nhRandomTextBlocks:'random multiple text boxes multiline narrative captions text blocks panel typography',nhPersonalRelationships:'love hate romance enemies lovers family relationship character bond',nhPersonalRelationshipsOn:'enable love hate romance relationships',nhRelationship_type:'romantic relationship enemies to lovers lovers to enemies rivalry affection',nhRelationship_love:'love hate romantic passion resentment hostility balance',nhRelationship_intensity:'love hate romantic emotional intensity',nhCompositionEnabled:'composition on off automatic framing camera 16:9 toggle',nhRandomPlacement:'random x y anchors position placement',nhCenterAll:'center all anchors x y midpoint exact 50',nhPreset:'gilded ink gothic cosmic decay infernal romanticism cinematic epic realism',nhStudies:'grok japan iran heritage echoes let freedom ring visual density test comparison',nhGallery:'community gallery generation archive pin settings match share import export',nhDrama:'tragedy comedy expressions mask symbolism emotional contrast',nhReflection:'chrome true mirror material direction reflection fix repair mask angle calculator viewpoint',nhGenesis:'create from anything character creation random images references blank scratch inspiration evolution',nhTransformStyle:'craft material medium complete artistic style transformation',v_noir:'black white monochrome grayscale selective colour sin city',v_color:'noir monochrome selective color colour',v_dystopia:'dystopian dark oppressive',v_patriot:'patriotic nationalism country homeland flag',v_wardrobe:'prohibition vintage 1920s 1930s clothing',v_anime:'animation manga',v_castScale:'squad battlefield ensemble team',v_textmode:'exact random wording title display text',v_world:'world to type type to world font',nhPlatform:'aspect ratio instagram social media output canvas',nhExport:'prompt length optimized compact full master',nhReferences:'character sheet reference identity'};
 let navigationPopup=null;
 const navNormalize=value=>String(value||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 function navSectionId(section){

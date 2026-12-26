@@ -250,4 +250,19 @@ extendCatalog('Media and techniques','Dramatic light and surface',[
  ['Psychological unease','use posture, gaze and spatial tension to imply an unseen disturbance'],
  ['Symbolic deterioration','let meaningful objects weather and decay with the story while keeping identity and anatomy intact']
 ]);
+extendCatalog('Art movements','Ink and pigment',[
+ ['Gilded Ink Gothic','balance delicate Nihonga-inspired modeling with sweeping sumi-e silhouettes, broken Rinpa-inspired gilding and asymmetric negative space. Keep fine contours at the focal point and let peripheral strokes open into paper grain'],
+ ['Cosmic Decay','combine dark romantic realism with heavily textured oil, oxidized highlights and thin rivulets of pigment. Echo distant celestial light in fine surface detail while keeping the chosen setting']
+]);
+extendCatalog('Media and techniques','Ink, pigment and surface',[
+ ['Japanese Ink Wash','alternate pooled black ink, translucent graded washes and tapered dry-brush edges'],
+ ['Aged Washi','show uneven long paper fibers through translucent pigment and leave unpainted areas luminous'],
+ ['Distressed Gold Leaf','break thin reflective foil into irregular islands with fine fissures and glints following the light'],
+ ['Selective Gilded Monochrome','use obsidian and ivory with sparse antique gold and tiny crimson accents where the palette permits'],
+ ['Textured Oil Realism','model form with fine translucent glazes and directional ridges of opaque paint in raking light'],
+ ['Weathered Impasto','break raised pigment ridges with hairline cracks and worn peaks that reveal the underpainting'],
+ ['Oxidized Patina','mottle compatible surfaces with thin mineral deposits concentrated at seams and runoff paths'],
+ ['Oxidized Metallic','favor burnt copper, charcoal and traces of verdigris within the allowed palette'],
+ ['Cosmic Surrealism','suggest celestial depth through points of distant light and softly layered luminous haze within the existing environment']
+]);
 const NH_CATALOG_ROWS=Object.entries(NH_CATALOG).flatMap(([group,sub])=>Object.entries(sub).flatMap(([family,entries])=>entries.split(";").map(entry=>{const [name,description]=entry.split("|");return {id:group+"/"+name,group,family,name,description}})));
