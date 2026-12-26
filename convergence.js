@@ -335,7 +335,7 @@ function reflectionRepair(){
  return signedPrompt(lines.join('\n'));
 }
 function materialSelection(){
- let base=original.block(state.scripture.enabled);const direction=surfaceDirection();
+ let base=original.block(state.scripture.enabled,resolvedTypeDirection());const direction=surfaceDirection();
   if(!state.compositionEnabled)base=base.split('\n').filter(line=>!/^(Character screen-space anchor X\/Y:|Typography screen-space anchor X\/Y:|Anchor placement mode:|Character-led \/ Typography-led positioning:|Camera azimuth:|Camera inclination:|Camera distance:|Pose \/ activity:)/.test(line)).join('\n').replace(/^Aspect ratio: .*$/m,'Aspect ratio: 16:9');
   base=base.replace('These settings are explicit user overrides. Do not resample them. Resolve other variables independently.',match=>match+'\nComposition controls: '+(state.compositionEnabled?'On':'Off\nAutomatically resolve placement, camera, pose and framing from the scene, without fixed screen anchors or camera values. Use the 16:9 canvas; retain identity, visibility and all anatomy safeguards.'));
  if(comicWords()){
@@ -568,11 +568,60 @@ const worldFamilies={
  'Unfamiliar hybrid environment':['a fluid landscape joined to flexible constructed membranes','an open field of organic pods and engineered surfaces','a chamber where woven material becomes landscape','an exposed habitat made of layered translucent skins','a flat liquid surface supporting discrete modular forms','a sheltered field of soft mineral and textile forms','an open organic landscape with isolated kinetic objects']
 };
 // Keep pose direction independent of the world seed; use anatomy-compatible staging, never a reference gesture.
-const randomPoseCues=['attention directed down toward the event, body in a three-quarter turn','attention toward an off-center event, posture turned obliquely away from camera','lateral movement with attention angled across the scene','a low, balanced pause with asymmetric body carriage','a measured pivot toward the environment, gaze following the motion','a relaxed stance facing across the event with attention directed outward','a deliberate interaction with the world at the subject’s natural reach','a rear-quarter orientation with attention on the unfolding event'];
+const randomPoseCues=['attention directed down toward the event, body in a three-quarter turn','attention toward an off-center event, posture turned obliquely away from camera','lateral movement with attention angled across the scene','a low, balanced pause with asymmetric body carriage','a measured pivot toward the environment, gaze following the motion','a relaxed stance facing across the event with attention directed outward','a deliberate interaction with the world at the subject’s natural reach','a rear-quarter orientation with attention on the unfolding event',
+ 'a grounded side profile leaning forward to inspect something below, limbs close to the body',
+ 'a backward weight shift away from a disturbance, gaze fixed low across the scene',
+ 'a long crossing stride viewed from behind, head turned toward a sound',
+ 'a folded resting posture in contact with a supporting surface, attention drawn sideways',
+ 'a braced posture against lateral pressure, shoulders inclined into the force',
+ 'a careful descent with weight over the leading support, eyes on the landing',
+ 'a sudden stop mid-turn, attention directed past the near shoulder',
+ 'a compact forward lean sheltering something close to the torso'];
+const modeNames=Object.keys(typographyModes);
+const modePairs=modeNames.flatMap((a,i)=>modeNames.slice(i+1).map(b=>[a,b]));
+function chosenModes(){
+ if(vals.typeInfluence==='Random')return [modeNames[state.typeSeed%modeNames.length]];
+ if(vals.typeInfluence==='Hybrid')return modePairs[state.typeSeed%modePairs.length];
+ return [];
+}
+function resolvedTypeDirection(){
+ return chosenModes().map(m=>m+' ('+typographyModes[m]+')').join(' and ');
+}
+function nextChoice(seed,count){
+ if(count<2)return seed;
+ return (seed%count+1+Math.floor(Math.random()*(count-1)))%count;
+}
+const concreteWorlds=Object.keys(worldFamilies).filter(k=>k!=='Independent RANDOM').flatMap(k=>worldFamilies[k]);
+function worldPool(){
+ return vals.setting==='Independent RANDOM'&&!state.legacyWorld?concreteWorlds:worldFamilies[vals.setting]||worldFamilies['Independent RANDOM'];
+}
+function rollVariation(){
+ const changed=[];
+ if(!state.scene.trim()){
+  if(!locks.setting){
+   state.legacyWorld=false;
+   state.worldSeed=nextChoice(state.worldSeed,worldPool().length);
+   changed.push('setting');
+  }
+  if(state.compositionEnabled&&!locks.pose&&vals.pose==='Independent RANDOM'){
+   state.poseSeed=nextChoice(state.poseSeed,randomPoseCues.length);
+   changed.push('pose');
+  }
+  if(!locks.surrealEvent&&vals.surrealEvent==='Independent RANDOM'&&active('surrealEvent')){
+   state.randomEvent=drawEvent(state.randomEvent);
+   changed.push('surreal event');
+  }
+ }
+ if(!locks.typeInfluence&&chosenModes().length){
+  state.typeSeed=nextChoice(state.typeSeed,vals.typeInfluence==='Hybrid'?modePairs.length:modeNames.length);
+  changed.push('typography');
+ }
+ return changed;
+}
 function freshPoseSeed(){return freshWorldSeed()}
 function poseDirection(){
  if(!state.compositionEnabled||vals.pose!=='Independent RANDOM'||state.scene.trim())return '';
- return 'POSE STARTING POINT (independent app-randomized cue): '+randomPoseCues[state.poseSeed%randomPoseCues.length]+'. For multiple characters, vary other participants independently. Adapt posture, contact and motion to anatomy, action intensity and camera; retain fixed anchors.';
+ return 'POSE STARTING POINT (independent app-randomized cue): '+randomPoseCues[state.poseSeed%randomPoseCues.length]+'. For multiple characters, vary other participants independently. Adapt posture, contact and motion to anatomy, action intensity and camera; retain fixed anchors. Stage a distinct silhouette before applying likeness. Ignore reference gestures, head tilt and hand poses unless expressly requested.';
 }
 // Resolve once per setup, independently of the world seed. A preview, copy or
 // export must never reroll the event. Manual choices remain available on demand.
@@ -597,9 +646,9 @@ function eventDirection(){
 }
 function worldDirection(){
  if(state.scene.trim())return 'WORLD DESIGN: Follow explicit scene direction; independently resolve geometry, materials, atmosphere and spatial rhythm where unspecified. Do not import layouts from the reference sheet.';
- const pool=worldFamilies[vals.setting]||worldFamilies['Independent RANDOM'];
+ const pool=worldPool();
  const seed=state.worldSeed>>>0;
- return 'WORLD DESIGN STARTING POINT (app-randomized within selected setting): '+pool[seed%pool.length]+'. Adapt its construction and materials to the selected era, narrative and styles; preserve its overall spatial grammar unless explicit scene direction requires otherwise. Do not substitute a familiar scene template.';
+ return 'WORLD DESIGN STARTING POINT (app-randomized within selected setting): '+pool[seed%pool.length]+'. Adapt its construction and materials to the selected era, narrative and styles; preserve its overall spatial grammar unless explicit scene direction requires otherwise. Derive environmental colors from the setting and active palette independently of jewelry and lettering. Use the physical detail of this setting as the source of the event and title unless explicitly directed otherwise.';
 }
 const WORLD_RULE='04 — INDEPENDENT WORLD DESIGN / DIVERSITY\nBuild a fresh physical layout from the selected setting and world starting point, then resolve material, scale, spatial rhythm, light and story consequence independently. Let active genres enrich this layout without replacing it. Reference imagery supplies identity and type, not scenery. Transfer glyph proportions and construction into non-linguistic forms rather than repeated literal symbols. If prior art is actually supplied, vary the underlying mechanism, composition and dominant material rather than rearranging the same scene. Keep motifs sparse and meaningful.';
 function modernWorldSection(master){return master.replace(/04 — INDEPENDENT WORLD DESIGN \/ DIVERSITY[\s\S]*?(?=\n\n05 —)/,WORLD_RULE);}
@@ -994,7 +1043,7 @@ function sheetIssue(){
  return w*9===h*16||w===3*h?'':'Transformation sheets need 16:9 or 3:1. Select a wide canvas or turn off composition controls for 16:9.';
 }
 
-const defaults=()=>({visual:visualSettings(),comic:comicSettings(),theme:themeSettings(),scripture:verseSettings(),direction:directionDefaults(),personalRelationship:personalRelationshipDefaults(),worldSeed:freshWorldSeed(),poseSeed:freshPoseSeed(),randomEvent:drawEvent(),preset:'',scene:'',identity:'',randomTextBlocks:false,faithful:false,continuity:false,transformStyle:false,groups:Object.fromEntries(Object.keys(NH_CATALOG).map(g=>[g,false])),influences:[],ui:'Expert',language:'Expert',model:'Universal',format:'Optimized master',reference:referenceModes[0],fontMode:fontModes[0],fonts:[],era:eras[0],eraMode:interpretations[0],accuracy:85,eraLocked:false,compositionEnabled:false,formatPreset:'Manual ratio',ratioWidth:4,ratioHeight:5,formatLocked:true});
+const defaults=()=>({visual:visualSettings(),comic:comicSettings(),theme:themeSettings(),scripture:verseSettings(),direction:directionDefaults(),personalRelationship:personalRelationshipDefaults(),legacyWorld:false,typeSeed:freshWorldSeed(),worldSeed:freshWorldSeed(),poseSeed:freshPoseSeed(),randomEvent:drawEvent(),preset:'',scene:'',identity:'',randomTextBlocks:false,faithful:false,continuity:false,transformStyle:false,groups:Object.fromEntries(Object.keys(NH_CATALOG).map(g=>[g,false])),influences:[],ui:'Expert',language:'Expert',model:'Universal',format:'Optimized master',reference:referenceModes[0],fontMode:fontModes[0],fonts:[],era:eras[0],eraMode:interpretations[0],accuracy:85,eraLocked:false,compositionEnabled:false,formatPreset:'Manual ratio',ratioWidth:4,ratioHeight:5,formatLocked:true});
 let state=defaults();
  active=function(k){if(k==='surrealEvent')return vals.engine==='Narrative symbolic'&&!isLegacy();return (!compositionKeys.has(k)||state.compositionEnabled)&&original.active(k)};
 const clone=x=>JSON.parse(JSON.stringify(x));
@@ -1350,8 +1399,11 @@ function normalizeConfig(raw){
  const ns=defaults(),e=raw.expansion||{};
   ns.compositionEnabled=e.compositionEnabled!==false;
  ns.randomEvent=choice(e.randomEvent,eventNames,ns.randomEvent);
+ ns.legacyWorld=e.legacyWorld===true||(!Object.hasOwn(e,'typeSeed')&&Number.isInteger(e.worldSeed));
+ ns.typeSeed=Number.isInteger(e.typeSeed)&&e.typeSeed>=0&&e.typeSeed<=0xffffffff?e.typeSeed:ns.typeSeed;
  ns.worldSeed=Number.isInteger(e.worldSeed)&&e.worldSeed>=0&&e.worldSeed<=0xffffffff?e.worldSeed:freshWorldSeed();
  ns.poseSeed=Number.isInteger(e.poseSeed)&&e.poseSeed>=0&&e.poseSeed<=0xffffffff?e.poseSeed:freshPoseSeed();
+ if(!Object.hasOwn(e,'typeSeed')&&Number.isInteger(e.poseSeed))ns.poseSeed%=8;
  ns.preset=Object.hasOwn(presetRows,e.preset)?e.preset:'';
  ns.theme=themeSettings(e.theme);
  ns.scripture=verseSettings(e.scripture);
@@ -2059,6 +2111,14 @@ function renderExpansionContents(previousDetails){
  labelSelect('nhPreset','Starter preset','Apply a curated starting point. Changes listed creative settings and unlocked style rows; exact text and homeland entries remain.', ['Choose a preset…',...Object.keys(presetRows)],state.preset||'Choose a preset…',v=>{if(v==='Choose a preset…'){state.preset='';update();return}applyPreset(v)}),
  labelSelect('nhReferences','Reference intent','Choose the reference intent when no character sheets are attached. Supplied character sheets always require every distinct referenced identity to appear unless the current request expressly excludes them; the environment-only option is a fallback.',referenceModes,state.reference,v=>set('reference',v))
  ]),el('p',{class:'nh-help',text:'Choose a starter preset or build your own. Find Grok studies and your gallery in Image & character tools. Generate artwork in your preferred AI.'})]);
+ const variation=btn('New variation',()=>{
+  const changes=rollVariation();
+  if(changes.length)render();
+  $('nhVariationStatus').textContent=changes.length?'Changed '+changes.join(', ')+'. '+variationSummary():'No unlocked random choices available. Check scene direction and locks.';
+ },'Reroll unlocked setting details, random pose, surreal event and typography while keeping sliders, wording and manual choices.');
+ variation.id='nhNewVariation';
+ function variationSummary(){return chosenModes().length?'Typography · '+chosenModes().join(' + '):''}
+ quick.append(el('div',{class:'nh-row'},[variation,el('span',{id:'nhVariationStatus',role:'status',class:'nh-help',text:variationSummary()})]));
  const exports=el('section',{},[el('h2',{text:'Export & compatibility'}),el('div',{class:'nh-option-grid'},[
  labelSelect('nhModel','Target model','Select a qualitative instruction format and reference guidance. Adapters are experimental and do not guarantee model compliance.',models,state.model,v=>set('model',v)),
  labelSelect('nhLanguage','Prompt language','Accessible uses clear compressed anatomy instructions; Expert retains detailed terminology. Neither removes the critical safeguards. Optimized master uses one consolidated comprehensive wording in both languages.',['Accessible','Expert'],state.language,v=>set('language',v)),
@@ -2140,6 +2200,8 @@ render=function(){return preserveViewport(()=>{
  const details=detailState();
  keepStaticPanels();
  original.render();
+ const influence=$('v_typeInfluence');
+ if(influence&&chosenModes().length)influence.selectedOptions[0].textContent=vals.typeInfluence+' · '+chosenModes().join(' + ');
  const eventInput=$('v_surrealEvent');
  eventInput.children[0].textContent='Random · '+state.randomEvent;
  tagBasic();
@@ -2156,6 +2218,10 @@ reset=function(){sample=null;requestId++;original.reset();state=defaults()};
 const baseRand=rand;
 rand=function(k){
  if(k==='ratio'&&state.formatPreset!=='Manual ratio')return;
+ if(k==='typeInfluence'&&chosenModes().length){
+  if(!locks[k])state.typeSeed=nextChoice(state.typeSeed,vals.typeInfluence==='Hybrid'?modePairs.length:modeNames.length);
+  return;
+ }
  if(k==='surrealEvent'){
   if(locks[k]||!active(k))return;
   state.randomEvent=drawEvent(selectedEvent());
@@ -2163,7 +2229,7 @@ rand=function(k){
   return;
  }
  const previous=vals[k];baseRand(k);
- if(vals[k]!==previous&&['setting','pose'].includes(k)){const key=k==='setting'?'worldSeed':'poseSeed';let next=freshWorldSeed();if(next===state[key])next=(next+1)>>>0;state[key]=next;}
+ if(vals[k]!==previous&&['setting','pose'].includes(k)){const key=k==='setting'?'worldSeed':'poseSeed';let next=freshWorldSeed();if(k==='setting')state.legacyWorld=false;const n=k==='setting'?worldPool().length:randomPoseCues.length;if(next%n===state[key]%n)next=nextChoice(state[key],n);state[key]=next;}
 };
 block=function(){return isLegacy()?materialSelection():revisedBlock()};
 // The original update calls block as a global. Use the original block internally; exported text is replaced by update().
