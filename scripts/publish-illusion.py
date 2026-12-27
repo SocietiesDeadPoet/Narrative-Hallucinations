@@ -18,7 +18,7 @@ def run(*args):
 def metadata(title, desc, slug, image):
     url = BASE + "hall-of-illusions/" + (slug + "/" if slug else "")
     alt = title + " artwork" if slug else (
-        "Hall of Illusions. Four gold-framed portraits show a jazz singer, a cat with a teacup, "
+        "Hall of Illusions. Three gold-framed portraits show a jazz singer, "
         "a woman beside a shattered hourglass, and a masked figure."
     )
     return f'''<title>{E(title)}</title>
@@ -127,7 +127,7 @@ def gallery_index(entries):
         link = "View artwork, replay &amp; prompt →" if e.get("replay") else "View artwork &amp; prompt →"
         tiles.append(f'''<article class="tile"><a href="{E(slug)}/"><img{extra} src="{E(slug)}/artwork.webp" alt="{E(title)} artwork" loading="lazy"><div class="tile-body"><h2>{E(title)}</h2><p class="meta">{E(creator)} · {E(category)}</p><p class="reference-label">{label}</p><span class="open">{link}</span></div></a></article>''')
     content='''<h1>Hall of Illusions</h1><p class="intro">Explore original artwork and tested reference-driven prompts. Use the same creative settings with your own character and optional font reference to create a new scene in Narrative Hallucinations.</p><section class="grid" aria-label="Curated artwork">'''+''.join(tiles)+'''</section>'''
-    image = BASE + "hall-of-illusions/hall-of-illusions.jpg"
+    image = BASE + "hall-of-illusions/hall-of-illusions-trio.jpg"
     (GALLERY/"index.html").write_text(page("Hall of Illusions | Narrative Hallucinations","A curated gallery of original artwork and tested generation prompts.",None,image,content),encoding="utf-8")
 
 def main():
