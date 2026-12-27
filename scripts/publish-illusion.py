@@ -17,6 +17,10 @@ def run(*args):
 
 def metadata(title, desc, slug, image):
     url = BASE + "hall-of-illusions/" + (slug + "/" if slug else "")
+    alt = title + " artwork" if slug else (
+        "Hall of Illusions. Four gold-framed portraits show a jazz singer, a cat with a teacup, "
+        "a woman beside a shattered hourglass, and a masked figure."
+    )
     return f'''<title>{E(title)}</title>
 <meta name="description" content="{E(desc)}">
 <link rel="canonical" href="{E(url)}">
@@ -28,12 +32,12 @@ def metadata(title, desc, slug, image):
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:type" content="image/jpeg">
-<meta property="og:image:alt" content="{E(title)} artwork">
+<meta property="og:image:alt" content="{E(alt)}">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="{E(title)}">
 <meta name="twitter:description" content="{E(desc)}">
 <meta name="twitter:image" content="{E(image)}">
-<meta name="twitter:image:alt" content="{E(title)} artwork">'''
+<meta name="twitter:image:alt" content="{E(alt)}">'''
 
 def page(title, desc, slug, image, content, script=False):
     prefix = "../../" if slug else "../"
@@ -123,7 +127,7 @@ def gallery_index(entries):
         link = "View artwork, replay &amp; prompt →" if e.get("replay") else "View artwork &amp; prompt →"
         tiles.append(f'''<article class="tile"><a href="{E(slug)}/"><img{extra} src="{E(slug)}/artwork.webp" alt="{E(title)} artwork" loading="lazy"><div class="tile-body"><h2>{E(title)}</h2><p class="meta">{E(creator)} · {E(category)}</p><p class="reference-label">{label}</p><span class="open">{link}</span></div></a></article>''')
     content='''<h1>Hall of Illusions</h1><p class="intro">Explore original artwork and tested reference-driven prompts. Use the same creative settings with your own character and optional font reference to create a new scene in Narrative Hallucinations.</p><section class="grid" aria-label="Curated artwork">'''+''.join(tiles)+'''</section>'''
-    image=BASE+"hall-of-illusions/"+entries[0]["slug"]+"/share.jpg"
+    image = BASE + "hall-of-illusions/hall-of-illusions.jpg"
     (GALLERY/"index.html").write_text(page("Hall of Illusions | Narrative Hallucinations","A curated gallery of original artwork and tested generation prompts.",None,image,content),encoding="utf-8")
 
 def main():
