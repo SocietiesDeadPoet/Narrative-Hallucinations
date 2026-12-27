@@ -54,6 +54,51 @@ let ext=fs.readFileSync('convergence.js','utf8').replace(/\}\)\(\);\s*$/, 'globa
 run(ext);
 const api=ctx.test;
 const get=id=>registry.get(id);
+// Run independently with node test-engine.cjs --directions
+async function testDirections(){
+ let file;
+ ctx.URL={createObjectURL:blob=>{file=blob;return 'blob:test'},revokeObjectURL(){}};
+ ctx.setTimeout=fn=>fn();
+ const upload=async data=>{
+  run('reset();render()');
+  ctx.directionFile={name:'settings.txt',text:async()=>data};
+  await run('importSavedPrompt(directionFile)');
+ };
+ for(const comic of [false,true])for(const format of ['Optimized master','Full master','Model-adaptive','Modular','Selection only','JSON configuration']){
+  run('reset();render()');
+  const fields={nhScene:'  Silver "thread" | Panel count: 9\n\nAction intensity: 1%  ',nhIdentity:'Brass  cuff\nKeep red.'};
+  if(comic){
+   Object.assign(api.state().comic,{enabled:true,delivery:'Series',count:3,random:false});
+   Object.assign(fields,{nhComicRecord:'Contact\nWater',nhComicDirection:'Hold\nthen cut',nhComicBeat1:'Touch\nthread',nhComicBeat2:'Wait',nhComicBeat3:'Catch'});
+  }
+  api.state().format=format;run('render()');
+  for(const [id,value] of Object.entries(fields))get(id).oninput({target:{value}});
+  const preview=get('out').value;
+  assert.ok(preview.includes('Silver')&&preview.includes('Brass'),format);
+  file=null;
+  if(get('save').disabled){
+   assert.ok(format==='Full master'&&preview.length>32000);
+   get('nhArchive').click();
+  }else get('save').click();
+  assert.equal(await file.text(),preview);
+  await upload(await file.text());
+  for(const [id,value] of Object.entries(fields))assert.equal(get(id).value,value,format+' '+id);
+  assert.equal(api.state().comic.enabled,comic);
+  if(comic)assert.equal(api.state().comic.count,3);
+  console.log('PASS',comic?'Comic':'Standard',format);
+ }
+ await upload('Action intensity: 35%\nScene direction: "Dawn"\nKeep these details fixed across scenes: Red cuff');
+ assert.equal(get('nhScene').value,'"Dawn"');
+ assert.equal(get('nhIdentity').value,'Red cuff');
+ await upload('Action intensity: 35%');
+ assert.equal(get('nhScene').value,'');
+ assert.equal(get('nhIdentity').value,'');
+ console.log('PASS legacy and absent directions');
+}
+if(process.argv.includes('--directions')){
+ testDirections().catch(e=>{console.error(e);process.exitCode=1});
+ return;
+}
 // Surface wear stays independent from diffusion, styles, composition and sheet mode.
 {
  const saved=api.configuration(),legacy=api.configuration();

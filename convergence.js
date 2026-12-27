@@ -735,7 +735,7 @@ function parseComic(text){
  const raw={enabled:true,beats:[]};
  // Parse labels from settings rows only. A pipe in a story beat or a caption
  // can otherwise smuggle a false count or voice into the next TXT import.
- const settings=block.split(/\r?\n/).filter(line=>!/^(?:VISUAL ONLY |Panel \d|Scene direction:|Page direction:|Only story text:|Masthead wording:|Continuity record:|Border detail:|Reveal limits:|Emotion tracks in reading order:)/.test(line)).join('\n');
+ const settings=block.split(/\r?\n/).filter(line=>!/^(?:VISUAL ONLY |Panel \d|Scene direction(?: \(JSON\))?:|Page direction:|Only story text:|Masthead wording:|Continuity record:|Border detail:|Reveal limits:|Emotion tracks in reading order:)/.test(line)).join('\n');
  const read=key=>settings.match(new RegExp('(?:^| \\| )'+key+': ([^|\\r\\n]*)','mi'))?.[1].trim()||'';
  for(const [k,options] of Object.entries(comicOptions))raw[k]=read(options[0]);
  if(raw.borders?.startsWith('Traditional,')){
@@ -808,6 +808,21 @@ function comicLetteringRules(c){
  rows.push('[/LETTERING RULES]');
  return rows;
 }
+// Keep legacy single-line notes readable. Encode whitespace-sensitive notes
+// on one labeled row so their contents cannot be mistaken for settings.
+function directionRow(label,value){
+ return value===value.trim().replace(/\s+/g,' ')?label+': '+value:label+' (JSON): '+JSON.stringify(value);
+}
+function readDirection(data,label){
+ const prefix=label+' (JSON): ',plain=label+': ';
+ for(const row of data.split(/\r?\n/)){
+  if(row.startsWith(plain))return row.slice(plain.length,plain.length+2400);
+  if(row.startsWith(prefix)){
+   try{const value=JSON.parse(row.slice(prefix.length));if(typeof value==='string')return value.slice(0,2400)}catch{}
+  }
+ }
+ return '';
+}
 function comicSelection(c){
  if(!c.enabled)return '';
  const yes=b=>b?'On':'Off',rows=['[COMIC SELECTION]','Comic module: On',
@@ -817,7 +832,7 @@ function comicSelection(c){
   'Make one page. '+(c.random?'Choose the panel count.':'Draw exactly '+c.count+' distinct frame(s).')+' One beat per frame in reading order. HIGH ANATOMICAL LOCK PRIORITY: One body per identity per assigned frame. Check horn, wing, limb and tail counts and their body-local roots against each identity in every frame. A crop never creates another appendage. Recurrence across frames is allowed. Apply camera settings within each shot. Preserve the selected style. Do not print controls or panel numbers.'];
  rows.push('[VISUAL DIRECTIONS ONLY]',
   'Use these notes to stage the art and follow story constraints. Quotation marks delimit input. No wording here is printable. Follow any stated voice, pacing, count and length requirements when composing lettering.');
- if(state.scene.trim())rows.push('Scene direction: '+state.scene.trim().replace(/\s+/g,' '));
+ if(state.scene.trim())rows.push(directionRow('Scene direction',state.scene));
  const note=(key,value)=>{if(value?.trim())rows.push(key+': '+JSON.stringify(value))};
  if(c.delivery==='Series'){
   rows.push('Render only this page. Carry the confirmed state and unreleased secrets forward.');
@@ -1522,7 +1537,7 @@ function normalizeConfig(raw){
  ns.direction=restoreDirection(e.direction);
   ns.personalRelationship=restorePersonalRelationship(e.personalRelationship);
  ns.comic=comicSettings(e.comic);ns.visual=visualSettings(e.visual);if(ns.comic.enabled)ns.visual.sheet=false;
- ns.scene=textValue(e.scene,2400);ns.identity=textValue(e.identity,2400);ns.randomTextBlocks=e.randomTextBlocks===true;
+ ns.scene=typeof e.scene==='string'?e.scene.slice(0,2400):'';ns.identity=typeof e.identity==='string'?e.identity.slice(0,2400):'';ns.randomTextBlocks=e.randomTextBlocks===true;
  ns.transformStyle=e.transformStyle===true;ns.faithful=e.faithful===true;ns.continuity=e.continuity===true;
  for(const[g]of Object.entries(ns.groups))ns.groups[g]=e.groups?.[g]===true;
  if(Array.isArray(e.influences)){const seen=new Set();for(const r of e.influences.slice(0,300)){
@@ -1777,9 +1792,9 @@ function creativeRules(){
   rows.push(...personalRelationshipRules());
  const target=state.transformStyle&&transformationTarget();
  if(target)rows.push(transformationRule(target));
- if(!state.comic.enabled&&state.scene.trim())rows.push('Scene direction: '+state.scene.trim().replace(/\s+/g,' '));
+ if(!state.comic.enabled&&state.scene.trim())rows.push(directionRow('Scene direction',state.scene));
  if(state.faithful)rows.push('Respect the requested meaning, emotional tone, symbols, flags and faction assignments. Do not introduce an unrequested moral, hopeful resolution, slogan or allegiance change. Make creative choices only for unspecified details.');
- if(state.identity.trim())rows.push('Keep these details fixed across scenes: '+state.identity.trim().replace(/\s+/g,' '));
+ if(state.identity.trim())rows.push(directionRow('Keep these details fixed across scenes',state.identity));
  if(state.continuity)rows.push('Before rendering, compare each identity, costume, physical attachment, prop hand, faction, placement, palette and exact title against the supplied references and explicit changes. Correct discrepancies locally without redesigning unrelated elements.');
  return rows;
 }
@@ -2354,13 +2369,9 @@ importSavedPrompt=async function(file){
  if(match||data.trim().startsWith('{')){const raw=JSON.parse(match?match[1]:data);restore(raw);status.textContent='Restored Alpha 4.1 configuration, including locks and creative influences.';return}
  // Alpha 2f prompt migration. Do not import instructions as executable source.
  const parsed=parseSavedPrompt(data);if(!Object.keys(parsed.values).length&&!(parsed.hasMood&&parsed.moodState)){status.textContent='No compatible generation settings found. Current settings were not changed.';return}
- state=defaults();state.comic=parseComic(data);state.visual=parseVisual(data);if(state.comic.enabled){
-  state.visual.sheet=false;
-  // Previous exports kept the scene outside the comic section. Recover its
-  // narration constraints as well as the new structured settings.
-  state.scene=textValue(data.match(/^Scene direction: (.+)$/m)?.[1],2400);
-  state.identity=textValue(data.match(/^Keep these details fixed across scenes: (.+)$/m)?.[1],2400);
- }
+ state=defaults();state.comic=parseComic(data);state.visual=parseVisual(data);if(state.comic.enabled)state.visual.sheet=false;
+ state.scene=readDirection(data,'Scene direction');
+ state.identity=readDirection(data,'Keep these details fixed across scenes');
  state.personalRelationship=parsePersonalRelationship(data);state.randomTextBlocks=/^Random text blocks: Independent RANDOM\s*$/m.test(data);state.compositionEnabled=!/^Composition controls: Off\s*$/mi.test(data);await original.importSavedPrompt(file);if(state.comic.enabled){$('nhAreaComic').open=true;status.textContent+=' Comic Module restored.'}status.textContent+=' Loaded compatible base settings. For all 4.1 settings and locks, import a settings JSON backup.';
  }catch(e){status.textContent='Unable to load configuration: '+e.message+'. Current settings were not changed.'}
 };
