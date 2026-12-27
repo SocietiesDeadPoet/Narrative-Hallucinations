@@ -1389,7 +1389,23 @@ console.log('PASS: Horror catalog, opt-in UI, export formats, independent scope,
  assert.match(current,/Composition controls: On/);
  assert.ok(current.includes(api.catalog.get('Horror/Slasher Horror').description));
  assert.match(current,/Prompt generated with Narrative Hallucinations/);
+ // Preserve the archived safety wording sentence by sentence in the optimized
+ // rule set. Gallery artwork and its original prompt stay untouched.
+ for(const prefix of ['Privately inventory','UNIVERSAL BODY-LOCAL ANCHOR','BILATERAL ROOT INTEGRITY','MATERIAL- AND MOMENTUM-DRIVEN MOTION','REFERENCE POSE DECOUPLING — ALWAYS','VISIBILITY AND STAGING','Before staging, map support mode','KINEMATIC CHAIN','SHIELDS AND BARRIERS','A shield or other object']){
+  const rule=current.split('\n').find(line=>line.startsWith(prefix));
+  assert.ok(rule,prefix);
+  for(const sentence of rule.split(/(?<=\.) /))assert.ok(archived.includes(sentence),sentence);
+ }
+ assert.ok(current.includes(run('MATERIAL_INTEGRITY')));
+ for(const phrase of ['one continuous path from one root to one tip','Typography influence mode: Random','Typography anti-repetition: On','Type-to-World direction:', '100% is maximum local emphasis, never global precedence','For a genuinely lone character','Target cast center and lettering independently','FINAL INFLUENCE CHECK — Verify each strength'])assert.ok(current.includes(phrase),phrase);
  const normalizeRules=text=>text.replace('[NON-RENDERING METADATA: Made in NH | DamadHattah]','[NON-RENDERING METADATA: Prompt generated with Narrative Hallucinations | App by DamadHattah]').replace(/^((?:NARRATIVE HALLUCINATIONS — |END )?ALPHA )4\.0/gm,'$14.1').replace(anatomyPriority+'\n','').replace(/^Before posing, classify .*\n/m,'').replace('Composition controls: On\n','')
+   // Compare unchanged controls across versions. This legacy preset predates
+   // type seeds, so its generated type cue varies. Check new rules separately.
+   .replace(/^02A — [\s\S]*?(?=^03 — )/m,'')
+   .replace(/^05 — [\s\S]*?(?=^06 — )/m,'')
+   .replace(/^WORLD DESIGN STARTING POINT (.*?\. ).*$/m,'WORLD DESIGN STARTING POINT $1')
+   .replace(/^(?:For each identity, merge all turnaround views|Typography influence mode:|Typography anti-repetition:|Type-to-World direction:|Vary the glyph feature and its interpretation|SCOPE LOCK —|FINAL INFLUENCE CHECK —).*\n/gm,'')
+   .replace(/^(HORROR: .*)$/m,line=>line.replace(/(90|95)% \(very strong within scope\)/g,'$1% (extensive)'))
    .split('\n').map(line=>line.replace(/^(MANDATORY CHARACTER REFERENCE OVERRIDE|Reference contract|Typography content safeguard|ORIGINAL TITLE|REFERENCE POSE DECOUPLING|Respect fictional alignment|RANDOM:|FINAL CAST CHECK).*/, '$1')).join('\n');
  assert.equal(normalizeRules(current),normalizeRules(archived.replace("build fictional pursuit tension through asymmetrical framing, obstructed visibility, ominous silhouettes and environmental evidence of danger",api.catalog.get('Horror/Slasher Horror').description)),'gallery settings must reproduce all unchanged prompt lines');
  const exhibit=fs.readFileSync(directory+'index.html','utf8');
