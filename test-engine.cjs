@@ -287,7 +287,20 @@ const anatomyPriority="ANATOMICAL INTEGRITY — ABSOLUTE PRIORITY\nReference-def
    api.state().language=language;
    for(const model of ['Universal','GPT-Image / ChatGPT','Grok','Gemini','FLUX','Midjourney','Stable Diffusion','Ideogram']){
     api.state().model=model;
-    for(const prompt of [api.output(),api.selectionExport(),api.referenceContract()]){
+    const ordinary=api.output();
+    assert.doesNotMatch(ordinary,/PANEL ANATOMY CHECK/);
+    const comic=api.state().comic;
+    const prior={...comic};
+    Object.assign(comic,{enabled:true,count:3,random:false,reveal:true,limits:'Keep the tail hidden in panel 2.'});
+    const page=api.output();
+    assert.equal(page.split('PANEL ANATOMY CHECK:').length,2);
+    assert.match(page,/recheck only its assigned identities against their original sheets/);
+    assert.match(page,/Keep the tail hidden in panel 2/);
+    assert.ok(page.indexOf('PANEL ANATOMY CHECK:')<page.indexOf('[VISUAL DIRECTIONS ONLY]'));
+    Object.assign(comic,prior);
+    for(const prompt of [ordinary,page,api.selectionExport(),api.referenceContract()]){
+     assert.match(prompt,/one continuous path from one root to one tip/);
+     assert.match(prompt,/Preserve intentional multiple tails and branching/);
      assert.equal(prompt.split(anatomyPriority).length-1,1,'anatomy priority once: '+format+' / '+language+' / '+model);
      assert.ok(prompt.indexOf(anatomyPriority)>prompt.indexOf('Reference contract:'),'priority follows references');
      if(prompt.includes('GENERATION-SPECIFIC SELECTION BLOCK'))assert.ok(prompt.indexOf(anatomyPriority)<prompt.indexOf('GENERATION-SPECIFIC SELECTION BLOCK'),'priority precedes selection');
@@ -297,7 +310,8 @@ const anatomyPriority="ANATOMICAL INTEGRITY — ABSOLUTE PRIORITY\nReference-def
  }
  api.restore(initial);
 }
-console.log('PASS: absolute anatomical priority across 4.0 image exports and reference contracts.');
+console.log('PASS: anatomy and panel reference checks across 80 standard and 80 comic variants.');
+if(process.argv.includes('--anatomy'))return;
 
 // Layout is an instruction to the generator, never a keyword guess or a rewrite of user text.
 {
@@ -543,7 +557,7 @@ assert.equal(win.scrollY,1100,'redraw without a visible control should restore a
 simulateClamp=false;win.scrollY=0;win.scrollX=0;doc.activeElement=doc.body;
 run('vals.patriot="Off";render()');
 assert.match(get('out').value,/ALPHA 4.1/);
-assert.match(get('out').value,/MANDATORY ANATOMICAL INTEGRITY/);
+assert.ok(get('out').value.includes(anatomyPriority));
 assert.ok(api.catalog.size>=200);console.log('catalog entries',api.catalog.size);
 api.state().format='Legacy Alpha 2f';
 assert.equal(api.output(),protocolPrefix+api.materialSelection()+'\n\n'+run('MASTER')+'\n\n'+api.referenceContract().slice(api.referenceContract().indexOf('FINAL CAST CHECK —')));
