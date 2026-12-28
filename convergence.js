@@ -1038,6 +1038,10 @@ function visualRules(){
   for(const item of effects)rules.push(label(item)+': '+evidence(item));
  }
  rules.push('Overall diffusion sets extent only. Show '+extent+'. No collage seams, new lettering, duplicate bodies or detached anatomy. Keep identities, joint and appendage roots, palette, authorized text and panel boundaries intact.');
+ if(f.intensity>=76&&effects.some(x=>x.name==='Particle Dispersion'&&x.influence>=51)){
+  rules.push('Make dispersion legible at thumbnail size. Across the selected extent, show a continuous change from intact surface through visibly perforated edges to separated fragments streaming into depth. Preserve the underlying silhouette and every anatomical attachment. Keep the source and trail distinct from loose scenery.');
+  if(media.some(x=>x.name==='Light and energy'&&x.influence>=76))rules.push('Thread visible light through the opening gaps and carry it along the fragment paths.');
+ }
  rows.push(rules.join(' '));
  return rows;
 }
@@ -1206,6 +1210,7 @@ const ACCESS_LOCKS='Keep each character recognizable. Keep their face, species, 
 // Scope comes from explicit directions. Never infer a layout by searching user text for keywords.
 const TURNAROUND_CHECK=[
  'FINAL CAST CHECK — TURNAROUND SHEETS: One body per identity, including referenced familiars, per assigned scene or panel. Default to one scene. Follow explicit cast changes between panels. Preserve identity, anatomy and attachments across views. Allow only requested incarnations, required reflections and authorized stages. Use fresh poses with fixed mounts and supported grips; changing camera angle alone is not a fresh pose. No clones or echoes.',
+ "For each existing wing pair in view, stage two distinct silhouettes at thumbnail size. Show each leading edge from its own anatomical mount through its first visible span, with a broad area of each wing clear of the other. If the far wing reads as a sliver or disappears, stagger elevation and sweep within joint limits until a gap opens between the outlines. Keep natural asymmetry, reference mounts and explicit framing or concealment. Never add wings.",
  "SEQUENTIAL METAMORPHOSIS — TEMPORAL PROGRESSION (explicit opt-in only): Only an explicit physical transformation sequence permits multiple stages of that identity within one scene. Show ordered, embodied stages in one continuous environment, never visions, portals, reflections, separate panels or reference lineups. Keep stage count, identity, authorized anatomy, materials and contact. Full start-to-finish sequences require 16:9 or 3:1; ask before changing an incompatible ratio. Partial sequences and single intermediate forms allow any ratio. One isolated form stays one body. A reference sheet alone never triggers this exception."
 ].join(' ');
 function imagePrompt(body){
@@ -1313,9 +1318,16 @@ function refreshExportControls(){
  $('save').textContent=json?'Download JSON':'Download artwork TXT';
  $('nhBackup').hidden=json;
 }
+function conceptEvidence(){
+ if(vals.engine!=='Conceptual experiment'||100-vals.balance<76||vals.evidence!=='Direct visible effect')return '';
+ let rule='Make the impossible event the main action. Show its cause and physical consequence together, readable even with the title hidden.';
+ if(vals.operation==='Contradict local and global rules')rule+=' Show the surrounding rule and its local violation in the same view, with a clear boundary between them.';
+ if(vals.domain==='Material properties and state')rule+=' Let the behavior of the material itself demonstrate the contradiction under the same conditions.';
+ return rule+'\n';
+}
 function revisedBlock(){
  const base=hasAnimeTypes()?materialSelection().replace(/^Anime style: .*\n/m,''):materialSelection();
- return base.replace('ALPHA 2f — GENERATION-SPECIFIC SELECTION BLOCK','ALPHA 4.1 — GENERATION-SPECIFIC SELECTION BLOCK').replace(/^Aspect ratio: .*$/m,'Aspect ratio: '+currentRatio()).replace('All remaining variable parameters: RANDOM. Generate directly once essential inputs are present.',()=>expansion()+'\nAll remaining variable parameters: RANDOM. Generate directly once essential inputs are present.')
+ return base.replace('ALPHA 2f — GENERATION-SPECIFIC SELECTION BLOCK','ALPHA 4.1 — GENERATION-SPECIFIC SELECTION BLOCK').replace(/^Aspect ratio: .*$/m,'Aspect ratio: '+currentRatio()).replace('All remaining variable parameters: RANDOM. Generate directly once essential inputs are present.',()=>conceptEvidence()+expansion()+'\nAll remaining variable parameters: RANDOM. Generate directly once essential inputs are present.')
 }
 function compactSelection(){
  return revisedBlock().split('\n').filter(line=>!/^Mandatory anatomical integrity|^Universal body-local anchor|^Reference pose decoupling|^Equipment contact \/ grip integrity|^ALPHA 4.1 — GENERATION-SPECIFIC|^These settings are explicit|^All remaining variable parameters/.test(line)).join('\n')
