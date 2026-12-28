@@ -336,7 +336,7 @@ function reflectionRepair(){
 }
 function materialSelection(){
  let base=original.block(state.scripture.enabled,resolvedTypeDirection());const direction=surfaceDirection();
-  if(!state.compositionEnabled)base=base.split('\n').filter(line=>!/^(Character screen-space anchor X\/Y:|Typography screen-space anchor X\/Y:|Anchor placement mode:|Character-led \/ Typography-led positioning:|Camera azimuth:|Camera inclination:|Camera distance:|Pose \/ activity:)/.test(line)).join('\n').replace(/^Aspect ratio: .*$/m,'Aspect ratio: 16:9');
+  if(!state.compositionEnabled)base=base.split('\n').filter(line=>!/^(App-randomized axes:|Character screen-space anchor X\/Y:|Typography screen-space anchor X\/Y:|Anchor placement mode:|Character-led \/ Typography-led positioning:|Camera azimuth:|Camera inclination:|Camera distance:|Pose \/ activity:)/.test(line)).join('\n').replace(/^Aspect ratio: .*$/m,'Aspect ratio: 16:9');
   base=base.replace('These settings are explicit user overrides. Do not resample them. Resolve other variables independently.',match=>match+'\nComposition controls: '+(state.compositionEnabled?'On':'Off\nAutomatically resolve placement, camera, pose and framing from the scene, without fixed screen anchors or camera values. Use the 16:9 canvas; retain identity, visibility and all anatomy safeguards.'));
  if(comicWords()){
   base=base.split('\n').filter(line=>!/^(Random title form:|Exact display blocks:|Render every supplied nonblank text block)/.test(line)).join('\n')
@@ -640,12 +640,13 @@ function worldPool(){
 }
 function rollVariation(){
  const changed=[];
- if(!state.scene.trim()){
-  if(!locks.setting){
+ if(state.compositionEnabled&&rollPlacement())changed.push('placement');
+ if(!locks.setting){
    state.legacyWorld=false;
    state.worldSeed=variedIndex('world',worldPool(),state.worldSeed);
    changed.push('setting');
   }
+ if(!state.scene.trim()){
   if(state.compositionEnabled&&!locks.pose&&vals.pose==='Independent RANDOM'){
    state.poseSeed=variedIndex('pose',randomPoseCues,state.poseSeed);
    changed.push('pose');
@@ -689,7 +690,11 @@ function eventDirection(){
  return heading+' Choose a specific element already present in this setting. Make its change the central impossibility and show how it affects the story.'+follow+' Explicit scene, continuity, transformation, panel and reveal directions take priority. Preserve anatomy, materials of the referenced cast, and all selected influence levels. Keep this instruction out of the lettering.';
 }
 function worldDirection(){
- if(state.scene.trim())return 'WORLD DESIGN: Follow explicit scene direction; independently resolve geometry, materials, atmosphere and spatial rhythm where unspecified. Do not import layouts from the reference sheet.';
+ if(state.scene.trim()){
+  const pool=worldPool();
+  const cue=pool[(state.worldSeed>>>0)%pool.length];
+  return 'WORLD DESIGN: Scene direction and explicit settings take priority. Only where unspecified, use this app-selected starting point: '+cue+'. If the location is already defined, use only compatible spatial or material details. Discard conflicting cues. Keep the requested action, cast and setting intact. Do not import reference sheet layouts.';
+ }
  const pool=worldPool();
  const seed=state.worldSeed>>>0;
  return 'WORLD DESIGN STARTING POINT (app-randomized within selected setting): '+pool[seed%pool.length]+'. Adapt its construction and materials to the selected era, narrative and styles; preserve its overall spatial grammar unless explicit scene direction requires otherwise. Derive environmental colors from the setting and active palette independently of jewelry and lettering. Derive the event and any generated title from a distinctive local detail. Use the setting for layout. Keep reference ornament local. Honor explicit directions first.';
@@ -1230,10 +1235,10 @@ function imagePrompt(body){
  if(body.endsWith(PROMPT_FOOTER))body=body.slice(0,-PROMPT_FOOTER.length);
  if(state.scripture.enabled)body=scriptureReviewRule(state.scripture)+'\n\n'+body;
  const [cx,cy,tx,ty]=anchorKeys.map(anchorTarget);
- const random=anchorKeys.some(k=>anchorTarget(k)===null);
+ 
  const center=cx===50&&cy===50?' Center the subject directly on the intersection of the horizontal and vertical midlines, with equal space on opposite sides.':'';
  const edge=(tx!==null&&(tx<10||tx>90))||(ty!==null&&(ty<15||ty>85))?' At the typography anchor, move the wording inward only as far as necessary to keep every glyph visible.':'';
- const frame=!state.compositionEnabled?'FRAME CHECK — Compose the scene freely within 16:9; select camera, pose and placements from the narrative, preserving required anatomy, identity, equipment and text visibility.':`FRAME CHECK — If characters are present, place the visible center of the character or cast at X ${anchorLabel('cx')} from the left and Y ${anchorLabel('cy')} from the top of the full canvas.${center} Measure the body independently of equipment, reflections, scenery and text. Keep the typography at its own anchor. Adjust framing before rendering.${edge}${random?' Resolve each Independent RANDOM axis independently once per generation before staging; retain fixed coordinates and avoid default centering.':''}${vals.anchorMode==='Center'?' Both character and typography target X/Y 50% / 50%; preserve readability and identity through layering.':''}`;
+ const frame=!state.compositionEnabled?'FRAME CHECK — Compose the scene freely within 16:9; select camera, pose and placements from the narrative, preserving required anatomy, identity, equipment and text visibility.':`FRAME CHECK — If characters are present, place the visible center of the character or cast at X ${anchorLabel('cx')} from the left and Y ${anchorLabel('cy')} from the top of the full canvas.${center} Measure the body independently of equipment, reflections, scenery and text. Keep the typography at its own anchor. Adjust framing before rendering.${edge}${vals.anchorMode==='Center'?' Both character and typography target X/Y 50% / 50%; preserve readability and identity through layering.':''}`;
  const scopeCheck=isLegacy()?'':'FINAL INFLUENCE CHECK — Verify each strength against visible evidence. Restore weak effects locally through staging, lighting or material response. '+(vals.dystopia==='On'?'Dystopian On requires unmistakable visual evidence of oppression, deprivation, decay or instability, even with hope or bright art. ':'')+(state.scripture.enabled?'Render the entire approved quotation as well as title, reference and translation; reserve sufficient readable space. ':'')+'Do not print this check.\n';
  const comic=state.comic.enabled&&body.includes('[COMIC SELECTION]');
  const compactSingle=state.format==='Optimized master'&&!comic&&!state.visual.sheet&&vals.castScale==='Individual characters'&&vals.patriot==='Off';
@@ -1280,6 +1285,9 @@ function expansion(){
  lines.push('HISTORICAL WARFARE ERA: '+state.era+'; interpretation: '+state.eraMode+'; historical accuracy target: '+state.accuracy+'% ('+(state.accuracy>=85?'very high':state.accuracy>=65?'high':state.accuracy>=40?'moderate':'low')+'). '+(vals.wardrobe==='Off'?'Translate wardrobe, architecture':'Keep the selected Prohibition wardrobe. Translate architecture')+', equipment appearance and faction symbols to the appropriate historical cultures and era, preserving identity-bearing materials and anatomical roots. Do not insert modern flags into an older era unless explicitly requested. Authorize distinct fictional era-appropriate participants where needed; no real-world hostility inferred from homelands. Depict fictional narrative scenes, not operational instructions.');
  }
  lines.push(worldDirection());
+ if(state.compositionEnabled&&!state.comic.enabled&&!state.visual.sheet&&(randomAxis('cx')||randomAxis('cy'))&&castLayouts[vals.castLayout]){
+  lines.push('Ensemble arrangement: '+castLayouts[vals.castLayout]+'. Only for multiple distinct characters already present. Keep the combined cast at its assigned anchor. Explicit staging, contact and anatomy take priority. Never add characters.');
+ }
  const variation=cueDirections();if(variation)lines.push(variation);
  const eventCue=eventDirection();if(eventCue)lines.push(eventCue);
  const poseCue=poseDirection();if(poseCue)lines.push(poseCue);
@@ -1545,6 +1553,12 @@ function normalizeConfig(raw){
  // Older saved setups delegated this choice to the generator. Keep their output stable.
  if(!Object.hasOwn(raw.values,'surrealEvent'))nv.surrealEvent='Generator choice';
  nv.anchorMode=choice(raw.values.anchorMode,['Manual','Random','Center'],'Manual');
+ if(nv.anchorMode==='Random'){
+  const points=raw.values.manualPoints;
+  if(points&&anchorKeys.every(k=>Number.isInteger(points[k])&&points[k]>=0&&points[k]<=100))
+   nv.manualPoints=Object.fromEntries(anchorKeys.map(k=>[k,points[k]]));
+  if(Number.isInteger(raw.values.castLayout)&&castLayouts[raw.values.castLayout])nv.castLayout=raw.values.castLayout;
+ }
  const ns=defaults(),e=raw.expansion||{};
   ns.compositionEnabled=e.compositionEnabled!==false;
  ns.randomEvent=choice(e.randomEvent,eventNames,ns.randomEvent);
@@ -1587,7 +1601,7 @@ function normalizeConfig(raw){
  return {nv,nl,ns,moods};
 }
 function restore(raw){
- const {nv,nl,ns,moods}=normalizeConfig(raw);vals=nv;locks=nl;state=ns;loadMoods(moods);render();
+ const {nv,nl,ns,moods}=normalizeConfig(raw);vals=nv;locks=nl;state=ns;if(nv.anchorMode==='Random'&&!nv.manualPoints&&nv.castLayout===undefined)setPlacement('Random');loadMoods(moods);render();
 }
 function download(name,data,type='text/plain'){const url=URL.createObjectURL(new Blob([data],{type})),a=el('a',{href:url,download:name});a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 function configStatus(message){const n=$('nhConfigStatus');if(n)n.textContent=message}
@@ -2414,6 +2428,7 @@ $('all').onclick=()=>{
  if(d.paintOn)rollDirection('paint');
  if(d.drama)rollDrama();
   if(state.personalRelationship.enabled)for(const key of personalRelationshipKeys)rollPersonalRelationship(key);
+ if(state.compositionEnabled)rollPlacement();
  for(const d of defs){
   const k=d[0];
   if(anchorKey(k)&&vals.anchorMode==='Manual'&&Math.random()>=.5)continue;
