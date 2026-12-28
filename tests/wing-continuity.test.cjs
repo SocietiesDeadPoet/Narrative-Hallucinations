@@ -19,8 +19,8 @@ const engine = new Function('document','window',[
   'return '+app.slice(start,end),
   'render=()=>{};',
   'return {restore,configuration,output,selectionExport,referenceContract,formats,models,by,',
-  '  get state(){return state},get vals(){return vals},',
-  '  policy:WING_PLACEMENT, rewrites:OPTIMIZED_REWRITES, master:MASTER,sourceFingerprint};})();'
+  '  worldPool, get state(){return state},get vals(){return vals},',
+  '  rewrites:OPTIMIZED_REWRITES, master:MASTER,sourceFingerprint};})();'
 ].join('\n'))({...stub,getElementById:()=>stub},stub);
 
 const hall = JSON.parse(read('hall-of-illusions/unleash-the-chaos/settings.json'));
@@ -29,6 +29,7 @@ function reset() {
   return engine.state;
 }
 const forbidden = [
+  /hide part or all of a wing|where the pose permits|omit that fragment|apply diffusion only to eligible visible wing surfaces/i,
   /fit the entire wingspan|frame both wings from base to tip|background space beyond the outermost tips/i,
   /both leading edges|broad connected area of each wing|stage the far wing first/i,
   /both read at thumbnail size|two distinct silhouettes at thumbnail size|clear the obstruction or restage/i,
@@ -37,13 +38,21 @@ const forbidden = [
 ];
 function verify(text) {
   assert.equal(text.split('WING PLACEMENT —').length-1,1);
-  assert.ok(text.includes(engine.policy));
+  assert.equal(text.split('WING CONTINUITY —').length-1,1);
+  assert.match(text,/zero, single, paired or multiple/);
+  assert.match(text,/shared or multipoint hardware/);
+  assert.match(text,/own anatomical side/);
+  assert.match(text,/each expected wing.*back to its own mount/);
+  assert.match(text,/every visible segment.*exactly one expected wing/);
+  assert.match(text,/distinct connected portion of each wing/);
+  assert.match(text,/Only a user-required crop, concealment or reveal limit may hide a whole wing/);
+  assert.match(text,/Restage before rendering if a wing is missing, disconnected, merged/);
+  assert.ok(text.indexOf('WING PLACEMENT —')<text.indexOf('WING CONTINUITY —'));
   for (const pattern of forbidden) assert.ok(!pattern.test(text),String(pattern));
   assert.ok(!text.includes('[object Object]'));
 }
 
-test('preserve the reviewed ownership and occlusion rule verbatim',()=>{
-  assert.equal(engine.policy, "WING PLACEMENT — For each identity in each panel or stage, preserve the reference or authorized design: exact count (zero, single, paired or multiple), asymmetry, mount type, material and function, including wing forelimbs. Before projection trace each wing once from its own body-local mount through its joints and branches to its original tips. Respect shared or multipoint hardware where designed. Keep bilateral roots on their correct anatomical sides. Follow the torso and selected articulation, including folded or matched poses. Project that same anatomy through the scene. A nearer character, body part or crop may hide part or all of a wing. Preserve depth order. A reappearing segment must align with the hidden path in position, angle, thickness and material. If it cannot connect, omit that fragment. Keep both wings readable where the pose permits. Never move a root, open a folded wing, attach a wing to a foreground figure or invent a second outline, joint, membrane or tip to improve visibility. Correct ownership and continuity take priority over exposure.");
+test('reference export checks both missing wings and unowned segments, retaining master safeguards',()=>{
   reset();
   verify(engine.referenceContract());
   for(const id of ['02A','08']){
@@ -58,8 +67,8 @@ test('portrait Hall preset, diffusion, multiple identities and original text sur
   verify(before);
   assert.ok(before.includes(hall.expansion.scene));
   assert.ok(before.includes('Dematerialization'));
-  assert.ok(before.includes('Apply diffusion only to eligible visible wing surfaces.'));
-  assert.ok(before.includes('Never count visible fragments as separate wings.'));
+  assert.match(before,/Preserve a connected structural path on each wing/);
+  assert.match(before,/Trails and fragments cannot replace/);
   assert.ok(before.includes('BILATERAL ROOT INTEGRITY'));
   engine.restore(JSON.parse(JSON.stringify(engine.configuration())));
   assert.equal(engine.output(),before);
@@ -103,6 +112,55 @@ test('no wing count or framing is inferred from a user direction',()=>{
     const text=engine.output();
     verify(text);
     assert.ok(text.includes(scene));
-    assert.ok(!text.includes('Apply diffusion only to eligible visible wing surfaces.'));
+    assert.ok(!text.includes('Preserve a connected structural path on each wing'));
+  }
+});
+
+test('staggered portrait protects both owners without changing random axes, depth order or exact text',()=>{
+  const state=reset();
+  const location='a materials sorting area organized in horizontal bays';
+  state.worldSeed=engine.worldPool().indexOf(location);
+  assert.ok(state.worldSeed>=0);
+  Object.assign(engine.vals,{cx:58,cy:54,tx:82,ty:59,azimuth:35,inclination:-10,distance:50,
+    textmode:'EXACT',exact:['Hold the line'],anchorMode:'Random'});
+  for(const castLayout of [0,1,2,3]){
+    engine.vals.castLayout=castLayout;
+    const config=engine.configuration();
+    for(const text of [engine.output(),engine.selectionExport()]){
+      verify(text);
+      assert.ok(text.includes(location));
+      assert.match(text,/Ensemble arrangement:/);
+      if(castLayout===3)assert.match(text,/first distinct character farther from the camera/);
+      assert.equal(text.includes('offset overlapping torsos'),castLayout>=2);
+      assert.match(text,/Character screen-space anchor X\/Y: 58% \/ 54%/);
+      assert.match(text,/Typography screen-space anchor X\/Y: 82% \/ 59%/);
+      assert.match(text,/Visual diffusion: 95%.*Dematerialization 100%/);
+      assert.match(text,/Hold the line/);
+      assert.doesNotMatch(text,/Sakurawister|Carnivex|four wings|two dragons/i);
+      assert.ok(Array.from(text).length<=32000);
+    }
+    assert.deepEqual(engine.configuration(),config);
+  }
+  state.comic.enabled=true;
+  state.comic.reveal=true;
+  assert.doesNotMatch(engine.output(),/offset overlapping torsos/);
+  assert.match(engine.output(),/explicit visibility exceptions/);
+});
+
+test('protection follows active effects and articulation without forcing a pose',()=>{
+  const {visual}=reset();
+  for(const effect of ['Dematerialization','Particle Dispersion','Seamless transition']){
+    visual.stacks.effect[0].name=effect;
+    for(const intensity of [0,50,95,100]){
+      visual.intensity=intensity;
+      for(const articulation of ['Compact / folded','Independent RANDOM','Broadly extended']){
+        engine.vals.articulation=articulation;
+        const text=engine.output();
+        verify(text);
+        assert.equal(text.includes('Preserve a connected structural path on each wing'),intensity>0);
+        assert.equal(text.includes('Use the folded edge'),articulation==='Compact / folded');
+        assert.equal(text.includes('Keep the load-bearing structure'),intensity>0 && effect!=='Seamless transition');
+      }
+    }
   }
 });

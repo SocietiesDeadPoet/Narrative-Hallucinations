@@ -1059,7 +1059,10 @@ function visualRules(){
   for(const item of effects)rules.push(label(item)+': '+evidence(item));
  }
  rules.push('Overall diffusion sets extent only. Show '+extent+'. No collage seams, new lettering, duplicate bodies or detached anatomy. Keep identities, joint and appendage roots, palette, authorized text and panel boundaries intact.');
- rules.push('Apply diffusion only to eligible visible wing surfaces. Respect occlusion. Trails and fragments never form another wing or extend through a nearer body.');
+ rules.push('Preserve a connected structural path on each wing through the effect. Trails and fragments cannot replace a wing, bridge two bodies or pass through a nearer surface.');
+ if(effects.some(x=>x.name==='Dematerialization'||x.name==='Particle Dispersion')){
+  rules.push('Keep the load-bearing structure of each visible wing legible in its original material. Carry the selected breakup across the surrounding surface out to the tips.');
+ }
  if(f.intensity>=76&&effects.some(x=>x.name==='Particle Dispersion'&&x.influence>=51)){
   rules.push('Make dispersion legible at thumbnail size. Across the selected extent, show a continuous change from intact surface through visibly perforated edges to separated fragments streaming into depth. Preserve the underlying silhouette and every anatomical attachment. Keep the source and trail distinct from loose scenery.');
   if(media.some(x=>x.name==='Light and energy'&&x.influence>=76))rules.push('Thread visible light through the opening gaps and carry it along the fragment paths.');
@@ -1230,16 +1233,21 @@ function influenceLine(r){
 const CORE_LOCKS='Preserve each intended character: identity, face, gender presentation, species, intrinsic anatomy and materials, proportions, limb and appendage counts, laterality, and distinguishing equipment. Repeated reference views are the same identity. Ignore reference filename, sheet layout and pose; generate a new suitable pose. Fix anatomical and mechanical attachment roots in body-local space. Each paired structure has its own left/right root; scapular structures attach at their actual shoulder-blade mounts, not the neck or same side. Body posture and parent motion determine attachment orientation; rigid mounts stay rigid, joints and flexible structures articulate within their limits. Wings, tails, limbs, prostheses and carried equipment remain attached and anatomically supported; retain visibility through camera/framing, never duplicated or relocated anatomy. Establish functional grips, support points, hand anatomy, wrist alignment and front/back orientation before composing; hands stay behind a held shield at its rear contact, never through the face. Keep projected items attached to their source without inventing hardware. Preserve natural occlusion and coherent contact. New art influences never override identity, anatomical roots, equipment integrity, explicit exact wording or strict noir color restrictions.';
 const ACCESS_LOCKS='Keep each character recognizable. Keep their face, species, gender presentation, body materials, proportions, limbs and equipment. Make a new pose, not a copy of the reference pose. Fix the roots and count of every body part. Left and right paired structures stay on their own sides; shoulder-mounted appendages follow their real shoulder-blade attachments. Let posture and movement guide attached parts. Rigid mounts stay fixed; flexible or jointed parts move naturally. Show important anatomy by adjusting framing, not by adding, moving or duplicating body parts. Keep all grips, wrists, hands and equipment supports physically correct. A shield hand stays behind the shield, never through it. Projected equipment stays linked to its source. Preserve exact text and strict noir color rules. No style may change these rules.';
 // Single wing policy across all exports. Check changes with node --test tests/wing-continuity.test.cjs.
-const WING_PLACEMENT=[
- 'WING PLACEMENT — For each identity in each panel or stage, preserve the reference or authorized design: exact count (zero, single, paired or multiple), asymmetry, mount type, material and function, including wing forelimbs.',
- 'Before projection trace each wing once from its own body-local mount through its joints and branches to its original tips. Respect shared or multipoint hardware where designed. Keep bilateral roots on their correct anatomical sides. Follow the torso and selected articulation, including folded or matched poses.',
- 'Project that same anatomy through the scene. A nearer character, body part or crop may hide part or all of a wing. Preserve depth order. A reappearing segment must align with the hidden path in position, angle, thickness and material. If it cannot connect, omit that fragment.',
- 'Keep both wings readable where the pose permits. Never move a root, open a folded wing, attach a wing to a foreground figure or invent a second outline, joint, membrane or tip to improve visibility. Correct ownership and continuity take priority over exposure.'
-].join(' ');
+function wingPlacement(){
+ // Only the renderer sees reference images. Never infer count or side from text, cast size or screen position.
+ const posture=vals.articulation==='Compact / folded'
+  ? 'Use the folded edge or folded framework to distinguish each wing without opening it.'
+  : 'Retain the selected articulation, including matched poses. A folded edge can identify a folded wing.';
+ return [
+  'WING PLACEMENT — Before posing, privately count and list the wings per identity in each panel or stage from the reference or authorized design (zero, single, paired or multiple). Record each mount, side, joint chain, branches, tips, material and function. Preserve asymmetry, wing forelimbs and shared or multipoint hardware.',
+  'Trace each wing from its parent mount on its own anatomical side through its joints to its tips before layering bodies. Keep a distinct connected portion of each wing in frame, aligned with its root.',posture,
+  'Across partial occlusion preserve depth, angle, thickness and material. Only a user-required crop, concealment or reveal limit may hide a whole wing. Never relocate a root, borrow a limb, duplicate an outline or add a joint to expose it.'
+ ].join(' ');
+}
 // Scope comes from explicit directions. Never infer a layout by searching user text for keywords.
 const TURNAROUND_CHECK=[
  'FINAL CAST CHECK — TURNAROUND SHEETS: One body per identity, including referenced familiars, per assigned scene or panel. Default to one scene. Follow explicit cast changes between panels. Preserve identity, anatomy and attachments across views. Allow only requested incarnations, required reflections and authorized stages. Use fresh poses with fixed mounts and supported grips; changing camera angle alone is not a fresh pose. No clones or echoes.',
- "After effects, verify each visible wing segment belongs to exactly one continuous wing on the correct body. Reconcile each whole wing with its original attachments. Never count visible fragments as separate wings. Preserve natural occlusion.",
+ "WING CONTINUITY — After effects, reconcile the count per owner. Trace each expected wing back to its own mount through overlaps. Match every visible segment to exactly one expected wing of that identity. Restage before rendering if a wing is missing, disconnected, merged or appears attached to another body. Respect explicit concealment.",
  "SEQUENTIAL METAMORPHOSIS — TEMPORAL PROGRESSION (explicit opt-in only): Only an explicit physical transformation sequence permits multiple stages of that identity within one scene. Show ordered, embodied stages in one continuous environment, never visions, portals, reflections, separate panels or reference lineups. Keep stage count, identity, authorized anatomy, materials and contact. Full start-to-finish sequences require 16:9 or 3:1; ask before changing an incompatible ratio. Partial sequences and single intermediate forms allow any ratio. One isolated form stays one body. A reference sheet alone never triggers this exception."
 ].join(' ');
 function imagePrompt(body){
@@ -1266,7 +1274,7 @@ function referenceContract(standalone=true){
   lines[1]='Reference contract: Count distinct identities before staging. All views, expressions and detail crops of one identity describe one body. Never reproduce sheet layouts, extra views or labels. Use content and assigned roles, never filenames. Characters supply identity, not pose or setting. Glyphs supply design, not cast or wording. Original characters need no sheet.';
  }
  lines.push('For each identity, merge all turnaround views and detail crops into one body plan. Match the reference tail count, including zero. For a single unbranched tail, trace one continuous path from one root to one tip. Preserve intentional multiple tails and branching exactly as shown. A hidden segment, reflection or motion trail never adds a tail.');
- lines.push(WING_PLACEMENT);
+ lines.push(wingPlacement());
  if(standalone)lines.push(...[surfaceDirection(),MATERIAL_INTEGRITY].filter(Boolean));
  if(state.reference===referenceModes[1])lines.push('If an intended existing identity is unknown, ask for its reference before generation.');
  if(state.reference===referenceModes[2])lines.push('Create distinct original characters fit for the chosen narrative where no sheets exist; do not ask for missing character sheets. Preserve supplied identities if present.');
@@ -1292,7 +1300,11 @@ function expansion(){
  }
  if(vals.dystopia!=='On'||!vals.dystopiaStrength)lines.push(worldDirection());
  if(state.compositionEnabled&&!state.comic.enabled&&!state.visual.sheet&&(randomAxis('cx')||randomAxis('cy'))&&castLayouts[vals.castLayout]){
-  lines.push('Ensemble arrangement: '+castLayouts[vals.castLayout]+'. Only for multiple distinct characters already present. Keep the combined cast at its assigned anchor. Explicit staging, contact and anatomy take priority. Never add characters.');
+  // Depth layouts can project a rear wing onto the front character's shoulder.
+  const separation=vals.castLayout===2||vals.castLayout===3
+   ? ' For winged casts, offset overlapping torsos within the group just enough to keep each wing traceable to its owner. Keep depth order and avoid aligning a rear wing with a nearer shoulder.'
+   : '';
+  lines.push('Ensemble arrangement: '+castLayouts[vals.castLayout]+'. Only for multiple distinct characters already present. Keep the combined cast at its assigned anchor.'+separation+' Explicit staging, contact and anatomy take priority. Never add characters.');
  }
  const variation=cueDirections();if(variation)lines.push(variation);
  const eventCue=eventDirection();if(eventCue)lines.push(eventCue);
@@ -1366,7 +1378,7 @@ function compactSelection(){
  return revisedBlock().split('\n').filter(line=>!/^Mandatory anatomical integrity|^Universal body-local anchor|^Reference pose decoupling|^Equipment contact \/ grip integrity|^ALPHA 4.1 — GENERATION-SPECIFIC|^These settings are explicit|^All remaining variable parameters/.test(line)).join('\n')
 }
 function selectionExport(){
- return imagePrompt(isLegacy()?CHARACTER_REFERENCE_OVERRIDE+'\n'+WING_PLACEMENT+'\n\n'+materialSelection():referenceContract(false)+'\n\n'+revisedBlock());
+ return imagePrompt(isLegacy()?CHARACTER_REFERENCE_OVERRIDE+'\n'+wingPlacement()+'\n\n'+materialSelection():referenceContract(false)+'\n\n'+revisedBlock());
 }
 
 // Optimized master is a configuration-specific compiler, not a replacement for MASTER.
@@ -1493,7 +1505,7 @@ function output(){
 }
 function masterForExport(){let master=modernWorldSection(MASTER).replace(CHARACTER_REFERENCE_OVERRIDE+'\n\n','').replace(/^2\.0 ALPHA 2f — NARRATIVE HALLUCINATIONS/,'NARRATIVE HALLUCINATIONS — 4.1 CANONICAL RULES').replace(/END ALPHA 2f$/,'END ALPHA 4.1');if(!state.compositionEnabled)master=master.replace(/05 — PLACEMENT FIRST \/ CAMERA \/ CHARACTER BEHAVIOR[\s\S]*?(?=\n06 —)/,'05 — AUTOMATIC COMPOSITION / CAMERA / CHARACTER BEHAVIOR\nSelect camera, placement, pose, scale and gaze from the narrative within a 16:9 canvas. Preserve readable typography, anatomical integrity, visibility, identity and equipment contact. No forced framing or anchors.\n\n');return hasAnimeTypes()?master.replace(/^ANIME STYLE: .*$/m,'ANIME STYLE: Use only the selected anime/comic type blend at its relative weights within overall Anime influence. Do not add a separate fallback or random anime style.'):master}
  function compilePrompt(){
- if(isLegacy())return WING_PLACEMENT+'\n\n'+materialSelection()+'\n\n'+MASTER;
+ if(isLegacy())return wingPlacement()+'\n\n'+materialSelection()+'\n\n'+MASTER;
  const locksText=state.language==='Accessible'?ACCESS_LOCKS:CORE_LOCKS;
  const contract=referenceContract(false);
  const selection=revisedBlock();
