@@ -1227,8 +1227,8 @@ function influenceLine(r){
  const description=r.id===SLASHER_ID&&r.ocSlasher?OC_SLASHER_RULE:r.description;
  return r.name+' '+r.value+'% ('+safeWeight(r.value)+'): '+description
 }
-const CORE_LOCKS='Preserve each intended character: identity, face, gender presentation, species, intrinsic anatomy and materials, proportions, limb and appendage counts, laterality, and distinguishing equipment. Repeated reference views are the same identity. Ignore reference filename, sheet layout and pose; generate a new suitable pose. Fix anatomical and mechanical attachment roots in body-local space. Each paired structure has its own left/right root; scapular structures attach at their actual shoulder-blade mounts, not the neck or same side. Body posture and parent motion determine attachment orientation; rigid mounts stay rigid, joints and flexible structures articulate within their limits. Wings, tails, limbs, prostheses and carried equipment remain attached and anatomically supported; retain visibility through camera/framing, never duplicated or relocated anatomy. Establish functional grips, support points, hand anatomy, wrist alignment and front/back orientation before composing; hands stay behind a held shield at its rear contact, never through the face. Keep projected items attached to their source without inventing hardware. Preserve natural occlusion and coherent contact. New art influences never override identity, anatomical roots, equipment integrity, explicit exact wording or strict noir color restrictions.';
-const ACCESS_LOCKS='Keep each character recognizable. Keep their face, species, gender presentation, body materials, proportions, limbs and equipment. Make a new pose, not a copy of the reference pose. Fix the roots and count of every body part. Left and right paired structures stay on their own sides; shoulder-mounted appendages follow their real shoulder-blade attachments. Let posture and movement guide attached parts. Rigid mounts stay fixed; flexible or jointed parts move naturally. Show important anatomy by adjusting framing, not by adding, moving or duplicating body parts. Keep all grips, wrists, hands and equipment supports physically correct. A shield hand stays behind the shield, never through it. Projected equipment stays linked to its source. Preserve exact text and strict noir color rules. No style may change these rules.';
+const CORE_LOCKS='Preserve each intended character: identity, face, gender presentation, species, intrinsic anatomy and materials, proportions, limb and appendage counts, laterality, and distinguishing equipment. Repeated reference views are the same identity. Ignore reference filename, sheet layout and pose; generate a new suitable pose. Fix anatomical and mechanical attachment roots in body-local space. Each paired structure has its own left/right root; scapular structures attach at their actual shoulder-blade mounts, not the neck or same side. Body posture and parent motion determine attachment orientation; rigid mounts stay rigid, joints and flexible structures articulate within their limits. Wings, tails, limbs, prostheses and carried equipment remain attached and anatomically supported; allow natural occlusion without duplicating or relocating anatomy. Establish functional grips, support points, hand anatomy, wrist alignment and front/back orientation before composing; hands stay behind a held shield at its rear contact, never through the face. Keep projected items attached to their source without inventing hardware. Preserve natural occlusion and coherent contact. New art influences never override identity, anatomical roots, equipment integrity, explicit exact wording or strict noir color restrictions.';
+const ACCESS_LOCKS='Keep each character recognizable. Keep their face, species, gender presentation, body materials, proportions, limbs and equipment. Make a new pose, not a copy of the reference pose. Fix the roots and count of every body part. Left and right paired structures stay on their own sides; shoulder-mounted appendages follow their real shoulder-blade attachments. Let posture and movement guide attached parts. Rigid mounts stay fixed; flexible or jointed parts move naturally. Allow natural overlap without adding, moving or duplicating body parts. Keep all grips, wrists, hands and equipment supports physically correct. A shield hand stays behind the shield, never through it. Projected equipment stays linked to its source. Preserve exact text and strict noir color rules. No style may change these rules.';
 // Single wing policy across all exports. Check changes with node --test tests/wing-continuity.test.cjs.
 const WING_PLACEMENT=[
  'WING PLACEMENT — For each identity in each panel or stage, preserve the reference or authorized design: exact count (zero, single, paired or multiple), asymmetry, mount type, material and function, including wing forelimbs.',
@@ -1239,6 +1239,7 @@ const WING_PLACEMENT=[
 // Scope comes from explicit directions. Never infer a layout by searching user text for keywords.
 const TURNAROUND_CHECK=[
  'FINAL CAST CHECK — TURNAROUND SHEETS: One body per identity, including referenced familiars, per assigned scene or panel. Default to one scene. Follow explicit cast changes between panels. Preserve identity, anatomy and attachments across views. Allow only requested incarnations, required reflections and authorized stages. Use fresh poses with fixed mounts and supported grips; changing camera angle alone is not a fresh pose. No clones or echoes.',
+ "If crowding would distort anatomy, reposition whole characters in depth or adjust unlocked framing first. Respect fixed anchors, contacts and crops. Allow natural overlap. Trace each hand from wrist through palm to its own digits. Preserve reference count and joints through occlusion. No fused fingers or stray tips.",
  "After effects, verify each visible wing segment belongs to exactly one continuous wing on the correct body. Reconcile each whole wing with its original attachments. Never count visible fragments as separate wings. Preserve natural occlusion.",
  "SEQUENTIAL METAMORPHOSIS — TEMPORAL PROGRESSION (explicit opt-in only): Only an explicit physical transformation sequence permits multiple stages of that identity within one scene. Show ordered, embodied stages in one continuous environment, never visions, portals, reflections, separate panels or reference lineups. Keep stage count, identity, authorized anatomy, materials and contact. Full start-to-finish sequences require 16:9 or 3:1; ask before changing an incompatible ratio. Partial sequences and single intermediate forms allow any ratio. One isolated form stays one body. A reference sheet alone never triggers this exception."
 ].join(' ');
@@ -1379,7 +1380,7 @@ const OPTIMIZED_REWRITES={
   },
   "02B": {
     "source": "4470:e625a527",
-    "text": "02B — MANDATORY EQUIPMENT CONTACT / GRIP INTEGRITY LOCK\nBefore staging, map support mode (handheld/ two-handed/ limb-mounted/ body-mounted/ suspended/ independently floating/ magically projected), actual parent, body-local side, handedness, functional grip/strap/socket/emission point, relative orientation and contact surfaces. Use reference support first; if hidden, choose simplest physically/magically coherent reference-compatible support. Only explicitly independent items may float freely; never invent physical hardware on explicitly immaterial projections.\nKINEMATIC CHAIN: Solve torso, shoulder/root, upper limb, elbow, forearm, wrist and digits continuously together with object's relative contact frame before camera, typography or world effects; gear inherits supporting limb translation and rotation. Keep anatomical digits, palm placement, wrist angle, grip axis, contact and force coherent. No floating, intersecting, reversed, duplicate, fused or dislocated hands/items, hands merely near objects, extra hands, or incompatible simultaneous actions from occupied hands. Two-handed items need two valid distinct contacts.\nSHIELDS AND BARRIERS: Determine actual center-grip, forearm strap, arm projection or explicitly independent support. A held shield's outward/distal protective face stays in front of the supporting hand/forearm; grasp/brace stays on its rear face, following wrist and forearm. The center follows the grip/mount/emission origin. Preserve its rim, size, emblem and front/back orientation; no fist through face, unsupported rim grip, reversed shield or detached shield to expose hand. A translucent energy shield shows correct depth with hand behind the luminous plane and coherent local energy emission, never penetration. Projected barriers remain in front of the mapped source as the limb moves unless reference explicitly makes them independent. A lowered, edge-on or extended shield still follows its valid contact frame.\nA shield or other object may naturally hide the grip; show enough rear-side wrist/forearm continuity, overlap or source emission to explain it, not a hand through the face. If action, articulation, camera or positioning conflicts, restage limb and item together then minimally adjust framing/action."
+    "text": "02B — MANDATORY EQUIPMENT CONTACT / GRIP INTEGRITY LOCK\nBefore staging, map support mode (handheld/ two-handed/ limb-mounted/ body-mounted/ suspended/ independently floating/ magically projected), actual parent, body-local side, handedness, functional grip/strap/socket/emission point, relative orientation and contact surfaces. Use reference support first; if hidden, choose simplest physically/magically coherent reference-compatible support. Only explicitly independent items may float freely; never invent physical hardware on explicitly immaterial projections.\nKINEMATIC CHAIN: Solve torso, shoulder/root, upper limb, elbow, forearm, wrist and digits continuously together with object's relative contact frame before camera, typography or world effects; gear inherits supporting limb translation and rotation. Keep anatomical digits, palm placement, wrist angle, grip axis, contact and force coherent. No floating, intersecting, reversed, duplicate, fused or dislocated hands/items, hands merely near objects, extra hands, or incompatible simultaneous actions from occupied hands. Two-handed items need two valid distinct contacts.\nSHIELDS AND BARRIERS: Determine actual center-grip, forearm strap, arm projection or explicitly independent support. A held shield's outward/distal protective face stays in front of the supporting hand/forearm; grasp/brace stays on its rear face, following wrist and forearm. The center follows the grip/mount/emission origin. Preserve its rim, size, emblem and front/back orientation; no fist through face, unsupported rim grip, reversed shield or detached shield to expose hand. A translucent energy shield shows correct depth with hand behind the luminous plane and coherent local energy emission, never penetration. Projected barriers remain in front of the mapped source as the limb moves unless reference explicitly makes them independent. A lowered, edge-on or extended shield still follows its valid contact frame.\nCONTACT AND OCCLUSION CHECK: Trace item through support to body; verify side, grip/emission, front/back layering, joint angles, visible digit count, orientation, force and assembled silhouette. A shield or other object may naturally hide the grip; show enough rear-side wrist/forearm continuity, overlap or source emission to explain it, not a hand through the face. If action, articulation, camera or positioning conflicts, restage limb and item together then minimally adjust framing/action. Never break grip, change handedness or relocate support to make it visible. Surrealism, randomization, pose decoupling and style are subordinate. No printed maps or checks."
   },
   '00':{source:'934:73e9c740',text:'00 — EXECUTION\nGenerate one unified original cinematic typographic artwork directly. Ask only for missing essential inputs. Only an unknown existing identity needs a character reference. A font specimen is optional. Return only the image, without a preamble, labels, annotations, settings or analysis.'},
   '01':{source:'1221:2db9f3f2',text:'01 — CREATIVE CONTROLS\nTreat every explicit setting as fixed. Resolve unspecified controls independently, using random sampling when available, otherwise deliberate variation. Never derive unspecified choices from sheet poses, filenames, layout or earlier images unless requested. Percentages give creative emphasis. Maintain unmistakable surrealism even when restrained.'},
@@ -1448,7 +1449,14 @@ function optimizedSelection(selection=revisedBlock()){
  // Match only known generated lines. Keep changed rules and user text intact.
  return selection.split('\n').filter(line=>!DUPLICATE_LOCK_ROWS.has(sourceFingerprint(line))).join('\n');
 }
-function optimizedRules(source=MASTER,values=vals){
+// Only for oversized exports. Keep the original source checks and never shorten
+// selections, user text, anatomy, contact, effects or reference contracts here.
+const briefRules={
+ '00':'00 — EXECUTION\nReturn one original cinematic typographic image only. Ask only for missing essentials, including unknown existing identities. Font samples optional.',
+ '01':'01 — CREATIVE CONTROLS\nHonor explicit controls. Vary unspecified choices independently of reference poses, layout, filenames and earlier art. Scale emphasis by percentage. Keep surrealism perceptible.',
+ '08':'08 — VISUAL QUALITY AND FINAL CHECK\nUse expressive light, depth and precise detail. Verify identity, anatomy, contacts, materials, styles, camera, placement and legibility. No watermarks or reference panels.'
+};
+function optimizedRules(source=MASTER,values=vals,brief=false){
  const end=/\nEND ALPHA 2f\s*$/;
  if(!end.test(source))return null;
  const pieces=source.replace(end,'').split(/\n(?=\d{2}[A-Z]? — )/);
@@ -1461,15 +1469,24 @@ function optimizedRules(source=MASTER,values=vals){
   const section=raw.trim(),id=ids[i],fingerprint=sourceFingerprint(section);
   if(id==='05'&&!state.compositionEnabled)return '05 — AUTOMATIC COMPOSITION / CAMERA / CHARACTER BEHAVIOR\nSelect camera, placement, pose, scale and gaze from the narrative within a 16:9 canvas. Preserve readable typography, anatomical integrity, visibility, identity and equipment contact. No forced framing or anchors.';
    const rewrite=OPTIMIZED_REWRITES[id];
-  if(rewrite)return fingerprint===rewrite.source?rewrite.text:section;
+  // A compressed anatomy section must retain these safeguards or use the original.
+  if(rewrite){
+   if(fingerprint!==rewrite.source)return section;
+   if(id==='02A'&&!['BILATERAL ROOT INTEGRITY','SCAPULAR / DORSAL UPPER-THORAX ANCHORS','VISIBILITY AND STAGING'].every(key=>rewrite.text.includes(key)))return section;
+   if(id==='02B'&&!['KINEMATIC CHAIN','CONTACT AND OCCLUSION CHECK','visible digit count','handedness','SHIELDS AND BARRIERS'].every(key=>rewrite.text.includes(key)))return section;
+   return (brief&&briefRules[id])||rewrite.text;
+  }
   if(OPTIMIZED_CONDITIONAL_SOURCES[id]!==fingerprint)return section;
   const lines=section.split('\n').filter(Boolean);
   // Unknown controls or changed source retain the canonical section.
   const known=(...keys)=>keys.every(k=>by[k][3].includes(values[k]));
-  if(id==='04'&&fingerprint==='1291:d94ab3bf')return WORLD_RULE;
+  if(id==='04'&&fingerprint==='1291:d94ab3bf')return brief?'04 — INDEPENDENT WORLD DESIGN / DIVERSITY\nBuild a fresh physical layout from the selected setting and starting point. Vary scale, material, light, rhythm and story mechanism. Preserve setting across genres. Derive identity and glyph geometry from references, never copy scenery or repeat literal symbols.':WORLD_RULE;
   if(id==='01A')return Object.values(moodProfile()).some(n=>n>0)?
    '01A — MOOD STABILIZER\nUse independent 0–100 intensities. Zero has no effect. Custom moods guide emotion only. Blend opposing emotions without changing identity or explicit controls.':'';
   if(id==='02C'&&known('castScale','patriot','patriotCast'))return castRules(values);
+  if(brief&&id==='03'&&known('engine'))return lines[0]+'\n'+(values.engine==='Narrative symbolic'?
+   'Default engine: NARRATIVE SYMBOLIC. Choose motivation, moment, emotion and setting independently. Express them through one coherent dream logic with meaningful impossible consequences. Use visual poetry, ambiguity and tactile cinematic depth. Lighting, decoration, text or unusual physics alone are insufficient. No required forensic explanation. Preserve anatomy.':
+   'Alternative engine: CONCEPTUAL EXPERIMENT (only if explicitly selected). Use supplied or independently chosen domain, operation, observation scale and evidence mode to show an emotionally meaningful impossible relationship and consequences. Treat axes as starting points, never mandatory scenery.');
   if(id==='03'&&known('engine'))return [lines[0],values.engine==='Narrative symbolic'?lines[1]:lines[2]].join('\n');
   if(id==='06'&&known('textmode')){
    const wording=comicWords()?'Follow the comic text mode and panel assignments exactly.':values.textmode==='EXACT'?'EXACT: reproduce user wording exactly as specified in the selection block.':'RANDOM: Follow the selected text roles and form. Ground wording in a specific consequence of the scene. Avoid generic templates, sheet labels, names and epithets. In generated titles, never render the word RANDOM.';
@@ -1480,8 +1497,8 @@ function optimizedRules(source=MASTER,values=vals){
   return section;
  }).filter(Boolean).join('\n\n');
 }
-function optimizedMaster(selection,contract){
- const rules=optimizedRules();
+function optimizedMaster(selection,contract,brief=false){
+ const rules=optimizedRules(MASTER,vals,brief);
  if(rules===null)return null;
  return 'NARRATIVE HALLUCINATIONS — ALPHA 4.1 / OPTIMIZED MASTER\n'+contract+'\n\n'+optimizedSelection(selection)+'\n\n'+rules+'\nEND ALPHA 4.1 — OPTIMIZED MASTER';
 }
@@ -1489,6 +1506,16 @@ function optimizedMaster(selection,contract){
 function output(){
  if(state.format==='JSON configuration')return JSON.stringify(configuration(),null,2);
  if(state.format==='Selection only')return selectionExport();
+ if(state.format==='Optimized master'){
+  // Reuse the same selection and contract on both paths. Never reroll a scene to fit.
+  const selection=revisedBlock(),contract=referenceContract(false);
+  const normal=optimizedMaster(selection,contract);
+  if(!normal)return imagePrompt('NARRATIVE HALLUCINATIONS — ALPHA 4.1 / CREATIVE CONVERGENCE\n'+contract+'\n'+CORE_LOCKS+'\n\n'+selection+'\n\n'+masterForExport());
+  const prompt=imagePrompt(normal);
+  if(prompt.length<=PROMPT_LIMIT||Array.from(prompt).length<=PROMPT_LIMIT)return prompt;
+  const brief=optimizedMaster(selection,contract,true);
+  return brief?imagePrompt(brief):prompt;
+ }
  return imagePrompt(compilePrompt());
 }
 function masterForExport(){let master=modernWorldSection(MASTER).replace(CHARACTER_REFERENCE_OVERRIDE+'\n\n','').replace(/^2\.0 ALPHA 2f — NARRATIVE HALLUCINATIONS/,'NARRATIVE HALLUCINATIONS — 4.1 CANONICAL RULES').replace(/END ALPHA 2f$/,'END ALPHA 4.1');if(!state.compositionEnabled)master=master.replace(/05 — PLACEMENT FIRST \/ CAMERA \/ CHARACTER BEHAVIOR[\s\S]*?(?=\n06 —)/,'05 — AUTOMATIC COMPOSITION / CAMERA / CHARACTER BEHAVIOR\nSelect camera, placement, pose, scale and gaze from the narrative within a 16:9 canvas. Preserve readable typography, anatomical integrity, visibility, identity and equipment contact. No forced framing or anchors.\n\n');return hasAnimeTypes()?master.replace(/^ANIME STYLE: .*$/m,'ANIME STYLE: Use only the selected anime/comic type blend at its relative weights within overall Anime influence. Do not add a separate fallback or random anime style.'):master}
@@ -1498,7 +1525,6 @@ function masterForExport(){let master=modernWorldSection(MASTER).replace(CHARACT
  const contract=referenceContract(false);
  const selection=revisedBlock();
  if(state.format==='Selection only')return selectionExport();
- if(state.format==='Optimized master')return optimizedMaster(selection,contract)||('NARRATIVE HALLUCINATIONS — ALPHA 4.1 / CREATIVE CONVERGENCE\n'+contract+'\n'+CORE_LOCKS+'\n\n'+selection+'\n\n'+masterForExport());
  const preamble='NARRATIVE HALLUCINATIONS — ALPHA 4.1 / CREATIVE CONVERGENCE\nCreate one original unified image. Generate directly when essential inputs are available. Do not print settings or analysis in the art.\n'+contract+'\n'+locksText;
  if(state.format==='Full master'&&state.language==='Expert'){
  return preamble+'\n\n'+selection+'\n\n'+masterForExport()
