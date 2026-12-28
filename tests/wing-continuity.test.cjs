@@ -41,7 +41,9 @@ function verify(text) {
   assert.equal(text.split('WING CONTINUITY —').length-1,1);
   assert.match(text,/zero, single, paired or multiple/);
   assert.match(text,/shared or multipoint hardware/);
-  assert.match(text,/own anatomical side/);
+  assert.match(text,/own anatomical side beside the thoracic spine/);
+  assert.match(text,/first support clear the other body/);
+  assert.match(text,/Cropped portraits cannot remove a wing/);
   assert.match(text,/each expected wing.*back to its own mount/);
   assert.match(text,/every visible segment.*exactly one expected wing/);
   assert.match(text,/distinct connected portion of each wing/);
@@ -130,6 +132,7 @@ test('staggered portrait protects both owners without changing random axes, dept
       verify(text);
       assert.ok(text.includes(location));
       assert.match(text,/Ensemble arrangement:/);
+      assert.equal(text.includes('stagger the torsos in depth'),castLayout<2);
       if(castLayout===3)assert.match(text,/first distinct character farther from the camera/);
       assert.equal(text.includes('offset overlapping torsos'),castLayout>=2);
       assert.match(text,/Character screen-space anchor X\/Y: 58% \/ 54%/);
@@ -167,10 +170,11 @@ test('protection follows active effects and articulation without forcing a pose'
 
 // Measured visual observations, not pixel recognition. Reference order is
 // independent of the characters' screen order. Coordinates are image percentages.
-const span=(owner,start,end,mountOwner=owner,condition='continuous')=>({owner,mountOwner,start,end,condition});
+const span=(owner,start,end,mountOwner=owner,condition='continuous')=>({owner,mountOwner,start,end,condition,blockedBy:null});
 test('an absent second wing on each owner cannot pass as two complete pairs',()=>{
   const result=engine.reviewWingPaths({expected:[2,2],paths:[
-    span(1,[54,43],[87,9]),span(2,[25,34],[64,14])
+    {...span(1,[54,43],[87,9]),socket:[50,40,58,47]},
+    {...span(2,[25,34],[64,14]),socket:[22,32,28,36]}
   ]});
   assert.equal(result.status,'Mismatch');
   assert.deepEqual(result.traced,[1,1]);
@@ -178,23 +182,25 @@ test('an absent second wing on each owner cannot pass as two complete pairs',()=
 });
 test('four candidates with obscured roots do not establish continuity',()=>{
   const result=engine.reviewWingPaths({expected:[2,2],paths:[
-    span(1,[53,58],[84,39]),span(1,[43,49],[23,74],null,'unclear'),
-    span(2,[25,48],[68,35]),span(2,[9,51],[2,59],null,'unclear')
+    {...span(1,[53,58],[84,39]),socket:[49,55,56,61]},span(1,[43,49],[23,74],null,'unclear'),
+    span(2,[25,48],[68,35]),{...span(2,[9,51],[2,59],null,'unclear'),blockedBy:2}
   ]},[2,2]);
   assert.equal(result.status,'Unverified');
-  assert.deepEqual(result.traced,[1,1]);
-  assert.equal(result.unclear.length,2);
+  assert.deepEqual(result.traced,[1,0]);
+  assert.equal(result.unclear.length,3);
 });
 test('ownership, reversed duplicates, hidden attachments and wrong counts are distinct',()=>{
-  const a=span(1,[19,39],[3,18]),b=span(1,[22,40],[31,15]);
-  const c=span(2,[60,55],[53,29]),d=span(2,[64,54],[83,27]);
+  const a={...span(1,[19,39],[3,18]),socket:[18,38,20,41]};
+  const b={...span(1,[22,40],[31,15]),socket:[21,38,23,41]};
+  const c={...span(2,[60,55],[53,29]),socket:[58,52,61,56]};
+  const d={...span(2,[64,54],[83,27]),socket:[62,52,66,56]};
   const review=(paths,expected=[2,2])=>engine.reviewWingPaths({expected,paths});
   assert.equal(review([a,b,c,d]).status,'Reported paths match');
   assert.equal(review([a,b,c,d],[1,3]).status,'Mismatch');
   assert.equal(review([a,b,c,{...d,mountOwner:1}]).status,'Mismatch');
   assert.equal(review([a,b,c,{...d,mountOwner:null}]).status,'Unverified');
   assert.equal(review([a,b,c,span(2,c.end,c.start)]).status,'Mismatch');
-  for(const condition of ['merged','detached','wrong-material','wrong-side','wrong-mount'])
+  for(const condition of ['behind-body','merged','detached','wrong-material','wrong-side','wrong-mount'])
     assert.equal(review([a,b,c,{...d,condition}]).status,'Mismatch');
   assert.equal(review([a],[1,0]).status,'Reported paths match');
   assert.equal(review([a],[1,null]).status,'Unverified');
@@ -243,4 +249,40 @@ test('TXT imports preserve Check continuity and optional counts without retainin
   assert.equal(engine.state.continuity,false);
   assert.deepEqual(engine.state.wingCounts,[]);
   assert.doesNotMatch(engine.output(),/Wing counts in character reference order/);
+});
+
+test('a neighbor, including a wingless one, can block a mount even with matching owner and count',()=>{
+  const a={...span(1,[39,40],[20,12]),socket:[38,38,41,42]};
+  const b={...span(1,[44,40],[77,12]),socket:[42,38,45,42]};
+  const review=edit=>engine.reviewWingPaths({expected:[2,0],paths:[a,{...b,...edit}]});
+  assert.equal(review({}).status,'Reported paths match');
+  for(const blockedBy of [1,2]){
+    const result=review({blockedBy});
+    assert.equal(result.status,'Unverified');
+    assert.deepEqual(result.traced,[1,0]);
+    assert.match(result.text,blockedBy===1?/its own body/:/covered by character 2/);
+  }
+  assert.equal(review({blockedBy:undefined}).status,'Unverified');
+  for(const socket of [null,undefined])assert.equal(review({socket}).status,'Unverified');
+  for(const start of [[41,40],[47,40],[44,37],[44,43]]){
+    assert.equal(review({start}).status,'Mismatch');
+    assert.match(review({start}).text,/outside the reported mount/);
+  }
+  assert.throws(()=>review({socket:[20,10,10,40]}));
+  assert.throws(()=>review({blockedBy:3}));
+});
+
+test('close staging follows the reference order even with automatic counts and partial locks',()=>{
+  const state=reset();
+  for(const wingCounts of [[],[2,0],[2,2],[null,2]]){
+    state.wingCounts=wingCounts;
+    for(const castLayout of [2,3]){
+      Object.assign(engine.vals,{anchorMode:'Random',castLayout});
+      const before=engine.configuration();
+      const text=engine.output();
+      assert.match(text,castLayout===2?/first referenced identity in front of the others/:/first referenced identity behind the others/);
+      assert.match(text,/preserve their interaction/i);
+      assert.deepEqual(engine.configuration(),before);
+    }
+  }
 });

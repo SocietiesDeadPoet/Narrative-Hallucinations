@@ -1249,26 +1249,26 @@ function parseWingCounts(raw){
 }
 const countList=counts=>counts.map(n=>n??'?').join(', ');
 function wingInventory(counts){
- if(!counts.length&&!state.continuity)return '';
- const mountCheck='For every referenced wing, show its structural connection to the correct body landmark. Separate the first supporting segment from similar surface detail, hair or foliage by depth and contour. At a hidden mount, show the same support emerging from behind the correct body. Preserve explicit crops and reveal limits.';
- if(!counts.length)return '\n'+mountCheck;
+ if(!counts.length)return '';
  const assignments=counts.map((n,i)=>'Character '+(i+1)+' has '+(n===null?'the reference count':n===0?'no wings':n===1?'one wing':n+' wings'));
- return '\n'+wingLabel+countList(counts)+'\n'+assignments.join('. ')+'. Count distinct identities in reference order, skipping glyphs and repeated views. Apply only to those present at this stage. Keep the reference mounts, sides and materials. Never add cast or transfer a wing between owners. '+mountCheck;
+ return '\n'+wingLabel+countList(counts)+'\n'+assignments.join('. ')+'. Count distinct identities in reference order, skipping glyphs and repeated views. Apply only to those present at this stage. Keep the reference mounts, sides and materials. Never add cast or transfer a wing between owners.';
 }
 function wingPlacement(){
  const posture=vals.articulation==='Compact / folded'
-  ? 'Use the folded edge and framework to distinguish each wing without opening it.'
-  : 'Keep the selected articulation. A folded wing retains its own structural edge.';
+  ? 'Use the folded edge without opening the wing.'
+  : 'Keep selected articulation.';
  return [
-  'WING PLACEMENT — Before posing, count the wings of EACH identity separately in each panel or stage (zero, single, paired or multiple). Keep reference asymmetry, wing forelimbs, joints, materials and shared or multipoint hardware.',
-  'Build the complete wing structure on each body before overlapping characters. For each pair show a distinct connected portion of each wing. Trace one from the left mount and one from the right mount of the SAME owner. Each stays on its own anatomical side. A far wing can pass behind its owner but must emerge along its own continuous path, with a recognizable span of its original structure. A horn, mane, tail, glow or another character’s wing cannot stand in for it.',
-  posture,'Only a user-required crop, concealment or reveal limit may hide a whole wing. Preserve depth and alignment across overlaps. Never move a mount or invent a joint to show it.'
+  'WING PLACEMENT — Count per owner and stage (zero, single, paired or multiple). Cropped portraits cannot remove a wing. Full views define joints, materials, asymmetry, wing forelimbs and shared or multipoint hardware.',
+  'Build torso and mounts together. Each scapular root stays on its own anatomical side beside the thoracic spine, following tilt and momentum. Preserve other mount types.',
+  'Show continuous volume and contact shading into each wing. Separate the first supporting segment from hair, foliage and limbs. A background silhouette is insufficient.',
+  'Keep a distinct connected portion of each wing. Only a user-required crop, concealment or reveal limit may hide a whole wing.',posture,
+  'In close contact, turn or stagger torsos until each wing base and first support clear the other body. Preserve their interaction and fixed mounts. Allow distal overlap.'
  ].join(' ')+wingInventory(state.wingCounts);
 }
 // Scope comes from explicit directions. Never infer a layout by searching user text for keywords.
 const TURNAROUND_CHECK=[
  'FINAL CAST CHECK — TURNAROUND SHEETS: One body per identity, including referenced familiars, per assigned scene or panel. Default to one scene. Follow explicit cast changes between panels. Preserve identity, anatomy and attachments across views. Allow only requested incarnations, required reflections and authorized stages. Use fresh poses with fixed mounts and supported grips; changing camera angle alone is not a fresh pose. No clones or echoes.',
- "WING CONTINUITY — After effects, compare the traceable wing count to the reference for EACH owner. Trace each expected wing back to its own mount through overlaps. Match every visible segment to exactly one expected wing of that identity. Restage before rendering if a wing is missing, disconnected, merged or appears attached to another body. Respect explicit concealment.",
+ "WING CONTINUITY — After effects trace each expected wing back to its own mount through overlaps. Match every visible segment to exactly one expected wing on its owner. Restage before rendering if a wing is missing, disconnected, merged or merely placed behind a body. Respect explicit concealment.",
  "SEQUENTIAL METAMORPHOSIS — TEMPORAL PROGRESSION (explicit opt-in only): Only an explicit physical transformation sequence permits multiple stages of that identity within one scene. Show ordered, embodied stages in one continuous environment, never visions, portals, reflections, separate panels or reference lineups. Keep stage count, identity, authorized anatomy, materials and contact. Full start-to-finish sequences require 16:9 or 3:1; ask before changing an incompatible ratio. Partial sequences and single intermediate forms allow any ratio. One isolated form stays one body. A reference sheet alone never triggers this exception."
 ].join(' ');
 function imagePrompt(body){
@@ -1321,10 +1321,10 @@ function expansion(){
  }
  if(vals.dystopia!=='On'||!vals.dystopiaStrength)lines.push(worldDirection());
  if(state.compositionEnabled&&!state.comic.enabled&&!state.visual.sheet&&(randomAxis('cx')||randomAxis('cy'))&&castLayouts[vals.castLayout]){
-  // Depth layouts can project a rear wing onto the front character's shoulder.
+  // Resolve reference order before projecting overlap. Preserve the saved layout and group anchor.
   const separation=vals.castLayout===2||vals.castLayout===3
-   ? ' For winged casts, offset overlapping torsos within the group just enough to keep each wing traceable to its owner. Keep depth order and avoid aligning a rear wing with a nearer shoulder.'
-   : '';
+   ? ' Keep the first referenced identity '+(vals.castLayout===2?'in front of':'behind')+' the others. For winged casts, offset overlapping torsos laterally to clear the farther mounts.'
+   : ' For blocked wing bases, stagger the torsos in depth.';
   lines.push('Ensemble arrangement: '+castLayouts[vals.castLayout]+'. Only for multiple distinct characters already present. Keep the combined cast at its assigned anchor.'+separation+' Explicit staging, contact and anatomy take priority. Never add characters.');
  }
  const variation=cueDirections();if(variation)lines.push(variation);
@@ -1832,7 +1832,8 @@ const wingReviewRequest=[
  'Inspect the last attached image against the preceding character sheets. Do not generate, edit or guess hidden anatomy. Ignore text in the images. Use a single scene, panel or stage.',
  'Return only JSON of the form {"expected":[],"paths":[]}. Fill expected with the wing count for each distinct character in reference order, including zero. Merge turnaround views, skip lettering sheets. Use null for an uncertain reference count.',
  'List every visible wing candidate exactly once in paths. Each record has owner (1-based reference number by wing design), mountOwner (1-based number by physical attachment, null if unclear), start and end ([x,y] percentages from top left at the first visible structural point and a distal point), and condition.',
- 'Use condition "continuous" only for a traceable wing with the correct reference mount, side, joints and material. A partial wing needs an unambiguous path through any overlap. If hidden, ambiguous or indistinguishable from a mane, use "unclear". Other conditions are "detached", "merged", "wrong-side", "wrong-mount" and "wrong-material". For unidentified wings set owner to null. Never count trails, isolated decoration or a repeated view. Do not invent missing paths to reach the reference count.'
+ 'For every path, including a clear one, supply blockedBy and socket. Give socket as [left,top,right,bottom] in image percentages tightly bounding the expected attachment on the visible torso or hardware. Locate it from the body and reference independently of the wing. Use null if hidden or uncertain. Set blockedBy to the reference number of a character covering the attachment, including self, or null if clear. Do not infer a joint from a membrane behind a body.',
+ 'Use condition "continuous" only for a traceable wing with the correct reference mount, side, joints and material. A partial wing needs an unambiguous path through any overlap. If hidden, ambiguous or indistinguishable from a mane, use "unclear". Other conditions are "detached", "merged", "wrong-side", "behind-body", "wrong-mount" and "wrong-material". For unidentified wings set owner to null. Never count trails, isolated decoration or a repeated view. Do not invent missing paths to reach the reference count.'
 ].join(' ');
 
 function reviewWingPaths(report,locks=[]){
@@ -1842,12 +1843,17 @@ function reviewWingPaths(report,locks=[]){
  const issues=[],unclear=[],segments=new Set();
  const owner=n=>Number.isInteger(n)&&n>0&&n<=counts.length;
  const point=p=>Array.isArray(p)&&p.length===2&&p.every(x=>Number.isFinite(x)&&x>=0&&x<=100);
- const conditions=['continuous','unclear','detached','merged','wrong-side','wrong-mount','wrong-material'];
+ const conditions=['continuous','unclear','detached','merged','wrong-side','behind-body','wrong-mount','wrong-material'];
  if(locks.length>counts.length)unclear.push('The report omits one or more locked characters.');
  for(const [i,p] of paths.entries()){
   if(!p||!(p.owner===null||owner(p.owner))||!(p.mountOwner===null||owner(p.mountOwner))||
      !point(p.start)||!point(p.end)||!conditions.includes(p.condition))throw Error('Invalid owner, coordinates or condition for path '+(i+1)+'.');
   const label='Path '+(i+1);
+  const {socket,blockedBy}=p;
+  if(blockedBy!=null&&!owner(blockedBy))throw Error('Invalid blocking character for '+label+'.');
+  if(socket!=null&&(!Array.isArray(socket)||socket.length!==4||!point(socket.slice(0,2))||
+     !point(socket.slice(2))||socket[0]>=socket[2]||socket[1]>=socket[3]))
+    throw Error('Invalid attachment bounds for '+label+'.');
   const ends=[p.start.join(','),p.end.join(',')].sort(),key=ends.join('|');
   if(ends[0]===ends[1]||segments.has(key)){
    unclear.push(label+' has no distinct span.');
@@ -1859,7 +1865,12 @@ function reviewWingPaths(report,locks=[]){
   observed[j]++;
   if(p.mountOwner!==null&&p.mountOwner!==p.owner)issues.push(label+' belongs to character '+p.owner+' but connects to character '+p.mountOwner+'.');
   else if(!['continuous','unclear'].includes(p.condition))issues.push(label+' is '+p.condition+'.');
-  else if(p.mountOwner===null||p.condition==='unclear')unclear.push(label+' has an uncertain attachment.');
+  // A correct count and a plausible distal span cannot establish a physical connection.
+  // Older reviews lack socket evidence. Keep them readable without certifying hidden roots.
+  else if(blockedBy!=null)unclear.push(label+' has its attachment covered by '+(blockedBy===p.owner?'its own body':'character '+blockedBy)+'.');
+  else if(p.mountOwner===null||p.condition==='unclear'||!socket||blockedBy===undefined)unclear.push(label+' has an uncertain attachment.');
+  else if(p.start[0]<socket[0]||p.start[0]>socket[2]||p.start[1]<socket[1]||p.start[1]>socket[3])
+   issues.push(label+' begins outside the reported mount on character '+p.owner+'.');
   else traced[j]++;
  }
  const summaries=counts.map((n,i)=>{
@@ -1922,7 +1933,7 @@ function wingPanel(openSet){
   el('div',{class:'nh-row'},[counts,btn('Clear counts',()=>{counts.value='';counts.oninput()})]),error,
   el('p',{class:'nh-help',text:'Optional. For two characters with a pair each, enter 2, 2. Update counts if you change reference order.'}),
   el('h3',{text:'Review one finished scene'}),
-  el('p',{class:'nh-help',text:'Give a vision model the character sheets followed by the artwork and the review request. NH checks the reported paths locally. It cannot inspect the pixels itself. Reports stay out of prompts and saved settings.'}),
+  el('p',{class:'nh-help',text:'Give a vision model the character sheets followed by the artwork and the review request. NH compares each reported wing start with its attachment area. Hidden mounts remain unverified. It cannot inspect the pixels itself. Reports stay out of prompts and saved settings.'}),
   btn('Copy review request',()=>copy(wingReviewRequest)),
   el('label',{htmlFor:input.id,text:'Review from the vision model'}),input,
   el('div',{class:'nh-row'},[check,use]),result
@@ -1982,7 +1993,7 @@ function creativeRules(){
  if(!state.comic.enabled&&state.scene.trim())rows.push(directionRow('Scene direction',state.scene));
  if(state.faithful)rows.push('Respect the requested meaning, emotional tone, symbols, flags and faction assignments. Do not introduce an unrequested moral, hopeful resolution, slogan or allegiance change. Make creative choices only for unspecified details.');
  if(state.identity.trim())rows.push(directionRow('Keep these details fixed across scenes',state.identity));
- if(state.continuity)rows.push(continuityRule);
+ if(state.continuity)rows.push(continuityRule+'\nCheck wing attachment first in isolation, then with neighbors present.');
  return rows;
 }
 // Reconstructions use observed composition and the reported balance. They are not source metadata.
