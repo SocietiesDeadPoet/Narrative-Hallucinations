@@ -1,0 +1,124 @@
+{
+  "schema": "narrative-hallucinations",
+  "version": "4.1",
+  "values": {
+    "engine": "Narrative symbolic",
+    "balance": 25,
+    "intensity": "Strong",
+    "surrealEvent": "Generator choice",
+    "story": "Independent RANDOM",
+    "setting": "Independent RANDOM",
+    "density": "Rich",
+    "cx": 50,
+    "cy": 55,
+    "tx": 50,
+    "ty": 75,
+    "position": 50,
+    "azimuth": 35,
+    "inclination": -10,
+    "distance": 50,
+    "pose": "Independent RANDOM",
+    "ratio": "4:5",
+    "articulation": "Independent RANDOM",
+    "coordination": "Independent RANDOM",
+    "world": 90,
+    "typeInfluence": "Symbolic",
+    "typeVariety": "On",
+    "cw": 76,
+    "tw": 80,
+    "ct": 40,
+    "cc": 85,
+    "textmode": "RANDOM",
+    "exact": [
+      ""
+    ],
+    "title": "Imperative",
+    "relationship": "Independent RANDOM",
+    "action": 35,
+    "castScale": "Individual characters",
+    "dystopia": "On",
+    "noir": "Off",
+    "color": "Selective hue retention",
+    "hue": "Reference / concept derived",
+    "wardrobe": "Off",
+    "anime": "Off",
+    "animeStrength": 65,
+    "animeStyle": "Independent RANDOM",
+    "patriot": "Off",
+    "country": [
+      {
+        "name": "",
+        "association": ""
+      }
+    ],
+    "patriotCast": "Auto-create missing characters",
+    "patriotStrength": 65,
+    "patriotDirection": "Independent RANDOM",
+    "domain": "Material properties and state",
+    "operation": "Contradict local and global rules",
+    "scale": "Intermediate",
+    "evidence": "Direct visible effect",
+    "anchorMode": "Random"
+  },
+  "locks": {},
+  "moods": {},
+  "expansion": {
+    "visual": {
+      "enabled": true,
+      "sheet": false,
+      "locked": {
+        "intensity": false,
+        "stages": false,
+        "wearIntensity": false,
+        "wearType": false,
+        "wearScope": false,
+        "mode": false,
+        "medium": false,
+        "effect": false
+      },
+      "stacks": {
+        "mode": [
+          {
+            "name": "Narrative",
+            "influence": 100,
+            "locked": false
+          }
+        ],
+        "medium": [
+          {
+            "name": "Reference-derived",
+            "influence": 100,
+            "locked": false
+          }
+        ],
+        "effect": [
+          {
+            "name": "Dematerialization",
+            "influence": 100,
+            "locked": false
+          }
+        ]
+      },
+      "intensity": 95,
+      "stages": 5,
+      "target": "",
+      "wearOn": true,
+      "wearIntensity": 80,
+      "wearType": "Material-specific wear",
+      "wearScope": "Character only",
+      "mode": "Narrative",
+      "medium": "Reference-derived",
+      "effect": "Dematerialization"
+    },
+    "scene": "In a world thrown into chaos, an agent of mayhem and their only trustworthy friend stand amongst the blood and flames of the world crumbling around them.",
+    "compositionEnabled": true,
+    "formatPreset": "Instagram portrait",
+    "formatLocked": true,
+    "ratioWidth": 4,
+    "ratioHeight": 5,
+    "animeUnified": true,
+    "format": "Optimized master",
+    "language": "Expert",
+    "influences": []
+  }
+}
