@@ -38,16 +38,17 @@ for (const format of formats.filter(x => x !== 'JSON configuration')) {
       for (const coordination of by.coordination[3]) {
         Object.assign(vals, {articulation, coordination});
         const prompt = output();
-        const folded = articulation === 'Compact / folded';
-        for (const key of ['WING PLACEMENT', 'For each actual wing pair', fixture, 'On paired wings preserve']) {
+        for (const key of ['WING PLACEMENT —', fixture, 'Apply diffusion only to eligible visible wing surfaces.']) {
           assert.equal(prompt.split(key).length, 2, [format, model, key].join(' '));
         }
         assert.ok(prompt.indexOf('WING PLACEMENT') < prompt.indexOf(fixture));
-        assert.match(prompt, /including zero/);
-        assert.match(prompt, /Honor explicit crops/);
-        assert.equal(prompt.includes('Keep both folded'), folded);
-        assert.equal(prompt.includes('Keep matched joint angles'), coordination === 'Matched local articulation');
-        assert.equal(prompt.includes('entire wingspan inside the portrait'), !folded);
+        assert.match(prompt,/zero, single, paired or multiple/);
+        assert.match(prompt,/including folded or matched poses/);
+        assert.match(prompt,/Never move a root, open a folded wing/);
+        assert.match(prompt,/reposition whole characters in depth/);
+        assert.ok(prompt.includes('Appendage articulation: '+articulation)||prompt.includes('Appendage articulation — '+articulation));
+        assert.ok(prompt.includes('Paired appendage coordination: '+coordination)||prompt.includes('Paired appendage coordination — '+coordination));
+        assert.doesNotMatch(prompt,/entire wingspan inside the portrait/);
         assert.equal(vals.articulation, articulation);
         assert.equal(vals.coordination, coordination);
         count++;
@@ -64,11 +65,11 @@ assert.match(referenceContract(), /WING PLACEMENT/);
 assert.ok(output().length < 32000);
 for (const fx of ['Dematerialization 100%', 'Particle Dispersion 80% + Dematerialization 60%', 'Seamless transition 100%']) {
   state.visual = parseVisual(fixture.replace('Particle Dispersion 100%', fx));
-  assert.match(visualRules().join(' '), /On paired wings preserve/);
+  assert.match(visualRules().join(' '), /Apply diffusion only to eligible visible wing surfaces/);
 }
 for (const inactive of ['', fixture.replace('90%', '0%'), 'Visual diffusion: 90% | Off | Off | Off']) {
   state.visual = parseVisual(inactive);
-  assert.doesNotMatch(output(), /On paired wings preserve/);
+  assert.doesNotMatch(output(), /Apply diffusion only to eligible visible wing surfaces/);
   assert.match(output(), /WING PLACEMENT/);
 }
 state.comic.enabled = true;
@@ -79,7 +80,7 @@ state.comic.enabled = false;
 vals.ratio = '16:9';
 assert.doesNotMatch(output(), /entire wingspan inside the portrait/);
 state.visual.sheet = true;
-assert.match(output(), /stage-specific anatomy/);
+assert.match(output(), /Check anatomy, visibility and continuity at every stage/);
 assert.match(output(), /Verify exactly/);
 console.log(count, 'export combinations passed, plus effects, JSON, comics and transformation checks.');
 
@@ -105,10 +106,10 @@ for (const format of formats.filter(x => x !== 'JSON configuration')) {
       const text = output();
       assert.ok(text.includes(design));
       assert.ok(text.includes(contract));
-      assert.match(text, /including zero, single wings and multiple pairs/);
-      assert.match(text, /Never complete an intentional asymmetry or transfer wings between characters/);
-      assert.match(text, /Recount wings per character/);
-      assert.match(text, /wings that serve as forelimbs/);
+      assert.match(text, /zero, single, paired or multiple/);
+      assert.match(text, /asymmetry, mount type, material and function/);
+      assert.match(text, /Never count visible fragments as separate wings/);
+      assert.match(text, /including wing forelimbs/);
       cases++;
     }
   }
