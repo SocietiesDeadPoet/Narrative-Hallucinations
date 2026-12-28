@@ -106,3 +106,30 @@ test('no wing count or framing is inferred from a user direction',()=>{
     assert.ok(!text.includes('Apply diffusion only to eligible visible wing surfaces.'));
   }
 });
+
+test('crowded casts preserve fixed framing, visible digits and independent wing roots',()=>{
+  const state=reset();
+  state.scene='Two figures shoulder to shoulder. Keep the close crop.';
+  state.format='Optimized master';
+  const prompt=engine.output();
+  assert.ok(prompt.includes(state.scene));
+  for(const phrase of ['reposition whole characters in depth','Respect fixed anchors, contacts and crops',
+    'Trace each hand from wrist','visible digit count','CONTACT AND OCCLUSION CHECK','Never break grip',
+    'Never count visible fragments as separate wings','Never move a root'])assert.ok(prompt.includes(phrase),phrase);
+  verify(prompt);
+});
+
+test('damaged compression falls back to the canonical section for each affected rule',()=>{
+  reset().format='Optimized master';
+  for(const [id,phrase] of [['02B','visible digit count'],['02A','BILATERAL ROOT INTEGRITY']]){
+    const rule=engine.rewrites[id],saved=rule.text;
+    const original=engine.master.split(/\n(?=\d{2}[A-Z]? — )/).find(x=>x.startsWith(id+' —')).trim();
+    try{
+      assert.ok(saved.includes(phrase));
+      rule.text=saved.replace(phrase,'BROKEN_RULE');
+      const prompt=engine.output();
+      assert.ok(prompt.includes(original));
+      assert.ok(!prompt.includes('BROKEN_RULE'));
+    }finally{rule.text=saved}
+  }
+});
