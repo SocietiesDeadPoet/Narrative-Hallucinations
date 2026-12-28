@@ -19,7 +19,7 @@ const engine = new Function('document','window',[
   'return '+app.slice(start,end),
   'render=()=>{};',
   'return {restore,configuration,output,selectionExport,referenceContract,formats,models,by,',
-  '  worldPool, get state(){return state},get vals(){return vals},',
+  '  worldPool, importSavedPrompt, parseWingCounts, reviewWingPaths, get state(){return state},get vals(){return vals},',
   '  rewrites:OPTIMIZED_REWRITES, master:MASTER,sourceFingerprint};})();'
 ].join('\n'))({...stub,getElementById:()=>stub},stub);
 
@@ -163,4 +163,84 @@ test('protection follows active effects and articulation without forcing a pose'
       }
     }
   }
+});
+
+// Measured visual observations, not pixel recognition. Reference order is
+// independent of the characters' screen order. Coordinates are image percentages.
+const span=(owner,start,end,mountOwner=owner,condition='continuous')=>({owner,mountOwner,start,end,condition});
+test('an absent second wing on each owner cannot pass as two complete pairs',()=>{
+  const result=engine.reviewWingPaths({expected:[2,2],paths:[
+    span(1,[54,43],[87,9]),span(2,[25,34],[64,14])
+  ]});
+  assert.equal(result.status,'Mismatch');
+  assert.deepEqual(result.traced,[1,1]);
+  assert.equal(result.issues.length,2);
+});
+test('four candidates with obscured roots do not establish continuity',()=>{
+  const result=engine.reviewWingPaths({expected:[2,2],paths:[
+    span(1,[53,58],[84,39]),span(1,[43,49],[23,74],null,'unclear'),
+    span(2,[25,48],[68,35]),span(2,[9,51],[2,59],null,'unclear')
+  ]},[2,2]);
+  assert.equal(result.status,'Unverified');
+  assert.deepEqual(result.traced,[1,1]);
+  assert.equal(result.unclear.length,2);
+});
+test('ownership, reversed duplicates, hidden attachments and wrong counts are distinct',()=>{
+  const a=span(1,[19,39],[3,18]),b=span(1,[22,40],[31,15]);
+  const c=span(2,[60,55],[53,29]),d=span(2,[64,54],[83,27]);
+  const review=(paths,expected=[2,2])=>engine.reviewWingPaths({expected,paths});
+  assert.equal(review([a,b,c,d]).status,'Reported paths match');
+  assert.equal(review([a,b,c,d],[1,3]).status,'Mismatch');
+  assert.equal(review([a,b,c,{...d,mountOwner:1}]).status,'Mismatch');
+  assert.equal(review([a,b,c,{...d,mountOwner:null}]).status,'Unverified');
+  assert.equal(review([a,b,c,span(2,c.end,c.start)]).status,'Mismatch');
+  for(const condition of ['merged','detached','wrong-material','wrong-side','wrong-mount'])
+    assert.equal(review([a,b,c,{...d,condition}]).status,'Mismatch');
+  assert.equal(review([a],[1,0]).status,'Reported paths match');
+  assert.equal(review([a],[1,null]).status,'Unverified');
+  assert.equal(review([a,{...b,owner:null}],[1]).status,'Unverified');
+  assert.equal(engine.reviewWingPaths({expected:[1],paths:[a]},[2]).status,'Unverified');
+  assert.throws(()=>review([{...a,start:[120,60]}]));
+  assert.throws(()=>review([{...a,condition:'pass'}]));
+  assert.throws(()=>review([],[]));
+});
+test('optional wing counts bind to distinct references without assuming pairs or inventing cast',()=>{
+  const state=reset();
+  assert.doesNotMatch(engine.output(),/Wing counts in character reference order/);
+  state.wingCounts=engine.parseWingCounts('2, 0, 1, ?, 4');
+  for(const format of [...engine.formats,'Legacy Alpha 2f']){
+    if(format==='JSON configuration')continue;
+    state.format=format;
+    for(const text of [engine.output(),engine.selectionExport(),engine.referenceContract()]){
+      assert.equal(text.split('Wing counts in character reference order: 2, 0, 1, ?, 4').length,2);
+      assert.match(text,/Character 1 has 2 wings. Character 2 has no wings. Character 3 has one wing. Character 4 has the reference count. Character 5 has 4 wings/);
+      assert.match(text,/Separate the first supporting segment/);
+    }
+  }
+  const saved=engine.configuration();
+  engine.restore(JSON.parse(JSON.stringify(saved)));
+  assert.deepEqual(engine.state.wingCounts,[2,0,1,null,4]);
+  for(const invalid of ['2,,2','1.4','-1','2, print this','2,',[2,true],[{}]]){
+    assert.throws(()=>engine.parseWingCounts(invalid));
+  }
+  reset();
+  assert.deepEqual(engine.state.wingCounts,[]);
+});
+
+test('TXT imports preserve Check continuity and optional counts without retaining previous references',async()=>{
+  const state=reset();
+  const initial=engine.output();
+  state.continuity=true;
+  state.wingCounts=[2,2];
+  const locked=engine.output();
+  const load=text=>engine.importSavedPrompt({name:'wing-test.txt',text:async()=>text});
+  reset();
+  await load(locked.replace(/\n/g,'\r\n'));
+  assert.equal(engine.state.continuity,true);
+  assert.deepEqual(engine.state.wingCounts,[2,2]);
+  assert.match(engine.output(),/Separate the first supporting segment/);
+  await load(initial);
+  assert.equal(engine.state.continuity,false);
+  assert.deepEqual(engine.state.wingCounts,[]);
+  assert.doesNotMatch(engine.output(),/Wing counts in character reference order/);
 });

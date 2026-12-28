@@ -1061,7 +1061,7 @@ function visualRules(){
  rules.push('Overall diffusion sets extent only. Show '+extent+'. No collage seams, new lettering, duplicate bodies or detached anatomy. Keep identities, joint and appendage roots, palette, authorized text and panel boundaries intact.');
  rules.push('Preserve a connected structural path on each wing through the effect. Trails and fragments cannot replace a wing, bridge two bodies or pass through a nearer surface.');
  if(effects.some(x=>x.name==='Dematerialization'||x.name==='Particle Dispersion')){
-  rules.push('Keep the load-bearing structure of each visible wing legible in its original material. Carry the selected breakup across the surrounding surface out to the tips.');
+  rules.push('Keep the load-bearing structure from mount through bend to tip distinct on each wing. Apply breakup across eligible surfaces without dissolving the supporting path.');
  }
  if(f.intensity>=76&&effects.some(x=>x.name==='Particle Dispersion'&&x.influence>=51)){
   rules.push('Make dispersion legible at thumbnail size. Across the selected extent, show a continuous change from intact surface through visibly perforated edges to separated fragments streaming into depth. Preserve the underlying silhouette and every anatomical attachment. Keep the source and trail distinct from loose scenery.');
@@ -1183,7 +1183,7 @@ function sheetIssue(){
  return w*9===h*16||w===3*h?'':'Transformation sheets need 16:9 or 3:1. Select a wide canvas or turn off composition controls for 16:9.';
 }
 
-const defaults=()=>({visual:visualSettings(),comic:comicSettings(),theme:themeSettings(),scripture:verseSettings(),direction:directionDefaults(),personalRelationship:personalRelationshipDefaults(),legacyWorld:false,cues:Object.fromEntries(Object.entries(cuePools).map(([k,p])=>[k,Math.floor(Math.random()*p.length)])),typeSeed:freshWorldSeed(),worldSeed:freshWorldSeed(),poseSeed:freshPoseSeed(),randomEvent:drawEvent(),preset:'',scene:'',identity:'',randomTextBlocks:false,faithful:false,continuity:false,transformStyle:false,groups:Object.fromEntries(Object.keys(NH_CATALOG).map(g=>[g,false])),influences:[],ui:'Expert',language:'Expert',model:'Universal',format:'Optimized master',reference:referenceModes[0],fontMode:fontModes[0],fonts:[],era:eras[0],eraMode:interpretations[0],accuracy:85,eraLocked:false,compositionEnabled:false,formatPreset:'Manual ratio',ratioWidth:4,ratioHeight:5,formatLocked:true});
+const defaults=()=>({wingCounts:[],visual:visualSettings(),comic:comicSettings(),theme:themeSettings(),scripture:verseSettings(),direction:directionDefaults(),personalRelationship:personalRelationshipDefaults(),legacyWorld:false,cues:Object.fromEntries(Object.entries(cuePools).map(([k,p])=>[k,Math.floor(Math.random()*p.length)])),typeSeed:freshWorldSeed(),worldSeed:freshWorldSeed(),poseSeed:freshPoseSeed(),randomEvent:drawEvent(),preset:'',scene:'',identity:'',randomTextBlocks:false,faithful:false,continuity:false,transformStyle:false,groups:Object.fromEntries(Object.keys(NH_CATALOG).map(g=>[g,false])),influences:[],ui:'Expert',language:'Expert',model:'Universal',format:'Optimized master',reference:referenceModes[0],fontMode:fontModes[0],fonts:[],era:eras[0],eraMode:interpretations[0],accuracy:85,eraLocked:false,compositionEnabled:false,formatPreset:'Manual ratio',ratioWidth:4,ratioHeight:5,formatLocked:true});
 let state=defaults();
  active=function(k){if(k==='surrealEvent')return vals.engine==='Narrative symbolic'&&!isLegacy();return (!compositionKeys.has(k)||state.compositionEnabled)&&original.active(k)};
 const clone=x=>JSON.parse(JSON.stringify(x));
@@ -1232,22 +1232,43 @@ function influenceLine(r){
 }
 const CORE_LOCKS='Preserve each intended character: identity, face, gender presentation, species, intrinsic anatomy and materials, proportions, limb and appendage counts, laterality, and distinguishing equipment. Repeated reference views are the same identity. Ignore reference filename, sheet layout and pose; generate a new suitable pose. Fix anatomical and mechanical attachment roots in body-local space. Each paired structure has its own left/right root; scapular structures attach at their actual shoulder-blade mounts, not the neck or same side. Body posture and parent motion determine attachment orientation; rigid mounts stay rigid, joints and flexible structures articulate within their limits. Wings, tails, limbs, prostheses and carried equipment remain attached and anatomically supported; retain visibility through camera/framing, never duplicated or relocated anatomy. Establish functional grips, support points, hand anatomy, wrist alignment and front/back orientation before composing; hands stay behind a held shield at its rear contact, never through the face. Keep projected items attached to their source without inventing hardware. Preserve natural occlusion and coherent contact. New art influences never override identity, anatomical roots, equipment integrity, explicit exact wording or strict noir color restrictions.';
 const ACCESS_LOCKS='Keep each character recognizable. Keep their face, species, gender presentation, body materials, proportions, limbs and equipment. Make a new pose, not a copy of the reference pose. Fix the roots and count of every body part. Left and right paired structures stay on their own sides; shoulder-mounted appendages follow their real shoulder-blade attachments. Let posture and movement guide attached parts. Rigid mounts stay fixed; flexible or jointed parts move naturally. Show important anatomy by adjusting framing, not by adding, moving or duplicating body parts. Keep all grips, wrists, hands and equipment supports physically correct. A shield hand stays behind the shield, never through it. Projected equipment stays linked to its source. Preserve exact text and strict noir color rules. No style may change these rules.';
-// Single wing policy across all exports. Check changes with node --test tests/wing-continuity.test.cjs.
+// Counts are indexed by distinct character, never by sheet, pose, panel or screen position.
+// With no inventory the receiving model resolves the original reference images itself.
+const continuityRule='Before rendering, compare each identity, costume, physical attachment, prop hand, faction, placement, palette and exact title against the supplied references and explicit changes. Correct discrepancies locally without redesigning unrelated elements.';
+const wingLabel='Wing counts in character reference order: ';
+const wingCount=n=>Number.isSafeInteger(n)&&n>=0&&n<=999;
+function parseWingCounts(raw){
+ if(raw==null||raw==='')return [];
+ if(typeof raw==='string'){
+  if(!raw.trim())return [];
+  raw=raw.split(',').map(x=>x.trim()).map(x=>x==='?'?null:/^\d{1,3}$/.test(x)?Number(x):NaN);
+ }
+ if(!Array.isArray(raw)||raw.length>100||raw.some(n=>n!==null&&!wingCount(n)))
+  throw Error('Enter one whole number from 0 to 999 per character, separated by commas. Use ? for an unknown count. Up to 100 characters.');
+ return raw.slice();
+}
+const countList=counts=>counts.map(n=>n??'?').join(', ');
+function wingInventory(counts){
+ if(!counts.length&&!state.continuity)return '';
+ const mountCheck='For every referenced wing, show its structural connection to the correct body landmark. Separate the first supporting segment from similar surface detail, hair or foliage by depth and contour. At a hidden mount, show the same support emerging from behind the correct body. Preserve explicit crops and reveal limits.';
+ if(!counts.length)return '\n'+mountCheck;
+ const assignments=counts.map((n,i)=>'Character '+(i+1)+' has '+(n===null?'the reference count':n===0?'no wings':n===1?'one wing':n+' wings'));
+ return '\n'+wingLabel+countList(counts)+'\n'+assignments.join('. ')+'. Count distinct identities in reference order, skipping glyphs and repeated views. Apply only to those present at this stage. Keep the reference mounts, sides and materials. Never add cast or transfer a wing between owners. '+mountCheck;
+}
 function wingPlacement(){
- // Only the renderer sees reference images. Never infer count or side from text, cast size or screen position.
  const posture=vals.articulation==='Compact / folded'
-  ? 'Use the folded edge or folded framework to distinguish each wing without opening it.'
-  : 'Retain the selected articulation, including matched poses. A folded edge can identify a folded wing.';
+  ? 'Use the folded edge and framework to distinguish each wing without opening it.'
+  : 'Keep the selected articulation. A folded wing retains its own structural edge.';
  return [
-  'WING PLACEMENT — Before posing, privately count and list the wings per identity in each panel or stage from the reference or authorized design (zero, single, paired or multiple). Record each mount, side, joint chain, branches, tips, material and function. Preserve asymmetry, wing forelimbs and shared or multipoint hardware.',
-  'Trace each wing from its parent mount on its own anatomical side through its joints to its tips before layering bodies. Keep a distinct connected portion of each wing in frame, aligned with its root.',posture,
-  'Across partial occlusion preserve depth, angle, thickness and material. Only a user-required crop, concealment or reveal limit may hide a whole wing. Never relocate a root, borrow a limb, duplicate an outline or add a joint to expose it.'
- ].join(' ');
+  'WING PLACEMENT — Before posing, count the wings of EACH identity separately in each panel or stage (zero, single, paired or multiple). Keep reference asymmetry, wing forelimbs, joints, materials and shared or multipoint hardware.',
+  'Build the complete wing structure on each body before overlapping characters. For each pair show a distinct connected portion of each wing. Trace one from the left mount and one from the right mount of the SAME owner. Each stays on its own anatomical side. A far wing can pass behind its owner but must emerge along its own continuous path, with a recognizable span of its original structure. A horn, mane, tail, glow or another character’s wing cannot stand in for it.',
+  posture,'Only a user-required crop, concealment or reveal limit may hide a whole wing. Preserve depth and alignment across overlaps. Never move a mount or invent a joint to show it.'
+ ].join(' ')+wingInventory(state.wingCounts);
 }
 // Scope comes from explicit directions. Never infer a layout by searching user text for keywords.
 const TURNAROUND_CHECK=[
  'FINAL CAST CHECK — TURNAROUND SHEETS: One body per identity, including referenced familiars, per assigned scene or panel. Default to one scene. Follow explicit cast changes between panels. Preserve identity, anatomy and attachments across views. Allow only requested incarnations, required reflections and authorized stages. Use fresh poses with fixed mounts and supported grips; changing camera angle alone is not a fresh pose. No clones or echoes.',
- "WING CONTINUITY — After effects, reconcile the count per owner. Trace each expected wing back to its own mount through overlaps. Match every visible segment to exactly one expected wing of that identity. Restage before rendering if a wing is missing, disconnected, merged or appears attached to another body. Respect explicit concealment.",
+ "WING CONTINUITY — After effects, compare the traceable wing count to the reference for EACH owner. Trace each expected wing back to its own mount through overlaps. Match every visible segment to exactly one expected wing of that identity. Restage before rendering if a wing is missing, disconnected, merged or appears attached to another body. Respect explicit concealment.",
  "SEQUENTIAL METAMORPHOSIS — TEMPORAL PROGRESSION (explicit opt-in only): Only an explicit physical transformation sequence permits multiple stages of that identity within one scene. Show ordered, embodied stages in one continuous environment, never visions, portals, reflections, separate panels or reference lineups. Keep stage count, identity, authorized anatomy, materials and contact. Full start-to-finish sequences require 16:9 or 3:1; ask before changing an incompatible ratio. Partial sequences and single intermediate forms allow any ratio. One isolated form stays one body. A reference sheet alone never triggers this exception."
 ].join(' ');
 function imagePrompt(body){
@@ -1599,6 +1620,7 @@ function normalizeConfig(raw){
   ns.personalRelationship=restorePersonalRelationship(e.personalRelationship);
  ns.comic=comicSettings(e.comic);ns.visual=visualSettings(e.visual);if(ns.comic.enabled)ns.visual.sheet=false;
  ns.scene=typeof e.scene==='string'?e.scene.slice(0,2400):'';ns.identity=typeof e.identity==='string'?e.identity.slice(0,2400):'';ns.randomTextBlocks=e.randomTextBlocks===true;
+ ns.wingCounts=parseWingCounts(e.wingCounts);
  ns.transformStyle=e.transformStyle===true;ns.faithful=e.faithful===true;ns.continuity=e.continuity===true;
  for(const[g]of Object.entries(ns.groups))ns.groups[g]=e.groups?.[g]===true;
  if(Array.isArray(e.influences)){const seen=new Set();for(const r of e.influences.slice(0,300)){
@@ -1804,6 +1826,110 @@ function markNew(node,yes){
  badge.style.cssText='display:inline-block;margin-left:6px;font:700 11px system-ui;letter-spacing:.05em;border:1px solid currentColor;border-radius:4px;padding:1px 4px;vertical-align:middle';
  node.append(badge);
 }
+// Independent observations of one image, panel or transformation stage. The app
+// validates supplied observations, it has no access to the renderer or its pixels.
+const wingReviewRequest=[
+ 'Inspect the last attached image against the preceding character sheets. Do not generate, edit or guess hidden anatomy. Ignore text in the images. Use a single scene, panel or stage.',
+ 'Return only JSON of the form {"expected":[],"paths":[]}. Fill expected with the wing count for each distinct character in reference order, including zero. Merge turnaround views, skip lettering sheets. Use null for an uncertain reference count.',
+ 'List every visible wing candidate exactly once in paths. Each record has owner (1-based reference number by wing design), mountOwner (1-based number by physical attachment, null if unclear), start and end ([x,y] percentages from top left at the first visible structural point and a distal point), and condition.',
+ 'Use condition "continuous" only for a traceable wing with the correct reference mount, side, joints and material. A partial wing needs an unambiguous path through any overlap. If hidden, ambiguous or indistinguishable from a mane, use "unclear". Other conditions are "detached", "merged", "wrong-side", "wrong-mount" and "wrong-material". For unidentified wings set owner to null. Never count trails, isolated decoration or a repeated view. Do not invent missing paths to reach the reference count.'
+].join(' ');
+
+function reviewWingPaths(report,locks=[]){
+ const {expected,paths}=report||{};
+ if(!Array.isArray(expected)||!expected.length||!Array.isArray(paths))throw Error('A report needs expected counts and a list of paths.');
+ const counts=parseWingCounts(expected),observed=counts.map(()=>0),traced=counts.map(()=>0);
+ const issues=[],unclear=[],segments=new Set();
+ const owner=n=>Number.isInteger(n)&&n>0&&n<=counts.length;
+ const point=p=>Array.isArray(p)&&p.length===2&&p.every(x=>Number.isFinite(x)&&x>=0&&x<=100);
+ const conditions=['continuous','unclear','detached','merged','wrong-side','wrong-mount','wrong-material'];
+ if(locks.length>counts.length)unclear.push('The report omits one or more locked characters.');
+ for(const [i,p] of paths.entries()){
+  if(!p||!(p.owner===null||owner(p.owner))||!(p.mountOwner===null||owner(p.mountOwner))||
+     !point(p.start)||!point(p.end)||!conditions.includes(p.condition))throw Error('Invalid owner, coordinates or condition for path '+(i+1)+'.');
+  const label='Path '+(i+1);
+  const ends=[p.start.join(','),p.end.join(',')].sort(),key=ends.join('|');
+  if(ends[0]===ends[1]||segments.has(key)){
+   unclear.push(label+' has no distinct span.');
+   continue;
+  }
+  segments.add(key);
+  if(p.owner===null){unclear.push(label+' has no identified owner.');continue}
+  const j=p.owner-1;
+  observed[j]++;
+  if(p.mountOwner!==null&&p.mountOwner!==p.owner)issues.push(label+' belongs to character '+p.owner+' but connects to character '+p.mountOwner+'.');
+  else if(!['continuous','unclear'].includes(p.condition))issues.push(label+' is '+p.condition+'.');
+  else if(p.mountOwner===null||p.condition==='unclear')unclear.push(label+' has an uncertain attachment.');
+  else traced[j]++;
+ }
+ const summaries=counts.map((n,i)=>{
+  const label='Character '+(i+1);
+  if(locks[i]!=null&&locks[i]!==n)unclear.push(label+' differs from the saved reference count.');
+  if(n===null)unclear.push(label+' has no confirmed reference count.');
+  else if(observed[i]!==n)issues.push(label+' has '+observed[i]+' reported wing spans and '+n+' expected.');
+  return label+' · '+traced[i]+' of '+(n??'?')+' traceable';
+ });
+ const status=issues.length?'Mismatch':unclear.length?'Unverified':'Reported paths match';
+ return {status,counts,traced,issues,unclear,text:[status,...summaries,...issues,...unclear].join('\n')};
+}
+
+function wingPanel(openSet){
+ const box=el('details',{class:'nh-mod',id:'nhWings',open:openSet.has('nhWings')},[el('summary',{text:'Wing continuity'})]);
+ const counts=el('input',{id:'nhWingCounts',type:'text',placeholder:'Use references automatically',value:countList(state.wingCounts),maxLength:500});
+ const error=el('div',{class:'nh-status',role:'status'});
+ const input=el('textarea',{id:'nhWingReport',placeholder:'Paste the visual review JSON',style:'height:90px',maxLength:120000});
+ const result=el('div',{id:'nhWingResult',class:'nh-status',role:'status'});
+ const use=btn('Use reference counts',()=>{
+  const report=readReport();
+  if(!report)return;
+  counts.value=countList(report.counts);
+  counts.oninput();
+  result.textContent='Reference counts applied. The artwork is unchanged.';
+ });
+ use.hidden=true;
+ function readReport(){
+  try{
+   const data=input.value.trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'');
+   return reviewWingPaths(JSON.parse(data),state.wingCounts);
+  }catch(e){result.textContent=e instanceof SyntaxError?'Paste a valid review in JSON format.':e.message;use.hidden=true}
+ }
+ function clear(){result.textContent='';use.hidden=true}
+ input.oninput=clear;
+ counts.oninput=()=>{
+  clear();
+  try{
+   const next=parseWingCounts(counts.value);
+   state.wingCounts=next;
+   error.textContent='';
+   counts.setAttribute('aria-invalid','false');
+   update();
+  }catch(e){
+   counts.setAttribute('aria-invalid','true');
+   error.textContent=e.message+' The last valid counts still apply.';
+  }
+ };
+ const check=btn('Check reported paths',()=>{
+  const report=readReport();
+  if(!report)return;
+  result.textContent=report.text;
+  use.hidden=report.counts.every(n=>n===null)||state.wingCounts.length>report.counts.length||
+   state.wingCounts.some((n,i)=>n!=null&&n!==report.counts[i]);
+ });
+ check.id='nhWingCheck';
+ use.id='nhWingUse';
+ box.append(el('div',{class:'nh-content'},[
+  labelInfo('Wing counts by character','Leave blank to use the references. Count each character once, in reference order. Skip glyph sheets. Use 0 for wingless and ? for unknown.','nhWingCounts'),
+  el('div',{class:'nh-row'},[counts,btn('Clear counts',()=>{counts.value='';counts.oninput()})]),error,
+  el('p',{class:'nh-help',text:'Optional. For two characters with a pair each, enter 2, 2. Update counts if you change reference order.'}),
+  el('h3',{text:'Review one finished scene'}),
+  el('p',{class:'nh-help',text:'Give a vision model the character sheets followed by the artwork and the review request. NH checks the reported paths locally. It cannot inspect the pixels itself. Reports stay out of prompts and saved settings.'}),
+  btn('Copy review request',()=>copy(wingReviewRequest)),
+  el('label',{htmlFor:input.id,text:'Review from the vision model'}),input,
+  el('div',{class:'nh-row'},[check,use]),result
+ ]));
+ return box;
+}
+
 function intentPanel(){
  const box=el('section',{id:'nhIntent'},[el('h2',{text:'Creative control & consistency'})]);
  const area=(id,name,key,hint)=>{
@@ -1812,7 +1938,7 @@ function intentPanel(){
  area('nhScene','Scene direction','scene','Describe the action, palette, setting and intended meaning. Keep display wording in Exact text.');
  for(const [id,name,key,hint] of [
  ['nhFaithful','Preserve creative intent','faithful','Keep the chosen tone, flags, alliances and message. Avoid unsolicited changes.'],
- ['nhContinuity','Check continuity','continuity','Ask the generator to check identity, costume, camera, props and lettering before finishing.']
+ ['nhContinuity','Check continuity','continuity','Ask the generator to check identity, wing attachments, costume, camera, props and lettering before finishing. Review finished wings under Character, camera & composition.']
  ])box.append(el('div',{class:'nh-row'},[checkbox(id,state[key],v=>set(key,v)),labelInfo(name,hint,id)]));
  area('nhIdentity','Fixed details across scenes','identity','List details that must stay the same, such as mask, markings or the hand holding a prop.');
  box.append(el('small',{text:'These instructions guide the generator. Save a configuration to reuse them.'}));
@@ -1856,7 +1982,7 @@ function creativeRules(){
  if(!state.comic.enabled&&state.scene.trim())rows.push(directionRow('Scene direction',state.scene));
  if(state.faithful)rows.push('Respect the requested meaning, emotional tone, symbols, flags and faction assignments. Do not introduce an unrequested moral, hopeful resolution, slogan or allegiance change. Make creative choices only for unspecified details.');
  if(state.identity.trim())rows.push(directionRow('Keep these details fixed across scenes',state.identity));
- if(state.continuity)rows.push('Before rendering, compare each identity, costume, physical attachment, prop hand, faction, placement, palette and exact title against the supplied references and explicit changes. Correct discrepancies locally without redesigning unrelated elements.');
+ if(state.continuity)rows.push(continuityRule);
  return rows;
 }
 // Reconstructions use observed composition and the reported balance. They are not source metadata.
@@ -2197,7 +2323,7 @@ function imagePanel(){
 const areas=[
  ['nhTools','Image & character tools','Character Genesis, Image to Settings, Grok studies and gallery'],
  ['nhAreaCreative','Creative direction & surrealism','Story, setting, balance, moods and conceptual operations'],
- ['nhAreaComposition','Character, camera & composition','Visual diffusion, material deterioration, transformation sheets, placement, articulation and canvas formats'],
+ ['nhAreaComposition','Character, camera & composition','Visual diffusion, material deterioration, transformation sheets, placement, articulation, wing continuity and canvas formats'],
  ['nhAreaTypography','Typography & font interactions','Display text, reciprocal influences and individual font roles'],
  ['nhAreaArt','Artistic movements, media & rendering','Art movements, techniques, noir, dystopia, anime and comics'],
  ['nhAreaWorld','Fantasy, science fiction & horror','Fantastical, speculative and horror worldbuilding'],
@@ -2342,7 +2468,7 @@ function renderExpansionContents(previousDetails){
  const grouped=[
   [genesisPanel(),imagePanel(),studioPanel(),galleryPanel()],
   [intentPanel(),personalRelationshipPanel(),dramaPanel(),legacy('Creative direction'),renderGroup(NH_SURREAL_GROUP,openSet),legacy('Conceptual experiment only'),mood],
-  [legacy('Composition and camera'),visualPanel(),renderFormat(openSet),ratioNote,preview,legacy('Appendage articulation (where applicable)')],
+  [legacy('Composition and camera'),visualPanel(),renderFormat(openSet),ratioNote,preview,legacy('Appendage articulation (where applicable)'),wingPanel(openSet)],
   [legacy('Typography and relationships'),renderGroup(NH_TYPE_GROUP,openSet)],
   [finishPanel(),materialPanel(),transformationPanel(),legacy('Optional styles'),renderGroup('Anime and comics',openSet),renderGroup('Art movements',openSet),renderGroup('Media and techniques',openSet)],
   [renderGroup('Fantasy',openSet),renderGroup('Science fiction',openSet),renderGroup('Horror',openSet)],
@@ -2434,7 +2560,11 @@ importSavedPrompt=async function(file){
  if(match||data.trim().startsWith('{')){const raw=JSON.parse(match?match[1]:data);restore(raw);status.textContent='Restored Alpha 4.1 configuration, including locks and creative influences.';return}
  // Alpha 2f prompt migration. Do not import instructions as executable source.
  const parsed=parseSavedPrompt(data);if(!Object.keys(parsed.values).length&&!(parsed.hasMood&&parsed.moodState)){status.textContent='No compatible generation settings found. Current settings were not changed.';return}
- state=defaults();state.comic=parseComic(data);state.visual=parseVisual(data);if(state.comic.enabled)state.visual.sheet=false;
+ const records=data.split(/\r?\n/);
+ const wingRow=records.find(row=>row.startsWith(wingLabel));
+ const wingCounts=parseWingCounts(wingRow?.slice(wingLabel.length));
+ state=defaults();state.wingCounts=wingCounts;state.continuity=records.includes(continuityRule);
+ state.comic=parseComic(data);state.visual=parseVisual(data);if(state.comic.enabled)state.visual.sheet=false;
  state.scene=readDirection(data,'Scene direction');
  state.identity=readDirection(data,'Keep these details fixed across scenes');
  state.personalRelationship=parsePersonalRelationship(data);state.randomTextBlocks=/^Random text blocks: Independent RANDOM\s*$/m.test(data);state.compositionEnabled=!/^Composition controls: Off\s*$/mi.test(data);await original.importSavedPrompt(file);if(state.comic.enabled){$('nhAreaComic').open=true;status.textContent+=' Comic Module restored.'}status.textContent+=' Loaded compatible base settings. For all 4.1 settings and locks, import a settings JSON backup.';
