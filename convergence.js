@@ -657,11 +657,11 @@ function rollVariation(){
    state.worldSeed=variedIndex('world',worldPool(),state.worldSeed);
    changed.push('setting');
   }
- if(!state.scene.trim()){
-  if(state.compositionEnabled&&!locks.pose&&vals.pose==='Independent RANDOM'){
+ if(state.compositionEnabled&&!locks.pose&&vals.pose==='Independent RANDOM'){
    state.poseSeed=variedIndex('pose',randomPoseCues,state.poseSeed);
    changed.push('pose');
   }
+ if(!state.scene.trim()){
   if(!locks.surrealEvent&&vals.surrealEvent==='Independent RANDOM'&&active('surrealEvent')){
    state.randomEvent=eventNames[variedIndex('event',eventNames,eventNames.indexOf(state.randomEvent))];
    changed.push('surreal event');
@@ -675,8 +675,27 @@ function rollVariation(){
  return changed;
 }
 function freshPoseSeed(){return freshWorldSeed()}
+const scenePoseCues=[
+ "weight transferring into the action",
+ "torso winding up before the gesture",
+ "a low center of gravity with an oblique reach",
+ "a turn led by the gaze while the body follows",
+ "a diagonal shift across the point of support",
+ "compression just before release",
+ "a controlled follow-through with a counterbalancing twist",
+ "a moment of suspension between movements",
+ "one side extending while the other braces",
+ "attention returning toward the source of motion",
+ "a pivot around a planted support",
+ "an asymmetric pause under tension",
+ "the body angled against resistance",
+ "a shift from compression into extension",
+ "momentum carrying the body past the gesture",
+ "a change of direction with the head leading"
+];
 function poseDirection(){
- if(!state.compositionEnabled||vals.pose!=='Independent RANDOM'||state.scene.trim())return '';
+ if(!state.compositionEnabled||vals.pose!=='Independent RANDOM')return '';
+ if(state.scene.trim())return 'POSE STARTING POINT (app-randomized): '+scenePoseCues[state.poseSeed%scenePoseCues.length]+'. Apply only to unspecified movement. Adapt or discard this cue to respect explicit direction, anatomy, action intensity and contact. Vary other participants independently.';
  return 'POSE STARTING POINT (independent app-randomized cue): '+randomPoseCues[state.poseSeed%randomPoseCues.length]+'. For multiple characters, vary other participants independently. Adapt posture, contact and motion to anatomy, action intensity and camera; retain fixed anchors. Stage a distinct silhouette before applying likeness. Ignore reference gestures, head tilt and hand poses unless expressly requested.';
 }
 // Resolve once per setup, independently of the world seed. A preview, copy or
@@ -1237,6 +1256,10 @@ const WING_PLACEMENT=[
  'Keep both wings readable where the pose permits. Never move a root, open a folded wing, attach a wing to a foreground figure or invent a second outline, joint, membrane or tip to improve visibility. Correct ownership and continuity take priority over exposure.'
 ].join(' ');
 // Scope comes from explicit directions. Never infer a layout by searching user text for keywords.
+const narrativePoseRule=`REFERENCE POSE EXCLUSION / NARRATIVE-DRIVEN RANDOMIZATION — ALWAYS ACTIVE
+Use sheet views only for identity, anatomy, proportions, joint limits, attachments and materials. Honor explicit poses and locked controls first. Resolve each character’s intent, emotion and physical action before framing. For ensembles, give each participant a distinct, complementary action in the same event. Connect them through gaze, movement, expression, contact or consequence.
+Independently vary each character’s unconstrained spine curvature, torso twist and lean, head and gaze, weight distribution, limb contacts and flexion, stride and compression, wing sweep and fold, tail carriage and expression as applicable. Derive balance, hair, clothing and gear motion from force and momentum. Preserve anatomy, mounts and grips.
+Compare each body against every sheet pose. Reject copied, mirrored, rotated or reframed equivalents. Require meaningful differences in at least four applicable articulation variables where anatomy and explicit directions permit. Avoid default showcase poses and passive lineups unless requested.`;
 function poseCheck(){
  const lines=['Honor directed poses, articulation and coordination. Preserve mounts and grips.'];
  if(vals.pose==='Independent RANDOM')lines.push('Reject sheet poses. Derive each stance and joint angle from the action; changing camera angle alone is not a fresh pose.');
@@ -1266,6 +1289,10 @@ function imagePrompt(body){
  const compactSingle=state.format==='Optimized master'&&!comic&&!state.visual.sheet&&vals.castScale==='Individual characters'&&vals.patriot==='Off';
  const cast=comic?TURNAROUND_CHECK.replace('Default to one scene.','Use the comic panel count. Honor explicit visibility exceptions in the comic selection.'):TURNAROUND_CHECK+(compactSingle?' For one identity, stage a solitary figure. Keep background and foreground clear of additional figures unless the story explicitly requires them.':'');
  const check=state.visual.sheet?'FRAME CHECK: Verify exactly '+state.visual.stages+' stages in order on a '+currentRatio()+' canvas. Check anatomy, visibility and continuity at every stage.':comic?'FRAME CHECK — Verify reading order, panel count, contacts, reveal limits and authorized wording. Exclude all staging notes from lettering. Apply framing within panels on the '+currentRatio()+' page.':frame;
+ if(!isLegacy()){
+  const poseLine=/^REFERENCE POSE DECOUPLING — ALWAYS ACTIVE:.*$/m;
+  body=poseLine.test(body)?body.replace(poseLine,line=>line+'\n'+narrativePoseRule):body+'\n\n'+narrativePoseRule;
+ }
  const suffix='\n\n'+themeRule()+verseRule()+scopeCheck+cast+' '+poseCheck()+'\n'+check;
  return signedPrompt(body.endsWith(suffix)?body:body+suffix);
 }
