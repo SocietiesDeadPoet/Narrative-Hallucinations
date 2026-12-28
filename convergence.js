@@ -1301,7 +1301,7 @@ function normalizeConfig(raw){
  ns.direction=restoreDirection(e.direction);
   ns.personalRelationship=restorePersonalRelationship(e.personalRelationship);
  ns.comic=comicSettings(e.comic);ns.visual=visualSettings(e.visual);if(ns.comic.enabled)ns.visual.sheet=false;
- ns.scene=textValue(e.scene,2400);ns.identity=textValue(e.identity,2400);ns.randomTextBlocks=e.randomTextBlocks===true;
+ ns.scene=typeof e.scene==='string'?e.scene.slice(0,2400):'';ns.identity=typeof e.identity==='string'?e.identity.slice(0,2400):'';ns.randomTextBlocks=e.randomTextBlocks===true;
  ns.transformStyle=e.transformStyle===true;ns.faithful=e.faithful===true;ns.continuity=e.continuity===true;
  for(const[g]of Object.entries(ns.groups))ns.groups[g]=e.groups?.[g]===true;
  if(Array.isArray(e.influences)){const seen=new Set();for(const r of e.influences.slice(0,300)){
@@ -1549,14 +1549,27 @@ function transformationRule(target){
   'Build forms using the chosen tradition’s native techniques, shapes, edges, textures and handling of light.';
  return 'COMPLETE ARTISTIC STYLE TRANSFORMATION — '+target+'. Rebuild the entire composition in this medium or style, beyond surface effects. References define identity. Translate faces, anatomy, clothing, equipment, setting and any requested lettering into one visual language. Preserve age, likeness, species, limb counts, defining material cues, markings and fixed details. '+craft+' Derive gesture and ornament from the subject and scene. Respect the chosen composition, palette, style weights, world, narrative, interactions and active modules. This opt-in transformation changes the visual medium only, never the other controls.';
 }
+function directionRow(label,value){
+ return value===value.trim().replace(/\s+/g,' ')?label+': '+value:label+' (JSON): '+JSON.stringify(value);
+}
+function readDirection(data,label){
+ const prefix=label+' (JSON): ',plain=label+': ';
+ for(const row of data.split(/\r?\n/)){
+  if(row.startsWith(plain))return row.slice(plain.length,plain.length+2400);
+  if(row.startsWith(prefix)){
+   try{const value=JSON.parse(row.slice(prefix.length));if(typeof value==='string')return value.slice(0,2400)}catch{}
+  }
+ }
+ return '';
+}
 function creativeRules(){
  const rows=directionRules();
   rows.push(...personalRelationshipRules());
  const target=state.transformStyle&&transformationTarget();
  if(target)rows.push(transformationRule(target));
- if(state.scene.trim())rows.push('Scene direction: '+state.scene.trim().replace(/\s+/g,' '));
+ if(state.scene.trim())rows.push(directionRow('Scene direction',state.scene));
  if(state.faithful)rows.push('Respect the requested meaning, emotional tone, symbols, flags and faction assignments. Do not introduce an unrequested moral, hopeful resolution, slogan or allegiance change. Make creative choices only for unspecified details.');
- if(state.identity.trim())rows.push('Keep these details fixed across scenes: '+state.identity.trim().replace(/\s+/g,' '));
+ if(state.identity.trim())rows.push(directionRow('Keep these details fixed across scenes',state.identity));
  if(state.continuity)rows.push('Before rendering, compare each identity, costume, physical attachment, prop hand, faction, placement, palette and exact title against the supplied references and explicit changes. Correct discrepancies locally without redesigning unrelated elements.');
  return rows;
 }
@@ -2109,7 +2122,10 @@ importSavedPrompt=async function(file){
  if(match||data.trim().startsWith('{')){const raw=JSON.parse(match?match[1]:data);restore(raw);status.textContent='Restored Alpha 4.1 configuration, including locks and creative influences.';return}
  // Alpha 2f prompt migration. Do not import instructions as executable source.
  const parsed=parseSavedPrompt(data);if(!Object.keys(parsed.values).length&&!(parsed.hasMood&&parsed.moodState)){status.textContent='No compatible generation settings found. Current settings were not changed.';return}
- state=defaults();state.comic=parseComic(data);state.visual=parseVisual(data);if(state.comic.enabled)state.visual.sheet=false;state.personalRelationship=parsePersonalRelationship(data);state.randomTextBlocks=/^Random text blocks: Independent RANDOM\s*$/m.test(data);state.compositionEnabled=!/^Composition controls: Off\s*$/mi.test(data);await original.importSavedPrompt(file);if(state.comic.enabled){$('nhAreaComic').open=true;status.textContent+=' Comic Module restored.'}status.textContent+=' Loaded compatible base settings. For all 4.1 settings and locks, import a settings JSON backup.';
+ state=defaults();
+ state.scene=readDirection(data,'Scene direction');
+ state.identity=readDirection(data,'Keep these details fixed across scenes');
+ state.comic=parseComic(data);state.visual=parseVisual(data);if(state.comic.enabled)state.visual.sheet=false;state.personalRelationship=parsePersonalRelationship(data);state.randomTextBlocks=/^Random text blocks: Independent RANDOM\s*$/m.test(data);state.compositionEnabled=!/^Composition controls: Off\s*$/mi.test(data);await original.importSavedPrompt(file);if(state.comic.enabled){$('nhAreaComic').open=true;status.textContent+=' Comic Module restored.'}status.textContent+=' Loaded compatible base settings. For all 4.1 settings and locks, import a settings JSON backup.';
  }catch(e){status.textContent='Unable to load configuration: '+e.message+'. Current settings were not changed.'}
 };
 $('importFile').accept='.txt,.json,text/plain,application/json';
