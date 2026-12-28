@@ -133,3 +133,33 @@ test('damaged compression falls back to the canonical section for each affected 
     }finally{rule.text=saved}
   }
 });
+
+test('pose and wing freedom follow independent controls, local space and canvas',()=>{
+ const state=reset();
+ Object.assign(state,{compositionEnabled:true,formatPreset:'Manual ratio',format:'Optimized master'});
+ const v=engine.vals;
+ Object.assign(v,{pose:'Independent RANDOM',articulation:'Independent RANDOM'});
+ for(const [ratio,room] of [['4:5','narrow'],['16:9','wide'],['1:1','square']]){
+  v.ratio=ratio;
+  const saved=JSON.stringify(engine.configuration());
+  for(const text of [engine.output(),engine.selectionExport()]){
+   assert.ok(text.includes('Reject sheet poses'));
+   assert.ok(text.includes('the '+room+' frame and local clearance'));
+   assert.match(text,/Fold, half-open or extend/);
+   assert.match(text,/Honor directed poses, articulation and coordination/);
+   verify(text);
+  }
+  assert.equal(JSON.stringify(engine.configuration()),saved);
+ }
+ state.comic.enabled=true;
+ assert.match(engine.output(),/each panel or stage and local clearance/);
+ state.comic.enabled=false;
+ v.articulation='Compact / folded';
+ assert.doesNotMatch(engine.output(),/Fold, half-open or extend/);
+ assert.match(engine.output(),/Reject sheet poses/);
+ v.pose='Walking or moving';
+ assert.doesNotMatch(engine.output(),/Reject sheet poses/);
+ v.articulation='Independent RANDOM';
+ assert.match(engine.output(),/Fold, half-open or extend/);
+ assert.doesNotMatch(engine.output(),/Reject sheet poses/);
+});
