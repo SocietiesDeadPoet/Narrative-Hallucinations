@@ -1237,10 +1237,20 @@ const WING_PLACEMENT=[
  'Keep both wings readable where the pose permits. Never move a root, open a folded wing, attach a wing to a foreground figure or invent a second outline, joint, membrane or tip to improve visibility. Correct ownership and continuity take priority over exposure.'
 ].join(' ');
 // Scope comes from explicit directions. Never infer a layout by searching user text for keywords.
+function poseCheck(){
+ const lines=['Honor directed poses, articulation and coordination. Preserve mounts and grips.'];
+ if(vals.pose==='Independent RANDOM')lines.push('Reject sheet poses. Derive each stance and joint angle from the action; changing camera angle alone is not a fresh pose.');
+ if(vals.articulation==='Independent RANDOM'){
+  const [w,h]=currentRatio().split(':').map(Number);
+  const room=state.comic.enabled||state.visual.sheet?'each panel or stage':w<h?'the narrow frame':w>h?'the wide frame':'the square frame';
+  lines.push('Fit mobile wings to '+room+' and local clearance. Fold, half-open or extend as action permits. No automatic spread.');
+ }
+ return lines.join(' ');
+}
 const TURNAROUND_CHECK=[
- 'FINAL CAST CHECK — TURNAROUND SHEETS: One body per identity, including referenced familiars, per assigned scene or panel. Default to one scene. Follow explicit cast changes between panels. Preserve identity, anatomy and attachments across views. Allow only requested incarnations, required reflections and authorized stages. Use fresh poses with fixed mounts and supported grips; changing camera angle alone is not a fresh pose. No clones or echoes.',
- "If crowding would distort anatomy, reposition whole characters in depth or adjust unlocked framing first. Respect fixed anchors, contacts and crops. Allow natural overlap. Trace each hand from wrist through palm to its own digits. Preserve reference count and joints through occlusion. No fused fingers or stray tips.",
- "After effects, verify each visible wing segment belongs to exactly one continuous wing on the correct body. Reconcile each whole wing with its original attachments. Never count visible fragments as separate wings. Preserve natural occlusion.",
+ 'FINAL CAST CHECK — TURNAROUND SHEETS: One body per identity, including referenced familiars, per assigned scene or panel. Default to one scene. Follow explicit cast changes between panels. Preserve identity, anatomy and attachments across views. Allow only requested incarnations, required reflections and authorized stages. No clones or echoes.',
+ "Before crowding distorts anatomy, reposition whole characters in depth or adjust unlocked framing. Respect fixed anchors, contacts and crops. Allow natural overlap. Trace each hand from wrist through palm to its own digits. Preserve reference count and joints through occlusion. No fused fingers or stray tips.",
+ "After effects, trace each visible wing segment to one wing and its original owner and mounts. Never count visible fragments as separate wings. Preserve natural occlusion.",
  "SEQUENTIAL METAMORPHOSIS — TEMPORAL PROGRESSION (explicit opt-in only): Only an explicit physical transformation sequence permits multiple stages of that identity within one scene. Show ordered, embodied stages in one continuous environment, never visions, portals, reflections, separate panels or reference lineups. Keep stage count, identity, authorized anatomy, materials and contact. Full start-to-finish sequences require 16:9 or 3:1; ask before changing an incompatible ratio. Partial sequences and single intermediate forms allow any ratio. One isolated form stays one body. A reference sheet alone never triggers this exception."
 ].join(' ');
 function imagePrompt(body){
@@ -1256,7 +1266,7 @@ function imagePrompt(body){
  const compactSingle=state.format==='Optimized master'&&!comic&&!state.visual.sheet&&vals.castScale==='Individual characters'&&vals.patriot==='Off';
  const cast=comic?TURNAROUND_CHECK.replace('Default to one scene.','Use the comic panel count. Honor explicit visibility exceptions in the comic selection.'):TURNAROUND_CHECK+(compactSingle?' For one identity, stage a solitary figure. Keep background and foreground clear of additional figures unless the story explicitly requires them.':'');
  const check=state.visual.sheet?'FRAME CHECK: Verify exactly '+state.visual.stages+' stages in order on a '+currentRatio()+' canvas. Check anatomy, visibility and continuity at every stage.':comic?'FRAME CHECK — Verify reading order, panel count, contacts, reveal limits and authorized wording. Exclude all staging notes from lettering. Apply framing within panels on the '+currentRatio()+' page.':frame;
- const suffix='\n\n'+themeRule()+verseRule()+scopeCheck+cast+'\n'+check;
+ const suffix='\n\n'+themeRule()+verseRule()+scopeCheck+cast+' '+poseCheck()+'\n'+check;
  return signedPrompt(body.endsWith(suffix)?body:body+suffix);
 }
 function referenceContract(standalone=true){
