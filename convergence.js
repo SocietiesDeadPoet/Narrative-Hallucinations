@@ -1038,6 +1038,7 @@ function visualRules(){
   for(const item of effects)rules.push(label(item)+': '+evidence(item));
  }
  rules.push('Overall diffusion sets extent only. Show '+extent+'. No collage seams, new lettering, duplicate bodies or detached anatomy. Keep identities, joint and appendage roots, palette, authorized text and panel boundaries intact.');
+ rules.push('On paired wings preserve both leading edges and a broad connected area of each wing in its original material. Carry the full effect across eligible surfaces and trailing edges while keeping the two outlines distinct.');
  if(f.intensity>=76&&effects.some(x=>x.name==='Particle Dispersion'&&x.influence>=51)){
   rules.push('Make dispersion legible at thumbnail size. Across the selected extent, show a continuous change from intact surface through visibly perforated edges to separated fragments streaming into depth. Preserve the underlying silhouette and every anatomical attachment. Keep the source and trail distinct from loose scenery.');
   if(media.some(x=>x.name==='Light and energy'&&x.influence>=76))rules.push('Thread visible light through the opening gaps and carry it along the fragment paths.');
@@ -1207,10 +1208,22 @@ function influenceLine(r){
 }
 const CORE_LOCKS='Preserve each intended character: identity, face, gender presentation, species, intrinsic anatomy and materials, proportions, limb and appendage counts, laterality, and distinguishing equipment. Repeated reference views are the same identity. Ignore reference filename, sheet layout and pose; generate a new suitable pose. Fix anatomical and mechanical attachment roots in body-local space. Each paired structure has its own left/right root; scapular structures attach at their actual shoulder-blade mounts, not the neck or same side. Body posture and parent motion determine attachment orientation; rigid mounts stay rigid, joints and flexible structures articulate within their limits. Wings, tails, limbs, prostheses and carried equipment remain attached and anatomically supported; retain visibility through camera/framing, never duplicated or relocated anatomy. Establish functional grips, support points, hand anatomy, wrist alignment and front/back orientation before composing; hands stay behind a held shield at its rear contact, never through the face. Keep projected items attached to their source without inventing hardware. Preserve natural occlusion and coherent contact. New art influences never override identity, anatomical roots, equipment integrity, explicit exact wording or strict noir color restrictions.';
 const ACCESS_LOCKS='Keep each character recognizable. Keep their face, species, gender presentation, body materials, proportions, limbs and equipment. Make a new pose, not a copy of the reference pose. Fix the roots and count of every body part. Left and right paired structures stay on their own sides; shoulder-mounted appendages follow their real shoulder-blade attachments. Let posture and movement guide attached parts. Rigid mounts stay fixed; flexible or jointed parts move naturally. Show important anatomy by adjusting framing, not by adding, moving or duplicating body parts. Keep all grips, wrists, hands and equipment supports physically correct. A shield hand stays behind the shield, never through it. Projected equipment stays linked to its source. Preserve exact text and strict noir color rules. No style may change these rules.';
+// A profile can hide the far wing. Count from all views before projecting the pose.
+function wingPlacement(){
+ const folded=vals.articulation==='Compact / folded';
+ const matched=vals.coordination==='Matched local articulation';
+ const layout=folded
+  ?'Keep both folded. Show two layered contours with a distinct leading edge and folded surface for each. Use depth and contrast without opening the wings.'
+  :'Stage the far wing first with a broad span clear of the neck and torso. Frame both wings from base to tip with background space beyond each outer edge. Separate the far wing from similar hair, foliage or ornament by depth and contrast. Keep the two spans distinct even when layered.';
+ const adjust=matched
+  ?'Keep matched joint angles. Separate the silhouettes through body orientation and depth.'
+  :'If they merge, adjust torso turn or supported wing angles within the selected pose and coordination.';
+ return 'WING PLACEMENT — Resolve each character independently in every shot or stage. Use all available views and the specified design to preserve the exact wing count, including zero, single wings and multiple pairs. Never complete an intentional asymmetry or transfer wings between characters. Trace each wing from its own anatomical or mechanical mount through its joints to its tip. Preserve its materials and role, including wings that serve as forelimbs. For each actual pair only, before lettering or effects, distinguish both leading edges even when one is hidden in a profile reference. '+layout+' '+adjust+' Honor explicit crops, concealment and stage-specific anatomy.';
+}
 // Scope comes from explicit directions. Never infer a layout by searching user text for keywords.
 const TURNAROUND_CHECK=[
  'FINAL CAST CHECK — TURNAROUND SHEETS: One body per identity, including referenced familiars, per assigned scene or panel. Default to one scene. Follow explicit cast changes between panels. Preserve identity, anatomy and attachments across views. Allow only requested incarnations, required reflections and authorized stages. Use fresh poses with fixed mounts and supported grips; changing camera angle alone is not a fresh pose. No clones or echoes.',
- "For each existing wing pair in view, stage two distinct silhouettes at thumbnail size. Show each leading edge from its own anatomical mount through its first visible span, with a broad area of each wing clear of the other. If the far wing reads as a sliver or disappears, stagger elevation and sweep within joint limits until a gap opens between the outlines. Keep natural asymmetry, reference mounts and explicit framing or concealment. Never add wings.",
+ "Recount wings per character after lettering and effects. Trace each wing back to its own mount through any overlap. For each actual wing pair, check that both read at thumbnail size. A tip, ornament or trail alone does not count. If one disappears, clear the obstruction or restage the existing anatomy. Never add a wing. Honor explicit framing and concealment.",
  "SEQUENTIAL METAMORPHOSIS — TEMPORAL PROGRESSION (explicit opt-in only): Only an explicit physical transformation sequence permits multiple stages of that identity within one scene. Show ordered, embodied stages in one continuous environment, never visions, portals, reflections, separate panels or reference lineups. Keep stage count, identity, authorized anatomy, materials and contact. Full start-to-finish sequences require 16:9 or 3:1; ask before changing an incompatible ratio. Partial sequences and single intermediate forms allow any ratio. One isolated form stays one body. A reference sheet alone never triggers this exception."
 ].join(' ');
 function imagePrompt(body){
@@ -1226,7 +1239,12 @@ function imagePrompt(body){
  const compactSingle=state.format==='Optimized master'&&!comic&&!state.visual.sheet&&vals.castScale==='Individual characters'&&vals.patriot==='Off';
  const cast=comic?TURNAROUND_CHECK.replace('Default to one scene.','Use the comic panel count. Honor explicit visibility exceptions in the comic selection.'):TURNAROUND_CHECK+(compactSingle?' For one identity, stage a solitary figure. Keep background and foreground clear of additional figures unless the story explicitly requires them.':'');
  const check=state.visual.sheet?'FRAME CHECK: Verify exactly '+state.visual.stages+' stages in order on a '+currentRatio()+' canvas. Check anatomy, visibility and continuity at every stage.':comic?'FRAME CHECK — Verify reading order, panel count, contacts, reveal limits and authorized wording. Exclude all staging notes from lettering. Apply framing within panels on the '+currentRatio()+' page.':frame;
- const suffix='\n\n'+themeRule()+verseRule()+scopeCheck+cast+'\n'+check;
+ // Portrait page dimensions do not define the dimensions of individual comic panels.
+ const [width,height]=currentRatio().split(':').map(Number);
+ const fitPair=width<height&&!comic&&!state.visual.sheet&&vals.articulation!=='Compact / folded'
+  ?' For each body with paired wings, fit the entire wingspan inside the portrait before placing text. Reserve background space beyond the outermost tips of all pairs. Use depth or a diagonal span within the selected pose. If needed widen the framing minimally, preserving proportions, fixed anchors and explicit crops.'
+  :'';
+ const suffix='\n\n'+themeRule()+verseRule()+scopeCheck+cast+'\n'+check+fitPair;
  return signedPrompt(body.endsWith(suffix)?body:body+suffix);
 }
 function referenceContract(standalone=true){
@@ -1237,6 +1255,7 @@ function referenceContract(standalone=true){
   lines[1]='Reference contract: Count distinct identities before staging. All views, expressions and detail crops of one identity describe one body. Never reproduce sheet layouts, extra views or labels. Use content and assigned roles, never filenames. Characters supply identity, not pose or setting. Glyphs supply design, not cast or wording. Original characters need no sheet.';
  }
  lines.push('For each identity, merge all turnaround views and detail crops into one body plan. Match the reference tail count, including zero. For a single unbranched tail, trace one continuous path from one root to one tip. Preserve intentional multiple tails and branching exactly as shown. A hidden segment, reflection or motion trail never adds a tail.');
+ lines.push(wingPlacement());
  if(standalone)lines.push(...[surfaceDirection(),MATERIAL_INTEGRITY].filter(Boolean));
  if(state.reference===referenceModes[1])lines.push('If an intended existing identity is unknown, ask for its reference before generation.');
  if(state.reference===referenceModes[2])lines.push('Create distinct original characters fit for the chosen narrative where no sheets exist; do not ask for missing character sheets. Preserve supplied identities if present.');
