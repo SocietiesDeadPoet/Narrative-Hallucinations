@@ -50,7 +50,7 @@ function checkIntegrity(prompt){
 assert.ok(html.indexOf('src="./prompt-integrity.js')<html.indexOf('<script>'));
 run(source);
 run(fs.readFileSync('catalog.js','utf8'));
-let ext=fs.readFileSync('convergence.js','utf8').replace(/\}\)\(\);\s*$/, 'globalThis.test={parseVisual,parseComic,mirrorRay,reflectionRepair,studyConfig,densityVariant,output,configuration,restore,addInfluence,applyPreset,state:()=>state,activeInfluences,warnings,referenceContract,selectionExport,optimizedRules,optimizedSelection,revisedBlock,materialSelection,catalog,renderExpansion,worldDirection,worldFamilies,poseDirection};})();');
+let ext=fs.readFileSync('convergence.js','utf8').replace(/\}\)\(\);\s*$/, 'globalThis.test={WING_PLACEMENT,parseVisual,parseComic,mirrorRay,reflectionRepair,studyConfig,densityVariant,output,configuration,restore,addInfluence,applyPreset,state:()=>state,activeInfluences,warnings,referenceContract,selectionExport,optimizedRules,optimizedSelection,revisedBlock,materialSelection,catalog,renderExpansion,worldDirection,worldFamilies,poseDirection};})();');
 run(ext);
 const api=ctx.test;
 const get=id=>registry.get(id);
@@ -560,13 +560,15 @@ assert.match(get('out').value,/ALPHA 4.1/);
 assert.ok(get('out').value.includes(anatomyPriority));
 assert.ok(api.catalog.size>=200);console.log('catalog entries',api.catalog.size);
 api.state().format='Legacy Alpha 2f';
-assert.equal(api.output(),protocolPrefix+api.materialSelection()+'\n\n'+run('MASTER')+'\n\n'+api.referenceContract().slice(api.referenceContract().indexOf('FINAL CAST CHECK —')));
+assert.equal(api.output(),protocolPrefix+api.WING_PLACEMENT+'\n\n'+api.materialSelection()+'\n\n'+run('MASTER')+'\n\n'+api.referenceContract().slice(api.referenceContract().indexOf('FINAL CAST CHECK —')));
 api.state().format='Model-adaptive';
 api.applyPreset('Symbolic atmospheric surrealism');
 assert.match(api.output(),/Aesthetic 95%/);
 assert.match(api.output(),/Structural 10%/);
 assert.match(api.output(),/Cinematic \/ Surreal: 5% \/ 95%/);
-assert.ok(api.output().length<15000);
+// Budget the new shared wing and crowding policies separately from the older adapter.
+assert.ok(api.output().includes(api.WING_PLACEMENT));
+assert.ok(api.output().length<15000+api.WING_PLACEMENT.length+320);
 api.addInfluence(api.catalog.get('Media and techniques/Happy Little Landscapes'));
 assert.match(api.output(),/Happy Little Landscapes 50%/);
 api.state().groups['Media and techniques']=false;
@@ -628,22 +630,19 @@ for(const name of ['Creative convergence','Structural hallucination','Cinematic 
  setToggle('nhRandomPlacement',true);
  assert.ok(get('nhRandomPlacement').checked&&!get('nhCenterAll').checked);
  assert.ok(!get('v_cx').disabled&&get('v_cy').disabled&&get('v_tx').disabled&&!get('v_ty').disabled);
- assert.equal(get('cDot').textContent,'Character · RANDOM Y');
- assert.equal(get('tDot').textContent,'Type · RANDOM X');
- assert.equal(coordinates(),'50/65/82/50');
- run('locks.cx=false;locks.ty=false;render()');assert.equal(get('cDot').textContent,'Character + Type · RANDOM XY independently');assert.equal(get('tDot').hidden,true);
- run('locks.cx=true;locks.ty=true;render()');
- run('rand("cy");rand("tx")');assert.equal(coordinates(),'50/65/82/50');
+ const rolled=coordinates(),[cx,cy,tx,ty]=rolled.split('/').map(Number);
+ assert.equal(cx,50);assert.equal(ty,50);assert.ok(cy>=25&&cy<=75&&tx>=15&&tx<=85);
+ assert.equal(get('cDot').style.top,cy+'%');assert.equal(get('tDot').style.left,tx+'%');
+ run('rand("cy");rand("tx")');assert.equal(coordinates(),rolled);
  for(const format of ['Optimized master','Full master','Model-adaptive','Modular','Selection only','Legacy Alpha 2f']){
   api.state().format=format;
   const prompt=api.output();
-  assert.match(prompt,/Character screen-space anchor X\/Y: 50% \/ Independent RANDOM/);
-  assert.match(prompt,/Typography screen-space anchor X\/Y: Independent RANDOM \/ 50%/);
+  assert.ok(prompt.includes('Character screen-space anchor X/Y: 50% / '+cy+'%'));
+  assert.ok(prompt.includes('Typography screen-space anchor X/Y: '+tx+'% / 50%'));
   assert.match(prompt,/Anchor placement mode: Random Placement/);
-  assert.match(prompt,/FRAME CHECK.*X 50% from the left and Y Independent RANDOM/);
-  assert.match(prompt,/Resolve each Independent RANDOM axis independently once per generation/);
-  assert.doesNotMatch(prompt,/intersection of the horizontal and vertical midlines/);
-  assert.equal(coordinates(),'50/65/82/50');
+  assert.ok(prompt.includes('X 50% from the left and Y '+cy+'%'));
+  assert.match(prompt,/App-randomized axes: cy, tx/);
+  assert.equal(coordinates(),rolled);
   const parsed=run('parseSavedPrompt('+JSON.stringify(prompt)+')');
   assert.equal(parsed.values.anchorMode,'Random');assert.equal(parsed.values.cx,50);assert.equal(parsed.values.ty,50);
   assert.equal(parsed.anchorLocks.cx,true);assert.equal(parsed.anchorLocks.cy,false);
@@ -790,7 +789,7 @@ assert.match(explicit,/Glyph reference 1 \(Kell\) → Displayed glyphs \/ fideli
 assert.match(explicit,/Glyph reference 2 \(Cellion\) → Structural geometry/);
 checkReferenceOverride(explicit);
 const masterSource=run('MASTER');
-const lineByPrefix=prefix=>masterSource.split('\n').find(x=>x.startsWith(prefix));
+
 let longest=0,longestAdaptive=0;
 let scenarios=0,fullyEnabled=null;
 for(const engine of ['Narrative symbolic','Conceptual experiment'])
@@ -806,9 +805,10 @@ for(const patriot of ['Off','On']){
  const prompt=api.output();
  assert.match(prompt,/OPTIMIZED MASTER/);
  checkSelectionRows(prompt);
+ for(const key of ['CONTACT AND OCCLUSION CHECK:', 'visible digit count','reposition whole characters in depth','BILATERAL ROOT INTEGRITY','Trace each hand'])assert.ok(prompt.includes(key),key);
  checkReferenceOverride(prompt);
- assert.equal(prompt.includes(lineByPrefix('Default engine: NARRATIVE SYMBOLIC')),engine==='Narrative symbolic');
- assert.equal(prompt.includes(lineByPrefix('Alternative engine: CONCEPTUAL EXPERIMENT')),engine==='Conceptual experiment');
+ assert.equal(prompt.includes('Default engine: NARRATIVE SYMBOLIC.'),engine==='Narrative symbolic');
+ assert.equal(prompt.includes('Alternative engine: CONCEPTUAL EXPERIMENT'),engine==='Conceptual experiment');
  assert.equal(prompt.includes('DYSTOPIAN: Make'),dystopia==='On');
  assert.equal(prompt.includes('NOIR: Sin City'),noir==='On');
  assert.equal(prompt.includes('NOIR COLOR MODE — STRICT MONOCHROME'),noir==='On'&&color==='Strict monochrome');
@@ -830,6 +830,8 @@ for(const patriot of ['Off','On']){
  const adaptive=api.output();longestAdaptive=Math.max(longestAdaptive,Array.from(adaptive).length);
  assert.ok(longestAdaptive<=32000,'adaptive oversize '+longestAdaptive+' for '+JSON.stringify(values));
  assert.match(adaptive,/Random text blocks: Independent RANDOM/);
+ checkSelectionRows(adaptive);
+ assert.ok(adaptive.includes('visible digit count')&&adaptive.includes(api.WING_PLACEMENT));
  api.state().randomTextBlocks=false;run('vals.textmode="EXACT"');
  assert.equal(prompt.includes('HISTORICAL WARFARE ERA: World War I'),patriot==='On');
  if(patriot==='On')assert.match(prompt,/Homeland cast completion: preserve all supplied identities once/);
@@ -880,7 +882,7 @@ console.log('PASS: original and extension scripts executed, core/legacy output, 
   assert.match(prompt,/PAINTERLY TEXTURE 90%/);
   assert.match(prompt,/Anime influence: 65%/);
   assert.match(prompt,/BIBLICAL INFLUENCE.*65% overall strength.*Environment 100%/);
-  assert.match(prompt,/Dystopian On requires unmistakable visual evidence/);
+  assert.match(prompt,/Show the selected pressure through its own materials/);
   assert.match(prompt,/Cinematic \/ Surreal: 70% \/ 30%/);
   assert.match(prompt,/Character screen-space anchor X\/Y: 85% \/ 55%/);
   assert.match(prompt,/World-to-Type \/ Type-to-World: 95% \/ 5%/);
@@ -897,7 +899,7 @@ console.log('PASS: original and extension scripts executed, core/legacy output, 
   assert.equal(JSON.stringify(api.configuration()),before,'export must not modify settings or locked values');
  }
  run('vals.dystopia="Off"');
- assert.doesNotMatch(api.output(),/Dystopian On requires unmistakable visual evidence/);
+ assert.doesNotMatch(api.output(),/Show the selected pressure through its own materials/);
  state.format='Legacy Alpha 2f';
  assert.doesNotMatch(api.output(),/SCOPE LOCK —|FINAL INFLUENCE CHECK —|Retro 1980s anime 100%/);
  api.restore(initial);
@@ -1182,6 +1184,14 @@ async function testExports(){
  run('vals.exact[0]+="a".repeat('+remaining+');update()');
  assert.match(count.textContent,/32,000 \/ 32,000/);await checkPreview();
  run('vals.exact[0]+="b";update()');
+ assert.ok(out.value.includes('🐾'+'a'.repeat(remaining)+'b'));
+ assert.ok(out.value.includes('visible digit count')&&out.value.includes(api.WING_PLACEMENT));
+ const extra=32000-Array.from(out.value).length;
+ assert.ok(extra>0,'brief creative rules recover space without cutting the exact text');
+ run('vals.exact[0]+="c".repeat('+extra+');update()');
+ assert.match(count.textContent,/32,000 \/ 32,000/);await checkPreview();
+ run('vals.exact[0]+="d";update()');
+ assert.ok(out.value.includes(run('vals.exact[0]')));
  assert.ok(copyButton.disabled&&save.disabled);
  assert.match(count.textContent,/32,001/);
  assert.ok(out.value.includes('🐾'+'a'.repeat(remaining)+'b'));
@@ -1308,7 +1318,7 @@ console.log('PASS: surreal manifestations, independent rolls, locks, text and JS
  run('vals.pose="Independent RANDOM"');
  assert.match(api.output(),/POSE STARTING POINT/);
  api.state().scene='Use a single open garden courtyard';
- assert.match(api.output(),/WORLD DESIGN: Follow explicit scene direction/);
+ assert.match(api.output(),/WORLD DESIGN: Scene direction and explicit settings take priority/);
  assert.doesNotMatch(api.output(),/WORLD DESIGN STARTING POINT|POSE STARTING POINT/);
  assert.match(api.output(),/Use a single open garden courtyard/);
  run('vals.textmode="EXACT";vals.exact=["The Ember Warden"]');
@@ -1391,14 +1401,30 @@ console.log('PASS: Horror catalog, opt-in UI, export formats, independent scope,
  assert.match(current,/Prompt generated with Narrative Hallucinations/);
  // Preserve the archived safety wording sentence by sentence in the optimized
  // rule set. Gallery artwork and its original prompt stay untouched.
- for(const prefix of ['Privately inventory','UNIVERSAL BODY-LOCAL ANCHOR','BILATERAL ROOT INTEGRITY','MATERIAL- AND MOMENTUM-DRIVEN MOTION','REFERENCE POSE DECOUPLING — ALWAYS','VISIBILITY AND STAGING','Before staging, map support mode','KINEMATIC CHAIN','SHIELDS AND BARRIERS','A shield or other object']){
+ for(const prefix of ['Privately inventory','UNIVERSAL BODY-LOCAL ANCHOR','BILATERAL ROOT INTEGRITY','MATERIAL- AND MOMENTUM-DRIVEN MOTION','REFERENCE POSE DECOUPLING — ALWAYS','VISIBILITY AND STAGING','Before staging, map support mode','KINEMATIC CHAIN','SHIELDS AND BARRIERS','CONTACT AND OCCLUSION CHECK']){
   const rule=current.split('\n').find(line=>line.startsWith(prefix));
   assert.ok(rule,prefix);
-  for(const sentence of rule.split(/(?<=\.) /))assert.ok(archived.includes(sentence),sentence);
+  for(const sentence of rule.split(/(?<=\.) /)){
+   if(sentence==='Apply WING PLACEMENT to wings, including natural occlusion.')assert.ok(current.includes(api.WING_PLACEMENT));
+   else assert.ok(archived.includes(sentence.replace('Other distinctive pairs such as horns and extra limbs','Paired wings, horns, extra limbs etc.')),sentence);
+  }
  }
  assert.ok(current.includes(run('MATERIAL_INTEGRITY')));
- for(const phrase of ['one continuous path from one root to one tip','Typography influence mode: Random','Typography anti-repetition: On','Type-to-World direction:', '100% is maximum local emphasis, never global precedence','For a genuinely lone character','Target cast center and lettering independently','FINAL INFLUENCE CHECK — Verify each strength'])assert.ok(current.includes(phrase),phrase);
- const normalizeRules=text=>text.replace('[NON-RENDERING METADATA: Made in NH | DamadHattah]','[NON-RENDERING METADATA: Prompt generated with Narrative Hallucinations | App by DamadHattah]').replace(/^((?:NARRATIVE HALLUCINATIONS — |END )?ALPHA )4\.0/gm,'$14.1').replace(anatomyPriority+'\n','').replace(/^Before posing, classify .*\n/m,'').replace('Composition controls: On\n','')
+ for(const phrase of ['one continuous path from one root to one tip',api.WING_PLACEMENT,'visible digit count','reposition whole characters in depth','Typography influence mode: Random','Typography anti-repetition: On','Type-to-World direction:', '100% is maximum local emphasis, never global precedence','For a genuinely lone character','Target cast center and lettering independently','FINAL INFLUENCE CHECK — Verify each strength'])assert.ok(current.includes(phrase),phrase);
+ const {cx,cy,tx,ty}=run('vals');
+ assert.match(current,/App-randomized axes: cx, cy, tx, ty/);
+ assert.ok(current.includes('Character screen-space anchor X/Y: '+cx+'% / '+cy+'%'));
+ assert.ok(current.includes('Typography screen-space anchor X/Y: '+tx+'% / '+ty+'%'));
+ assert.ok(current.includes('X '+cx+'% from the left and Y '+cy+'%'));
+ assert.match(current,/Ensemble arrangement: .*Explicit staging, contact and anatomy take priority/);
+ const normalizeRules=text=>text
+   .replace(api.WING_PLACEMENT+'\n','')
+   .replace(/^(App-randomized axes:|Ensemble arrangement:).*\n/gm,'')
+   .replace(/(screen-space anchor X\/Y: )\d+% \/ \d+%/g,'$1Independent RANDOM / Independent RANDOM')
+   .replace(/X \d+% from the left and Y \d+%/,'X Independent RANDOM from the left and Y Independent RANDOM')
+   .replace(' Resolve each Independent RANDOM axis independently once per generation before staging; retain fixed coordinates and avoid default centering.','')
+   .replace(' Center the subject directly on the intersection of the horizontal and vertical midlines, with equal space on opposite sides.','')
+   .replace('[NON-RENDERING METADATA: Made in NH | DamadHattah]','[NON-RENDERING METADATA: Prompt generated with Narrative Hallucinations | App by DamadHattah]').replace(/^((?:NARRATIVE HALLUCINATIONS — |END )?ALPHA )4\.0/gm,'$14.1').replace(anatomyPriority+'\n','').replace(/^Before posing, classify .*\n/m,'').replace('Composition controls: On\n','')
    // Compare unchanged controls across versions. This legacy preset predates
    // type seeds, so its generated type cue varies. Check new rules separately.
    .replace(/^02A — [\s\S]*?(?=^03 — )/m,'')
