@@ -338,6 +338,10 @@ function materialSelection(){
  let base=original.block(state.scripture.enabled,resolvedTypeDirection());const direction=surfaceDirection();
   if(!state.compositionEnabled)base=base.split('\n').filter(line=>!/^(App-randomized axes:|Character screen-space anchor X\/Y:|Typography screen-space anchor X\/Y:|Anchor placement mode:|Character-led \/ Typography-led positioning:|Camera azimuth:|Camera inclination:|Camera distance:|Pose \/ activity:)/.test(line)).join('\n').replace(/^Aspect ratio: .*$/m,'Aspect ratio: 16:9');
   base=base.replace('These settings are explicit user overrides. Do not resample them. Resolve other variables independently.',match=>match+'\nComposition controls: '+(state.compositionEnabled?'On':'Off\nAutomatically resolve placement, camera, pose and framing from the scene, without fixed screen anchors or camera values. Use the 16:9 canvas; retain identity, visibility and all anatomy safeguards.'));
+ if(vals.dystopia==='On'&&vals.dystopiaStrength>0){
+  base=base.replace(/^Setting family: (.*)$/m,(_,family)=>
+   (family==='Independent RANDOM'?'Setting family roll: App-selected':'Setting family: '+family)+'\n'+dystopianWorld());
+ }
  if(comicWords()){
   base=base.split('\n').filter(line=>!/^(Random title form:|Exact display blocks:|Render every supplied nonblank text block)/.test(line)).join('\n')
    .replace(/^Display text mode: .*$/m,'Comic lettering overrides global display text.')
@@ -638,8 +642,15 @@ const concreteWorlds=Object.keys(worldFamilies).filter(k=>k!=='Independent RANDO
 function worldPool(){
  return vals.setting==='Independent RANDOM'&&!state.legacyWorld?concreteWorlds:worldFamilies[vals.setting]||worldFamilies['Independent RANDOM'];
 }
+function rollStyle(k){
+ const choices=Object.keys(styleChoices[k]);
+ vals.styleDraws[k]=choices[variedIndex(k,choices,choices.indexOf(vals.styleDraws[k]))];
+}
 function rollVariation(){
  const changed=[];
+ for(const k of styleKeys)if(active(k)&&!locks[k]&&vals[k]==='Random'){
+  rollStyle(k);changed.push(by[k][1].toLowerCase());
+ }
  if(state.compositionEnabled&&rollPlacement())changed.push('placement');
  if(!locks.setting){
    state.legacyWorld=false;
@@ -688,6 +699,11 @@ function eventDirection(){
  if(!sequence)return heading+' Honor explicit directions first.';
  const follow=' For a multi-panel sequence, establish the affected element early. Stage the final beat around a visible change in that same element, within the established action. Use only places and landmarks already established in earlier panels unless the user directs otherwise.'+(c.cliff?' End mid-consequence. The unfinished action itself must pose the question. Reveal no new destination as a shortcut to suspense.':'');
  return heading+' Choose a specific element already present in this setting. Make its change the central impossibility and show how it affects the story.'+follow+' Explicit scene, continuity, transformation, panel and reveal directions take priority. Preserve anatomy, materials of the referenced cast, and all selected influence levels. Keep this instruction out of the lettering.';
+}
+function dystopianWorld(){
+ const pool=worldPool();
+ const cue=pool[(state.worldSeed>>>0)%pool.length];
+ return 'LOCATION (app-selected): '+cue+'. Establish this place across foreground, middle distance and background. Keep its spatial structure and two distinctive local materials legible. Show the requested events happening here. A mood, threat or disaster by itself does not select a different location. Explicit locations, continuity, required landmarks and scene directions always take priority. Where those specify a different place, discard incompatible details.';
 }
 function worldDirection(){
  if(state.scene.trim()){
@@ -1239,7 +1255,7 @@ function imagePrompt(body){
  const center=cx===50&&cy===50?' Center the subject directly on the intersection of the horizontal and vertical midlines, with equal space on opposite sides.':'';
  const edge=(tx!==null&&(tx<10||tx>90))||(ty!==null&&(ty<15||ty>85))?' At the typography anchor, move the wording inward only as far as necessary to keep every glyph visible.':'';
  const frame=!state.compositionEnabled?'FRAME CHECK — Compose the scene freely within 16:9; select camera, pose and placements from the narrative, preserving required anatomy, identity, equipment and text visibility.':`FRAME CHECK — If characters are present, place the visible center of the character or cast at X ${anchorLabel('cx')} from the left and Y ${anchorLabel('cy')} from the top of the full canvas.${center} Measure the body independently of equipment, reflections, scenery and text. Keep the typography at its own anchor. Adjust framing before rendering.${edge}${vals.anchorMode==='Center'?' Both character and typography target X/Y 50% / 50%; preserve readability and identity through layering.':''}`;
- const scopeCheck=isLegacy()?'':'FINAL INFLUENCE CHECK — Verify each strength against visible evidence. Restore weak effects locally through staging, lighting or material response. '+(vals.dystopia==='On'?'Dystopian On requires unmistakable visual evidence of oppression, deprivation, decay or instability, even with hope or bright art. ':'')+(state.scripture.enabled?'Render the entire approved quotation as well as title, reference and translation; reserve sufficient readable space. ':'')+'Do not print this check.\n';
+ const scopeCheck=isLegacy()?'':'FINAL INFLUENCE CHECK — Verify each strength against visible evidence. Restore weak effects locally through staging, lighting or material response. '+(vals.dystopia==='On'&&vals.dystopiaStrength>0?'Check the location first. Show the selected pressure through its own materials and the existing cast. Do not add bystanders to illustrate the treatment. ':'')+(state.scripture.enabled?'Render the entire approved quotation as well as title, reference and translation; reserve sufficient readable space. ':'')+'Do not print this check.\n';
  const comic=state.comic.enabled&&body.includes('[COMIC SELECTION]');
  const compactSingle=state.format==='Optimized master'&&!comic&&!state.visual.sheet&&vals.castScale==='Individual characters'&&vals.patriot==='Off';
  const cast=comic?TURNAROUND_CHECK.replace('Default to one scene.','Use the comic panel count. Honor explicit visibility exceptions in the comic selection.'):TURNAROUND_CHECK+(compactSingle?' For one identity, stage a solitary figure. Keep background and foreground clear of additional figures unless the story explicitly requires them.':'');
@@ -1284,7 +1300,7 @@ function expansion(){
  if(vals.patriot==='On'&&state.era!==eras[0]){
  lines.push('HISTORICAL WARFARE ERA: '+state.era+'; interpretation: '+state.eraMode+'; historical accuracy target: '+state.accuracy+'% ('+(state.accuracy>=85?'very high':state.accuracy>=65?'high':state.accuracy>=40?'moderate':'low')+'). '+(vals.wardrobe==='Off'?'Translate wardrobe, architecture':'Keep the selected Prohibition wardrobe. Translate architecture')+', equipment appearance and faction symbols to the appropriate historical cultures and era, preserving identity-bearing materials and anatomical roots. Do not insert modern flags into an older era unless explicitly requested. Authorize distinct fictional era-appropriate participants where needed; no real-world hostility inferred from homelands. Depict fictional narrative scenes, not operational instructions.');
  }
- lines.push(worldDirection());
+ if(vals.dystopia!=='On'||!vals.dystopiaStrength)lines.push(worldDirection());
  if(state.compositionEnabled&&!state.comic.enabled&&!state.visual.sheet&&(randomAxis('cx')||randomAxis('cy'))&&castLayouts[vals.castLayout]){
   lines.push('Ensemble arrangement: '+castLayouts[vals.castLayout]+'. Only for multiple distinct characters already present. Keep the combined cast at its assigned anchor. Explicit staging, contact and anatomy take priority. Never add characters.');
  }
@@ -1399,7 +1415,7 @@ function castRules(v){
 }
 function styleRules(v){
  const lines=[];
- if(v.dystopia==='On')lines.push('DYSTOPIAN: Make oppression, deprivation, decay or systemic instability visible in the chosen world and story; dark mood alone is insufficient. No default wasteland.');
+ if(v.dystopia==='On'&&v.dystopiaStrength>0)lines.push('DYSTOPIAN: Make the selected pressure visible at its requested intensity within the established location. Preserve the scene and use its existing materials.');
  if(v.noir==='On'){
   lines.push('NOIR: Sin City graphic cinematography, ink-black masses, sharp whites, sculpted shadows, hard directional contrast, striking negative space and tactile realism. Limit gray to identity and depth. Exclude sepia and global tints.');
   lines.push(v.color==='Strict monochrome'?'NOIR COLOR MODE — STRICT MONOCHROME: Keep every object, person and effect achromatic.':'NOIR COLOR MODE — SELECTIVE HUE RETENTION: Retain natural values of one selected or identity-derived hue across all matching surfaces. Keep the rest achromatic. No tint.');
@@ -1552,6 +1568,7 @@ function normalizeConfig(raw){
  }
  // Older saved setups delegated this choice to the generator. Keep their output stable.
  if(!Object.hasOwn(raw.values,'surrealEvent'))nv.surrealEvent='Generator choice';
+ nv.styleDraws=styleDraws(raw.values.styleDraws);
  nv.anchorMode=choice(raw.values.anchorMode,['Manual','Random','Center'],'Manual');
  if(nv.anchorMode==='Random'){
   const points=raw.values.manualPoints;
@@ -1806,7 +1823,7 @@ function transformationTarget(){
  return strongest(active.filter(r=>r.group==='Media and techniques'))||
   strongest(active.filter(r=>['Art movements','Anime and comics','Science fiction','Fantasy','Horror'].includes(r.group)))||
   (vals.anime==='On'?(vals.animeStyle==='Independent RANDOM'?'anime':vals.animeStyle):'')||
-  (vals.noir==='On'?'noir':vals.dystopia==='On'?'dystopian art':'');
+  (vals.noir==='On'?'noir':vals.dystopia==='On'&&vals.dystopiaStrength>0?'dystopian art':'');
 }
 function transformationPanel(){
  const help='Use your strongest active medium, then your strongest art or genre style if no medium is active. Ties use the first added. Other styles keep their weights.';
@@ -2388,6 +2405,10 @@ render=function(){return preserveViewport(()=>{
 reset=function(){sample=null;requestId++;original.reset();state=defaults()};
 const baseRand=rand;
 rand=function(k){
+ if(styleKeys.includes(k)){
+  if(!active(k)||locks[k])return;
+  vals[k]='Random';rollStyle(k);return;
+ }
  if(k==='ratio'&&state.formatPreset!=='Manual ratio')return;
  if(k==='typeInfluence'&&chosenModes().length){
   if(!locks[k])state.typeSeed=variedIndex('type',vals.typeInfluence==='Hybrid'?modePairs:modeNames,state.typeSeed);
