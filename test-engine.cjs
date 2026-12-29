@@ -254,7 +254,8 @@ if(process.argv.includes('--directions')){
  for(const k of ['mode','mode1','medium','medium1'])weight(k,0);
  assert.doesNotMatch(api.output(),/Visual diffusion:/);
  api.restore(config);
- for(let i=0;i<3;i++)fx('effectAdd').click();
+ const available=fx('effect').children.length-1;
+ for(let i=0;i<available;i++)fx('effectAdd').click();
  assert(fx('effectAdd').disabled);
  get('all').click();
  assert.equal(stacks().mode[1].name,'Environmental');
@@ -566,9 +567,14 @@ api.applyPreset('Symbolic atmospheric surrealism');
 assert.match(api.output(),/Aesthetic 95%/);
 assert.match(api.output(),/Structural 10%/);
 assert.match(api.output(),/Cinematic \/ Surreal: 5% \/ 95%/);
-// Budget the new shared wing and crowding policies separately from the older adapter.
-assert.ok(api.output().includes(api.WING_PLACEMENT));
-assert.ok(api.output().length<15000+api.WING_PLACEMENT.length+320);
+// Compare the adapter with its original budget before the shared protocol
+// and randomized manifestation. Validate those variable components separately.
+const adapted=api.output();
+checkIntegrity(adapted);
+assert.ok(adapted.includes(api.WING_PLACEMENT));
+assert.ok(adapted.length<=32000);
+assert.match(adapted,/^Surreal manifestation: .+$/m);
+assert.ok(adapted.slice(protocolPrefix.length).replace(/^Surreal manifestation: .*\n.*$/m,'').length<15000+api.WING_PLACEMENT.length+320);
 api.addInfluence(api.catalog.get('Media and techniques/Happy Little Landscapes'));
 assert.match(api.output(),/Happy Little Landscapes 50%/);
 api.state().groups['Media and techniques']=false;
@@ -743,7 +749,7 @@ console.log('Default export characters: full='+baselineFull.length+', optimized=
 for(const phrase of [
  'MANDATORY ANATOMICAL INTEGRITY / VISIBILITY LOCK','UNIVERSAL BODY-LOCAL ANCHOR AND MOTION SYSTEM',
  'BILATERAL ROOT INTEGRITY','SCAPULAR / DORSAL UPPER-THORAX ANCHORS','MATERIAL- AND MOMENTUM-DRIVEN MOTION',
- 'REFERENCE POSE DECOUPLING','changing camera/body angle alone is not a fresh pose','separately distinguishable and traceable',
+ 'POSE PRIORITY: Follow explicit scene and panel directions','Resolve unspecified movement from the scene.','separately distinguishable and traceable',
  'MANDATORY EQUIPMENT CONTACT / GRIP INTEGRITY LOCK','KINEMATIC CHAIN','SHIELDS AND BARRIERS',
  'grasp/brace stays on its rear face','never penetration','Two-handed items need two valid distinct contacts',
  'For a genuinely lone character',
@@ -1265,6 +1271,8 @@ console.log('PASS: shared integrity protocol in all prompt formats, repair, refe
  assert.equal(cue(),undefined);
  delete first.values.surrealEvent;
  delete first.expansion.randomEvent;
+ assert.throws(()=>api.restore(first),/Incomplete 4.1 backup/);
+ first.version='4.0'; // Only older backups qualify for migration defaults.
  api.restore(first);
  assert.equal(cue(),undefined);
  api.restore(saved);
@@ -1292,7 +1300,7 @@ console.log('PASS: surreal manifestations, independent rolls, locks, text and JS
   assert.match(text,/ORIGINAL TITLE:.*epithets/);
   assert.match(text,/POSE STARTING POINT .*attention directed down/);
   assert.match(text,/reference[d]? familiars/);
-  assert.match(text,/changing camera angle alone is not a fresh pose/);
+  assert.match(text,/A camera change alone does not vary articulation/);
   assert.doesNotMatch(text,/Do not assume rocky ground, ruins, winding pathways/);
   assert.equal(api.output(),text);
   assert.equal(JSON.stringify(api.configuration()),before);
@@ -1401,7 +1409,7 @@ console.log('PASS: Horror catalog, opt-in UI, export formats, independent scope,
  assert.match(current,/Prompt generated with Narrative Hallucinations/);
  // Preserve the archived safety wording sentence by sentence in the optimized
  // rule set. Gallery artwork and its original prompt stay untouched.
- for(const prefix of ['Privately inventory','UNIVERSAL BODY-LOCAL ANCHOR','BILATERAL ROOT INTEGRITY','MATERIAL- AND MOMENTUM-DRIVEN MOTION','REFERENCE POSE DECOUPLING — ALWAYS','VISIBILITY AND STAGING','Before staging, map support mode','KINEMATIC CHAIN','SHIELDS AND BARRIERS','CONTACT AND OCCLUSION CHECK']){
+ for(const prefix of ['Privately inventory','UNIVERSAL BODY-LOCAL ANCHOR','BILATERAL ROOT INTEGRITY','MATERIAL- AND MOMENTUM-DRIVEN MOTION','VISIBILITY AND STAGING','Before staging, map support mode','KINEMATIC CHAIN','SHIELDS AND BARRIERS','CONTACT AND OCCLUSION CHECK']){
   const rule=current.split('\n').find(line=>line.startsWith(prefix));
   assert.ok(rule,prefix);
   for(const sentence of rule.split(/(?<=\.) /)){
@@ -1409,6 +1417,8 @@ console.log('PASS: Horror catalog, opt-in UI, export formats, independent scope,
    else assert.ok(archived.includes(sentence.replace('Other distinctive pairs such as horns and extra limbs','Paired wings, horns, extra limbs etc.')),sentence);
   }
  }
+ assert.match(archived,/^REFERENCE POSE DECOUPLING — ALWAYS/m);
+ assert.match(current,/^POSE PRIORITY: Follow explicit scene and panel directions.*Apply the selected activity to unspecified movement\./m);
  assert.ok(current.includes(run('MATERIAL_INTEGRITY')));
  for(const phrase of ['one continuous path from one root to one tip',api.WING_PLACEMENT,'visible digit count','reposition whole characters in depth','Typography influence mode: Random','Typography anti-repetition: On','Type-to-World direction:', '100% is maximum local emphasis, never global precedence','For a genuinely lone character','Target cast center and lettering independently','FINAL INFLUENCE CHECK — Verify each strength'])assert.ok(current.includes(phrase),phrase);
  const {cx,cy,tx,ty}=run('vals');

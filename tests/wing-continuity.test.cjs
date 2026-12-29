@@ -20,7 +20,7 @@ const engine = new Function('document','window',[
   'render=()=>{};',
   'return {restore,configuration,output,selectionExport,referenceContract,formats,models,by,',
   '  get state(){return state},get vals(){return vals},',
-  '  policy:WING_PLACEMENT, rewrites:OPTIMIZED_REWRITES, master:MASTER,sourceFingerprint};})();'
+  '  optimizedRules,posePolicy,policy:WING_PLACEMENT, rewrites:OPTIMIZED_REWRITES, master:MASTER,sourceFingerprint};})();'
 ].join('\n'))({...stub,getElementById:()=>stub},stub);
 
 const hall = JSON.parse(read('hall-of-illusions/unleash-the-chaos/settings.json'));
@@ -128,7 +128,13 @@ test('damaged compression falls back to the canonical section for each affected 
       assert.ok(saved.includes(phrase));
       rule.text=saved.replace(phrase,'BROKEN_RULE');
       const prompt=engine.output();
-      assert.ok(prompt.includes(original));
+      // Check fallback before the exporter applies the current pose policy.
+      assert.ok(engine.optimizedRules().includes(original));
+      const expected=original
+        .replace(/^REFERENCE POSE DECOUPLING — ALWAYS ACTIVE:.*$/m,engine.posePolicy())
+        .replace('FRESH ARTICULATION SELECTION — ALWAYS ACTIVE: Resolve a new body pose and action first,','UNSPECIFIED ARTICULATION ONLY: Honor directed poses first,')
+        .replace('REFERENCE SILHOUETTE CHECK:','FOR UNCONSTRAINED RANDOM POSES ONLY:');
+      assert.ok(prompt.includes(expected),id+' must retain the fallback after pose processing');
       assert.ok(!prompt.includes('BROKEN_RULE'));
     }finally{rule.text=saved}
   }
@@ -143,10 +149,10 @@ test('pose and wing freedom follow independent controls, local space and canvas'
   v.ratio=ratio;
   const saved=JSON.stringify(engine.configuration());
   for(const text of [engine.output(),engine.selectionExport()]){
-   assert.ok(text.includes('Reject sheet poses'));
+   assert.ok(text.includes('Avoid incidental sheet copies'));
    assert.ok(text.includes('the '+room+' frame and local clearance'));
    assert.match(text,/Fold, half-open or extend/);
-   assert.match(text,/Honor directed poses, articulation and coordination/);
+   assert.match(text,/Follow explicit scene and panel directions, including any requested sheet stance/);
    verify(text);
   }
   assert.equal(JSON.stringify(engine.configuration()),saved);
@@ -156,10 +162,11 @@ test('pose and wing freedom follow independent controls, local space and canvas'
  state.comic.enabled=false;
  v.articulation='Compact / folded';
  assert.doesNotMatch(engine.output(),/Fold, half-open or extend/);
- assert.match(engine.output(),/Reject sheet poses/);
+ assert.match(engine.output(),/Avoid incidental sheet copies/);
  v.pose='Walking or moving';
- assert.doesNotMatch(engine.output(),/Reject sheet poses/);
+ assert.match(engine.output(),/Apply the selected activity to unspecified movement/);
+ assert.doesNotMatch(engine.output(),/Avoid incidental sheet copies/);
  v.articulation='Independent RANDOM';
  assert.match(engine.output(),/Fold, half-open or extend/);
- assert.doesNotMatch(engine.output(),/Reject sheet poses/);
+ assert.doesNotMatch(engine.output(),/Avoid incidental sheet copies/);
 });

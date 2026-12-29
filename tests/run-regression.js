@@ -6,5 +6,6 @@ const options = {cwd:path.resolve(__dirname,'..'), stdio:'inherit'};
 for (const args of [
   ['--test','tests/wing-continuity.test.cjs','tests/paired-wings.cjs'],
   ['test-engine.cjs','--directions'],
+  ['test-transformations.cjs'],
   ['test-engine.cjs']
 ]) execFileSync(process.execPath,args,options);

@@ -265,4 +265,13 @@ extendCatalog('Media and techniques','Ink, pigment and surface',[
  ['Oxidized Metallic','favor burnt copper, charcoal and traces of verdigris within the allowed palette'],
  ['Cosmic Surrealism','suggest celestial depth through points of distant light and softly layered luminous haze within the existing environment']
 ]);
+extendCatalog('Art movements','Symbolic and fantastic art',[
+ ['Vanitas','express the passing of time through a perishable or worn detail meaningful to this scene'],
+ ['Fantastic Realism','give impossible forms convincing volume, material response and precisely observed everyday detail'],
+ ['Metaphysical Surrealism','build uncanny relationships through stillness, unexpected scale and disquieting spatial depth']
+]);
+extendCatalog('Media and techniques','Ornament and transformation',[
+ ['Ornamental gilding','trace selected contours with raised metalwork and reflected highlights within the active palette'],
+ ['Melting transformation','soften eligible edges into slow gravity-drawn folds and suspended droplets while preserving fixed forms and contacts']
+]);
 const NH_CATALOG_ROWS=Object.entries(NH_CATALOG).flatMap(([group,sub])=>Object.entries(sub).flatMap(([family,entries])=>entries.split(";").map(entry=>{const [name,description]=entry.split("|");return {id:group+"/"+name,group,family,name,description}})));
