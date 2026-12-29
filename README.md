@@ -8,6 +8,8 @@ Narrative Hallucinations is a free, browser-side creative prompt designer. Combi
 
 ## Alpha 4.1
 
+- Choose **Starter preset → Extreme Chiaroscuro** for a 3:2 portrait in Beginner mode. With both direction fields empty, the preset loads the DaMadHattah cellar scene. Attach his horrorcore character sheet when generating. The image generator writes one fresh question on the left wall. To use your own subject, enter **Scene direction** or **Fixed details across scenes** first. The preset keeps those entries and applies the lighting, composition and mood. Existing exact wording stays available if you switch back to EXACT.
+
 - Choose **Gilded Ink Gothic** or **Cosmic Decay** under **Starter preset** to load a coordinated set of adjustable influences. Both retain scene directions, camera, palette restrictions, locked styles and existing visual effects. For just the style, add it under **Art movements**. Find the separate finishes, textures and palettes in **Media and techniques → Ink, pigment and surface**.
 - Under **Character, camera & composition → Material deterioration**, select a surface effect, choose **Character only**, **World only** or **Character and world**, and set intensity from 0 to 100%. The default is off. Switching off or setting zero omits this instruction. A JSON backup preserves inactive choices and locks.
 - Use **Ink Bleeding** for feathered ink or **Pigment Bleeding** for gravity-driven streaks. As deterioration they weather surfaces. As **Visual diffusion** effects they spread between forms. Either module works independently.

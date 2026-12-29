@@ -99,6 +99,38 @@ async function tests(){
  }
  assert(max<=32000);
  console.log('PASS',count,'effect/target/depth/format combinations, max optimized length',max);
+ api.restore(original);change('nhMode','Beginner');change('nhPreset','Extreme Chiaroscuro');
+ {
+  const preset=backup(),out=api.output();
+  assert.equal(get('nhPreset').value,'Extreme Chiaroscuro');
+  assert.equal(preset.expansion.ui,'Beginner');
+  assert.equal(preset.expansion.language,'Accessible');
+  assert.equal(preset.values.textmode,'RANDOM');
+  assert.equal(preset.values.title,'Question');
+  assert.equal(preset.expansion.randomTextBlocks,false);
+  assert.deepEqual(preset.moods,{Dread:83,Menace:72});
+  assert.deepEqual(preset.expansion.influences.map(r=>r.value),[96,94,76,89,91,51,96,78,48,80]);
+  for(const term of ['Aspect ratio: 3:2','69% / 50%','26% / 40%','FOCAL CLARITY 86%','PAINTERLY TEXTURE 40%',
+   'Material deterioration: 72%','Extreme chiaroscuro 96%','One DaMadHattah','Generate one fresh, short question','empty left wall'])assert(out.includes(term),term);
+  assert(!out.includes('Who is DaMadHattah?'));
+  api.restore(preset);
+  assert.equal(api.output(),out);
+  change('nhPreset','Cosmic Decay');
+  assert.equal(api.state().scene,'');
+  assert.equal(api.state().identity,'');
+  const custom=backup();
+  custom.values.exact=['A saved title'];
+  custom.values.textmode='EXACT';
+  custom.expansion.scene='A quiet harbor at dusk.';
+  custom.expansion.identity='Keep the original coat.';
+  api.restore(custom);change('nhPreset','Extreme Chiaroscuro');
+  assert.equal(api.state().scene,custom.expansion.scene);
+  assert.equal(api.state().identity,custom.expansion.identity);
+  assert.deepEqual(backup().values.exact,custom.values.exact);
+  assert(!api.output().includes('DaMadHattah'));
+  change('nhPreset','Choose a preset…');
+  assert.equal(api.state().scene,custom.expansion.scene);
+ }
  api.restore(original);change('nhPreset','Architectural Metamorphosis');
  assert.equal(fx().wearIntensity,45);assert.equal(fx().depth,75);
  assert(!fx().enabled);

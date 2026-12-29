@@ -1834,7 +1834,39 @@ function saveNamed(){const name=$('nhConfigName').value.trim();if(!name){configS
 function loadNamed(){const name=$('nhSaved').value,c=savedConfigs();if(!Object.hasOwn(c,name)){configStatus('Choose a saved configuration.');return}try{restore(c[name]);configStatus('Loaded: '+name)}catch(e){configStatus(e.message)}}
 function deleteNamed(){const name=$('nhSaved').value,c=savedConfigs();if(!Object.hasOwn(c,name))return;if(!confirm('Remove locally saved configuration “'+name+'”?'))return;try{delete c[name];localStorage.setItem('nh3-configs',JSON.stringify(c));renderExpansion();configStatus('Removed: '+name)}catch{configStatus('Could not remove local configuration.')}}
 async function shareConfig(){try{const url=new URL(location.href);url.hash='nh3='+encodeURIComponent(JSON.stringify(configuration()));await navigator.clipboard.writeText(url.href);configStatus('Share link copied. Anyone with the link can see the configuration, including exact text and typed descriptions. No reference images are included.')}catch{configStatus('Clipboard unavailable. Download and share JSON instead.')}}
+const hattahIdentity="One DaMadHattah in his horrorcore incarnation. Mirror chrome grinning mask worn over the face, dark eye sockets, red nose, red and black dreadlocks, distressed off-white restraint suit, dark leather straps and buckles, gloves, heavy boots and iron chains. Keep the mask on throughout. Use a supplied horrorcore sheet for identity only. No extra figures, alternate heads, armor, weapons or additional lettering.";
+const hattahScene=`A chain has just stopped moving. One last ripple catches the light beneath Hattah's boot. He has heard the viewer arrive.
+
+Frame a single low, close 3:2 horror portrait inside a ruined cellar where thick roots have broken through damp masonry. DaMadHattah fills the right half, crouched with one knee down and the opposite boot planted near the lens. His gloved hand bears weight on the wet floor beside the boot. His shoulders are still turned away, but his head has tipped toward us. The fixed chrome grin looks straight into the lens. Let a heavy chain sag under its own weight from his cuff and disappear into the dark along the floor.
+
+Use one small, hard light high at camera left. Its brightest reflection cuts across the brow and cheek of the curved chrome mask. Bend the dark room and the pale opening across that metal. Let narrow broken glints pick out the wet glove, boot creases, iron links and shallow water. Leave broad areas nearly black. In the shadows, let the edges of roots, hair and heavy cloth disappear into one another. Keep the face and the words crisp.
+
+Work in soot black, raw umber, dirty bone and cold tarnished silver. Reserve deep oxblood red for the nose, a few locks and old stains. Damp canvas darkens at seams and knees. Grit clings to the boot welt. Dry rust stays dull beside wet iron. Use fine aged oil texture in the half-tones and a few sharp flecks of bare light on metal. No glow, fog wash or uniform grunge overlay.
+
+Generate one fresh, short question inspired by this scene on each generation. Set it once on the empty left wall in two balanced lines. Use tall, tightly fitted Gothic blackletter with chipped ivory metal faces and dark beveled sides. Raise the letters just enough to cast short shadows down and right onto the masonry. Light their upper left edges with the same lamp. A thin corroded rule runs beneath the lettering. Keep every letter and the question mark clear of the figure and chains. No other text.`;
 const presetRows={
+ 'Extreme Chiaroscuro':{
+  engine:'Narrative symbolic',balance:92,intensity:'Restrained',surrealEvent:'Generator choice',
+  story:'Unresolved tension',setting:'Natural enclosed space',density:'Rich',ratio:'3:2',
+  cx:69,cy:50,tx:26,ty:40,position:60,azimuth:10,inclination:8,distance:42,pose:'Still and observant',
+  articulation:'Independent RANDOM',coordination:'Independent RANDOM',relationship:'Independent RANDOM',
+  world:86,typeInfluence:'Material',typeVariety:'Off',cw:78,tw:92,ct:12,cc:5,
+  textmode:'RANDOM',title:'Question',action:10,castScale:'Individual characters',
+  dystopia:'Off',noir:'Off',wardrobe:'Off',anime:'Off',patriot:'Off',
+  portrait:{scene:hattahScene,identity:hattahIdentity,worldSeed:3,moods:{Dread:83,Menace:72},focus:86,paint:40,wear:72},
+  styles:[
+   ['Media and techniques/Extreme chiaroscuro',96],
+   ['Media and techniques/Directional illumination',94],
+   ['Media and techniques/Oppressive negative space',76],
+   ['Media and techniques/Muted earth palette',89],
+   ['Media and techniques/Wet specular highlights',91],
+   ['Media and techniques/Aged canvas',51],
+   ['Media and techniques/Meticulous material rendering',96],
+   ['Media and techniques/Psychological unease',78],
+   ['Media and techniques/Symbolic deterioration',48],
+   ['Horror/Psychological Horror',80]
+  ]
+ },
  'Material Unraveling':{engine:'Narrative symbolic',depth:55,diffuse:true,styles:[]},
  'Architectural Metamorphosis':{engine:'Narrative symbolic',surrealEvent:'Architectural Metamorphosis',depth:75,wear:45,styles:[
   ['Art movements/Baroque',90],['Art movements/Gothic Romanticism',80],['Art movements/Vanitas',95],['Art movements/Symbolism',85],['Art movements/Fantastic Realism',90],['Art movements/Metaphysical Surrealism',85],
@@ -1856,10 +1888,40 @@ const presetRows={
  'Anime-cinematic hybrid':{balance:80,intensity:'Moderate',density:'Rich',anime:'On',animeStrength:70,animeStyle:'Cinematic anime',styles:[['Anime and comics/Cel shading',75],['Media and techniques/Cinematic photography',60]]},
  'Happy little landscapes':{balance:90,intensity:'Restrained',density:'Moderate',styles:[['Media and techniques/Happy Little Landscapes',90],['Media and techniques/Oil painting',70]]}
 };
+// An example scene is editable. Only remove the untouched example on preset changes.
+function selectStarter(name){
+ const previous=presetRows[state.preset]?.portrait;
+ if(previous&&state.preset!==name){
+  if(state.scene===previous.scene)state.scene='';
+  if(state.identity===previous.identity)state.identity='';
+ }
+ state.preset=name;
+}
+function applyPortraitStarter(portrait){
+ setPlacement('Manual');
+ state.compositionEnabled=true;
+ state.ui='Beginner';
+ state.language='Accessible';
+ state.format='Optimized master';
+ state.randomTextBlocks=false;
+ if(!state.scene.trim()&&!state.identity.trim()){
+  state.scene=portrait.scene;
+  state.identity=portrait.identity;
+  state.worldSeed=portrait.worldSeed;
+ }
+ loadMoods(portrait.moods);
+ const d=state.direction,f=state.visual;
+ if(!d.locked.focus){d.focusOn=true;d.focus=portrait.focus}
+ if(!d.locked.paint){d.paintOn=true;d.paint=portrait.paint}
+ if(!f.locked.wearIntensity){f.wearOn=true;f.wearIntensity=portrait.wear}
+ if(!f.locked.wearType)f.wearType='Material-specific wear';
+ if(!f.locked.wearScope)f.wearScope='Character and world';
+}
 function applyPreset(p){
  if(!Object.hasOwn(presetRows,p))return;
  const data=presetRows[p];
- state.preset=p;
+ selectStarter(p);
+ if(data.portrait)applyPortraitStarter(data.portrait);
  // Presets are explicit choices. Preserve entered references, text, homelands and existing locks.
  state.format=state.format==='Legacy Alpha 2f'?'Model-adaptive':state.format;
  if(!data.diffuse){
@@ -2080,12 +2142,18 @@ function transformationRule(target){
   'Build forms using the chosen tradition’s native techniques, shapes, edges, textures and handling of light.';
  return 'COMPLETE ARTISTIC STYLE TRANSFORMATION — '+target+'. Rebuild the entire composition in this medium or style, beyond surface effects. References define identity. Translate faces, anatomy, clothing, equipment, setting and any requested lettering into one visual language. Preserve age, likeness, species, limb counts, defining material cues, markings and fixed details. '+craft+' Derive gesture and ornament from the subject and scene. Respect the chosen composition, palette, style weights, world, narrative, interactions and active modules. This opt-in transformation changes the visual medium only, never the other controls.';
 }
+// When the title control changes, the stock lettering must yield to it.
+function portraitDirection(){
+ if(state.scene!==hattahScene||state.preset!=='Extreme Chiaroscuro')return state.scene;
+ if(vals.textmode==='RANDOM'&&vals.title==='Question'&&!state.scripture.enabled&&!state.randomTextBlocks)return state.scene;
+ return state.scene.slice(0,state.scene.lastIndexOf('\n\n'));
+}
 function creativeRules(){
  const rows=directionRules();
   rows.push(...personalRelationshipRules());
  const target=state.transformStyle&&transformationTarget();
  if(target)rows.push(transformationRule(target));
- if(!state.comic.enabled&&state.scene.trim())rows.push(directionRow('Scene direction',state.scene));
+ if(!state.comic.enabled&&state.scene.trim())rows.push(directionRow('Scene direction',portraitDirection()));
  if(state.faithful)rows.push('Respect the requested meaning, emotional tone, symbols, flags and faction assignments. Do not introduce an unrequested moral, hopeful resolution, slogan or allegiance change. Make creative choices only for unspecified details.');
  if(state.identity.trim())rows.push(directionRow('Keep these details fixed across scenes',state.identity));
  if(state.continuity)rows.push('Before rendering, compare each identity, costume, physical attachment, prop hand, faction, placement, palette and exact title against the supplied references and explicit changes. Correct discrepancies locally without redesigning unrelated elements.');
@@ -2530,9 +2598,9 @@ function renderExpansionContents(previousDetails){
  document.body.classList.toggle('nh-beginner',state.ui==='Beginner');
  const quick=el('section',{},[el('h2',{text:'Creative starting point'}),el('div',{class:'nh-option-grid'},[
  labelSelect('nhMode','Interface','Beginner keeps core creative controls visible; Expert reveals every original control and new module.', ['Beginner','Expert'],state.ui,v=>{state.ui=v;render()}),
- labelSelect('nhPreset','Starter preset','Apply a curated starting point. Changes listed creative settings and unlocked style rows; exact text and homeland entries remain.', ['Choose a preset…',...Object.keys(presetRows)],state.preset||'Choose a preset…',v=>{if(v==='Choose a preset…'){state.preset='';update();return}applyPreset(v)}),
+ labelSelect('nhPreset','Starter preset','Apply a curated starting point. Changes listed creative settings and unlocked style rows; exact text and homeland entries remain.', ['Choose a preset…',...Object.keys(presetRows)],state.preset||'Choose a preset…',v=>{if(v==='Choose a preset…'){selectStarter('');render();return}applyPreset(v)}),
  labelSelect('nhReferences','Reference intent','Choose the reference intent when no character sheets are attached. Supplied character sheets always require every distinct referenced identity to appear unless the current request expressly excludes them; the environment-only option is a fallback.',referenceModes,state.reference,v=>set('reference',v))
- ]),el('p',{class:'nh-help',text:'Choose a starter preset or build your own. Find Grok studies and your gallery in Image & character tools. Generate artwork in your preferred AI.'})]);
+ ]),el('p',{class:'nh-help',text:state.preset==='Extreme Chiaroscuro'?'3:2 portrait with a fresh question on the left. From a blank setup, attach the horrorcore Hattah sheet. To use another character, edit Scene direction and Fixed details across scenes.':'Choose a starter preset or build your own. Find Grok studies and your gallery in Image & character tools. Generate artwork in your preferred AI.'})]);
  const variation=btn('New variation',()=>{
   const changes=rollVariation();
   if(changes.length)render();
