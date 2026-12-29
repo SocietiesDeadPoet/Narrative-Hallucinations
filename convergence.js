@@ -337,7 +337,7 @@ function reflectionRepair(){
 function materialSelection(){
  let base=original.block(state.scripture.enabled,resolvedTypeDirection());const direction=surfaceDirection();
   if(!state.compositionEnabled)base=base.split('\n').filter(line=>!/^(App-randomized axes:|Character screen-space anchor X\/Y:|Typography screen-space anchor X\/Y:|Anchor placement mode:|Character-led \/ Typography-led positioning:|Camera azimuth:|Camera inclination:|Camera distance:|Pose \/ activity:)/.test(line)).join('\n').replace(/^Aspect ratio: .*$/m,'Aspect ratio: 16:9');
-  base=base.replace('These settings are explicit user overrides. Do not resample them. Resolve other variables independently.',match=>match+'\nComposition controls: '+(state.compositionEnabled?'On':'Off\nAutomatically resolve placement, camera, pose and framing from the scene, without fixed screen anchors or camera values. Use the 16:9 canvas; retain identity, visibility and all anatomy safeguards.'));
+  base=base.replace('These settings are explicit user overrides. Do not resample them. Resolve other variables independently.',match=>match+'\nComposition controls: '+(state.compositionEnabled?'On':'Off\nAutomatically resolve placement, camera, pose and framing from the scene, without fixed screen anchors or camera values. Use the 16:9 canvas; retain identity, visibility and all anatomy safeguards.'+autoText()));
  if(vals.dystopia==='On'&&vals.dystopiaStrength>0){
   base=base.replace(/^Setting family: (.*)$/m,(_,family)=>
    (family==='Independent RANDOM'?'Setting family roll: App-selected':'Setting family: '+family)+'\n'+dystopianWorld());
@@ -588,8 +588,8 @@ function chosenModes(){
  if(vals.typeInfluence==='Hybrid')return modePairs[state.typeSeed%modePairs.length];
  return [];
 }
-function resolvedTypeDirection(){
- return chosenModes().map(m=>m+' ('+typographyModes[m]+')').join(' and ');
+function resolvedTypeDirection(modes=chosenModes()){
+ return modes.map(m=>m+' ('+typographyModes[m]+')').join(' and ');
 }
 function nextChoice(seed,count){
  if(count<2)return seed;
@@ -648,6 +648,7 @@ function rollStyle(k){
 }
 function rollVariation(){
  const changed=[];
+ if(varyAuto())changed.push('automatic composition');
  for(const k of styleKeys)if(active(k)&&!locks[k]&&vals[k]==='Random'){
   rollStyle(k);changed.push(by[k][1].toLowerCase());
  }
@@ -693,9 +694,40 @@ const scenePoseCues=[
  "momentum carrying the body past the gesture",
  "a change of direction with the head leading"
 ];
+// Independent of the saved manual camera, anchors, locks and pose.
+const autoPools={
+ placement:['left of center','near center','right of center'],
+ camera:['eye level','slightly elevated','low viewpoint','oblique three-quarter view','high diagonal view'],
+ framing:['wide establishing view','medium-wide view','full subject with breathing room','layered foreground and background'],
+ motion:scenePoseCues
+};
+function autoChoices(previous={}){
+ return Object.fromEntries(Object.entries(autoPools).map(([key,pool])=>{
+  const i=pool.indexOf(previous?.[key]);
+  return [key,pool[i<0?Math.floor(Math.random()*pool.length):nextChoice(i,pool.length)]];
+ }));
+}
+function autoActive(){
+ return !state.compositionEnabled&&!state.comic.enabled&&!state.visual.sheet&&!isLegacy();
+}
+function varyAuto(){
+ if(!autoActive())return false;
+ state.autoComposition=autoChoices(state.autoComposition);
+ return true;
+}
+function autoText(){
+ if(!autoActive())return '';
+ const a=state.autoComposition;
+ return '\nAutomatic composition: '+[a.placement,a.camera,a.framing,a.motion].join(' | ')+
+  '\nUse these starting points for focal placement, camera, framing and movement only where unspecified. Explicit scene directions and continuity take priority. Keep lettering clear of faces and important anatomy. If crowded, widen or stagger subjects in depth before compromising contacts or wing clearance.';
+}
+function readAuto(data){
+ const parts=data.match(/^Automatic composition: (.+)$/m)?.[1].split(' | ')||[];
+ return Object.fromEntries(Object.entries(autoPools).map(([key,pool],i)=>[key,pool.includes(parts[i])?parts[i]:undefined]));
+}
 function poseDirection(){
  if(!state.compositionEnabled||vals.pose!=='Independent RANDOM')return '';
- if(state.scene.trim())return 'POSE STARTING POINT (app-randomized): '+scenePoseCues[state.poseSeed%scenePoseCues.length]+'. Apply only to unspecified movement. Adapt or discard this cue to respect explicit direction, anatomy, action intensity and contact. Vary other participants independently.';
+ if(state.scene.trim())return 'Only if movement is unspecified, consider '+scenePoseCues[state.poseSeed%scenePoseCues.length]+'. Discard this suggestion for any directed stance or action.';
  return 'POSE STARTING POINT (independent app-randomized cue): '+randomPoseCues[state.poseSeed%randomPoseCues.length]+'. For multiple characters, vary other participants independently. Adapt posture, contact and motion to anatomy, action intensity and camera; retain fixed anchors. Stage a distinct silhouette before applying likeness. Ignore reference gestures, head tilt and hand poses unless expressly requested.';
 }
 // Resolve once per setup, independently of the world seed. A preview, copy or
@@ -854,12 +886,29 @@ function directionRow(label,value){
  return value===value.trim().replace(/\s+/g,' ')?label+': '+value:label+' (JSON): '+JSON.stringify(value);
 }
 function readDirection(data,label){
- const prefix=label+' (JSON): ',plain=label+': ';
- for(const row of data.split(/\r?\n/)){
-  if(row.startsWith(plain))return row.slice(plain.length,plain.length+2400);
-  if(row.startsWith(prefix)){
-   try{const value=JSON.parse(row.slice(prefix.length));if(typeof value==='string')return value.slice(0,2400)}catch{}
+ const labels=label==='Scene direction'?['scene direction','direction']:[label.toLowerCase()];
+ const rows=data.split(/\r\n?|\n/);
+ const fields=new Set(defs.map(([,title])=>title.toLowerCase()));
+ const boundary=/^(?:scene direction|direction|keep these details fixed across scenes|output composition|composition controls|continuity record|border detail|reveal controls|page direction|aspect ratio|pose \/ activity|exact display blocks|display text mode|all remaining variable parameters|setting family|camera distance|appendage articulation|anchor placement mode|mood profile|character screen-space anchor x\/y|typography screen-space anchor x\/y|panel \d+.*)$/i;
+ for(let i=0;i<rows.length;i++){
+  const field=rows[i].match(/^\s*([^:(]+?)\s*(\(JSON\))?\s*:[ \t]?(.*)$/i);
+  if(!field||!labels.includes(field[1].toLowerCase()))continue;
+  let value=field[3];
+  if(field[2]){
+   value=JSON.parse(value);
+   if(typeof value!=='string')throw Error(label+' must be text');
+  }else{
+   const notes=value?[value]:[];
+   for(const line of rows.slice(i+1)){
+    const key=line.split(':',1)[0].trim().replace(/\s*\(JSON\)$/i,'');
+    if(line.includes(':')&&(fields.has(key.toLowerCase())||boundary.test(key)))break;
+    if(/^\s*(?:\[\/?(?:COMIC SELECTION|VISUAL DIRECTIONS ONLY)\]|#{1,6} |\d{2}[A-Z]? [—–-] |Respect the requested meaning,|Before rendering, compare|Render only this page\.)/i.test(line))break;
+    notes.push(line);
+   }
+   value=notes.join('\n').trimEnd();
   }
+  if(value.length>2400)throw Error(label+' exceeds 2400 characters');
+  return value;
  }
  return '';
 }
@@ -1199,7 +1248,7 @@ function sheetIssue(){
  return w*9===h*16||w===3*h?'':'Transformation sheets need 16:9 or 3:1. Select a wide canvas or turn off composition controls for 16:9.';
 }
 
-const defaults=()=>({visual:visualSettings(),comic:comicSettings(),theme:themeSettings(),scripture:verseSettings(),direction:directionDefaults(),personalRelationship:personalRelationshipDefaults(),legacyWorld:false,cues:Object.fromEntries(Object.entries(cuePools).map(([k,p])=>[k,Math.floor(Math.random()*p.length)])),typeSeed:freshWorldSeed(),worldSeed:freshWorldSeed(),poseSeed:freshPoseSeed(),randomEvent:drawEvent(),preset:'',scene:'',identity:'',randomTextBlocks:false,faithful:false,continuity:false,transformStyle:false,groups:Object.fromEntries(Object.keys(NH_CATALOG).map(g=>[g,false])),influences:[],ui:'Expert',language:'Expert',model:'Universal',format:'Optimized master',reference:referenceModes[0],fontMode:fontModes[0],fonts:[],era:eras[0],eraMode:interpretations[0],accuracy:85,eraLocked:false,compositionEnabled:false,formatPreset:'Manual ratio',ratioWidth:4,ratioHeight:5,formatLocked:true});
+const defaults=()=>({visual:visualSettings(),comic:comicSettings(),theme:themeSettings(),scripture:verseSettings(),direction:directionDefaults(),personalRelationship:personalRelationshipDefaults(),legacyWorld:false,cues:Object.fromEntries(Object.entries(cuePools).map(([k,p])=>[k,Math.floor(Math.random()*p.length)])),typeSeed:freshWorldSeed(),worldSeed:freshWorldSeed(),poseSeed:freshPoseSeed(),randomEvent:drawEvent(),preset:'',scene:'',identity:'',randomTextBlocks:false,faithful:false,continuity:false,transformStyle:false,groups:Object.fromEntries(Object.keys(NH_CATALOG).map(g=>[g,false])),influences:[],ui:'Expert',language:'Expert',model:'Universal',format:'Optimized master',reference:referenceModes[0],fontMode:fontModes[0],fonts:[],era:eras[0],eraMode:interpretations[0],accuracy:85,eraLocked:false,compositionEnabled:false,autoComposition:autoChoices(),formatPreset:'Manual ratio',ratioWidth:4,ratioHeight:5,formatLocked:true});
 let state=defaults();
  active=function(k){if(k==='surrealEvent')return vals.engine==='Narrative symbolic'&&!isLegacy();return (!compositionKeys.has(k)||state.compositionEnabled)&&original.active(k)};
 const clone=x=>JSON.parse(JSON.stringify(x));
@@ -1246,8 +1295,8 @@ function influenceLine(r){
  const description=r.id===SLASHER_ID&&r.ocSlasher?OC_SLASHER_RULE:r.description;
  return r.name+' '+r.value+'% ('+safeWeight(r.value)+'): '+description
 }
-const CORE_LOCKS='Preserve each intended character: identity, face, gender presentation, species, intrinsic anatomy and materials, proportions, limb and appendage counts, laterality, and distinguishing equipment. Repeated reference views are the same identity. Ignore reference filename, sheet layout and pose; generate a new suitable pose. Fix anatomical and mechanical attachment roots in body-local space. Each paired structure has its own left/right root; scapular structures attach at their actual shoulder-blade mounts, not the neck or same side. Body posture and parent motion determine attachment orientation; rigid mounts stay rigid, joints and flexible structures articulate within their limits. Wings, tails, limbs, prostheses and carried equipment remain attached and anatomically supported; allow natural occlusion without duplicating or relocating anatomy. Establish functional grips, support points, hand anatomy, wrist alignment and front/back orientation before composing; hands stay behind a held shield at its rear contact, never through the face. Keep projected items attached to their source without inventing hardware. Preserve natural occlusion and coherent contact. New art influences never override identity, anatomical roots, equipment integrity, explicit exact wording or strict noir color restrictions.';
-const ACCESS_LOCKS='Keep each character recognizable. Keep their face, species, gender presentation, body materials, proportions, limbs and equipment. Make a new pose, not a copy of the reference pose. Fix the roots and count of every body part. Left and right paired structures stay on their own sides; shoulder-mounted appendages follow their real shoulder-blade attachments. Let posture and movement guide attached parts. Rigid mounts stay fixed; flexible or jointed parts move naturally. Allow natural overlap without adding, moving or duplicating body parts. Keep all grips, wrists, hands and equipment supports physically correct. A shield hand stays behind the shield, never through it. Projected equipment stays linked to its source. Preserve exact text and strict noir color rules. No style may change these rules.';
+const CORE_LOCKS='Preserve each intended character: identity, face, gender presentation, species, intrinsic anatomy and materials, proportions, limb and appendage counts, laterality, and distinguishing equipment. Repeated reference views are the same identity. Ignore reference filenames and sheet layouts. Fix anatomical and mechanical attachment roots in body-local space. Each paired structure has its own left/right root; scapular structures attach at their actual shoulder-blade mounts, not the neck or same side. Body posture and parent motion determine attachment orientation; rigid mounts stay rigid, joints and flexible structures articulate within their limits. Wings, tails, limbs, prostheses and carried equipment remain attached and anatomically supported; allow natural occlusion without duplicating or relocating anatomy. Establish functional grips, support points, hand anatomy, wrist alignment and front/back orientation before composing; hands stay behind a held shield at its rear contact, never through the face. Keep projected items attached to their source without inventing hardware. Preserve natural occlusion and coherent contact. New art influences never override identity, anatomical roots, equipment integrity, explicit exact wording or strict noir color restrictions.';
+const ACCESS_LOCKS='Keep each character recognizable. Keep their face, species, gender presentation, body materials, proportions, limbs and equipment. Fix the roots and count of every body part. Left and right paired structures stay on their own sides; shoulder-mounted appendages follow their real shoulder-blade attachments. Let posture and movement guide attached parts. Rigid mounts stay fixed; flexible or jointed parts move naturally. Allow natural overlap without adding, moving or duplicating body parts. Keep all grips, wrists, hands and equipment supports physically correct. A shield hand stays behind the shield, never through it. Projected equipment stays linked to its source. Preserve exact text and strict noir color rules. No style may change these rules.';
 // Single wing policy across all exports. Check changes with node --test tests/wing-continuity.test.cjs.
 const WING_PLACEMENT=[
  'WING PLACEMENT — For each identity in each panel or stage, preserve the reference or authorized design: exact count (zero, single, paired or multiple), asymmetry, mount type, material and function, including wing forelimbs.',
@@ -1256,13 +1305,14 @@ const WING_PLACEMENT=[
  'Keep both wings readable where the pose permits. Never move a root, open a folded wing, attach a wing to a foreground figure or invent a second outline, joint, membrane or tip to improve visibility. Correct ownership and continuity take priority over exposure.'
 ].join(' ');
 // Scope comes from explicit directions. Never infer a layout by searching user text for keywords.
-const narrativePoseRule=`REFERENCE POSE EXCLUSION / NARRATIVE-DRIVEN RANDOMIZATION — ALWAYS ACTIVE
-Use sheet views only for identity, anatomy, proportions, joint limits, attachments and materials. Honor explicit poses and locked controls first. Resolve each character’s intent, emotion and physical action before framing. For ensembles, give each participant a distinct, complementary action in the same event. Connect them through gaze, movement, expression, contact or consequence.
-Independently vary each character’s unconstrained spine curvature, torso twist and lean, head and gaze, weight distribution, limb contacts and flexion, stride and compression, wing sweep and fold, tail carriage and expression as applicable. Derive balance, hair, clothing and gear motion from force and momentum. Preserve anatomy, mounts and grips.
-Compare each body against every sheet pose. Reject copied, mirrored, rotated or reframed equivalents. Require meaningful differences in at least four applicable articulation variables where anatomy and explicit directions permit. Avoid default showcase poses and passive lineups unless requested.`;
+function posePolicy(){
+ const priority='POSE PRIORITY: Follow explicit scene and panel directions, including any requested sheet stance. Keep specified joints and gestures fixed. References otherwise define identity, anatomy, joint limits and materials. Repeated posture alone does not prove rigidity.';
+ if(!state.compositionEnabled)return priority+' Resolve unspecified movement from the scene.';
+ if(vals.pose!=='Independent RANDOM')return priority+' Apply the selected activity to unspecified movement.';
+ return priority+' For unconstrained movement, derive distinct, complementary actions from intent, contact and momentum. Vary spine, gaze, weight, limbs, wing fold and tail carriage across at least four available variables where feasible. Avoid incidental sheet copies, mirrored equivalents and passive lineups. A camera change alone does not vary articulation.';
+}
 function poseCheck(){
- const lines=['Honor directed poses, articulation and coordination. Preserve mounts and grips.'];
- if(vals.pose==='Independent RANDOM')lines.push('Reject sheet poses. Derive each stance and joint angle from the action; changing camera angle alone is not a fresh pose.');
+ const lines=['Preserve mounts and grips.'];
  if(vals.articulation==='Independent RANDOM'){
   const [w,h]=currentRatio().split(':').map(Number);
   const room=state.comic.enabled||state.visual.sheet?'each panel or stage':w<h?'the narrow frame':w>h?'the wide frame':'the square frame';
@@ -1290,18 +1340,25 @@ function imagePrompt(body){
  const cast=comic?TURNAROUND_CHECK.replace('Default to one scene.','Use the comic panel count. Honor explicit visibility exceptions in the comic selection.'):TURNAROUND_CHECK+(compactSingle?' For one identity, stage a solitary figure. Keep background and foreground clear of additional figures unless the story explicitly requires them.':'');
  const check=state.visual.sheet?'FRAME CHECK: Verify exactly '+state.visual.stages+' stages in order on a '+currentRatio()+' canvas. Check anatomy, visibility and continuity at every stage.':comic?'FRAME CHECK — Verify reading order, panel count, contacts, reveal limits and authorized wording. Exclude all staging notes from lettering. Apply framing within panels on the '+currentRatio()+' page.':frame;
  if(!isLegacy()){
+  // Consolidate generated pose instructions without editing user directions.
+  const policy=posePolicy();
   const poseLine=/^REFERENCE POSE DECOUPLING — ALWAYS ACTIVE:.*$/m;
-  body=poseLine.test(body)?body.replace(poseLine,line=>line+'\n'+narrativePoseRule):body+'\n\n'+narrativePoseRule;
+  body=body.replace(/^Reference pose decoupling: ALWAYS ACTIVE \(Section 02A\).*\n/gm,'')
+   .replace(/^FRESH ARTICULATION SELECTION — ALWAYS ACTIVE: Resolve a new body pose and action first, /gm,'UNSPECIFIED ARTICULATION ONLY: Honor directed poses first, ')
+   .replace(/^REFERENCE SILHOUETTE CHECK: .*$/gm,line=>state.compositionEnabled&&vals.pose==='Independent RANDOM'?
+    'FOR UNCONSTRAINED RANDOM POSES ONLY: '+line.slice('REFERENCE SILHOUETTE CHECK: '.length):'')
+   .replace('fresh articulation verified, reference pose decoupling and body-local silhouette contrast checked','directed poses and compatible articulation verified');
+  body=poseLine.test(body)?body.replace(poseLine,()=>policy):body+'\n\n'+policy;
  }
  const suffix='\n\n'+themeRule()+verseRule()+scopeCheck+cast+' '+poseCheck()+'\n'+check;
  return signedPrompt(body.endsWith(suffix)?body:body+suffix);
 }
 function referenceContract(standalone=true){
  const override=state.comic.enabled&&state.comic.reveal?CHARACTER_REFERENCE_OVERRIDE.replace('Show every distinct referenced character visibly and recognizably.', 'Show each referenced character subject to explicit comic reveal limits.'):CHARACTER_REFERENCE_OVERRIDE;
- const lines=[override,'Reference contract: Use content or assigned roles, never filenames. Characters define identity, not pose or setting. Glyphs define design unless wording is specified. Authorized originals need no sheets.',"ANATOMICAL INTEGRITY — ABSOLUTE PRIORITY\nReference-defined anatomical structure, appendage count, attachment points and bodily continuity take precedence over composition, pose, action, typography, perspective, surrealism and all randomized settings.\nIf a creative decision conflicts with anatomical integrity, change the creative decision, never the anatomy.\nValidate each character independently in every scene, panel and transformation phase.\nBefore posing, classify each part as rigid, jointed or flexible. Rigid parts turn with their parent, preserving local direction even when screen direction reverses. Only move joints within their limits and bend flexible parts with forces and contact. Randomize supported motion only. Trace each structure from its own root through occlusions to its end. Reconnect visible segments without adding roots, branches or tips."];
+ const lines=[override,'Reference contract: Use content or assigned roles, never filenames. Characters define identity. Follow explicit pose and setting directions. Glyphs define design unless wording is specified. Authorized originals need no sheets.',"ANATOMICAL INTEGRITY — ABSOLUTE PRIORITY\nReference-defined anatomical structure, appendage count, attachment points and bodily continuity take precedence over composition, pose, action, typography, perspective, surrealism and all randomized settings.\nIf a creative decision conflicts with anatomical integrity, change the creative decision, never the anatomy.\nValidate each character independently in every scene, panel and transformation phase.\nBefore posing, classify each part as rigid, jointed or flexible. Rigid parts turn with their parent, preserving local direction even when screen direction reverses. Only move joints within their limits and bend flexible parts with forces and contact. Randomize supported motion only. Trace each structure from its own root through occlusions to its end. Reconnect visible segments without adding roots, branches or tips."];
  // All selection blocks already carry the material rule, including legacy exports.
  if(!standalone&&state.format==='Optimized master'){
-  lines[1]='Reference contract: Count distinct identities before staging. All views, expressions and detail crops of one identity describe one body. Never reproduce sheet layouts, extra views or labels. Use content and assigned roles, never filenames. Characters supply identity, not pose or setting. Glyphs supply design, not cast or wording. Original characters need no sheet.';
+  lines[1]='Reference contract: Count distinct identities before staging. All views, expressions and detail crops of one identity describe one body. Never reproduce sheet layouts, extra views or labels. Use content and assigned roles, never filenames. Characters supply identity. Follow explicit pose and setting directions. Glyphs supply design, not cast or wording. Original characters need no sheet.';
  }
  lines.push('For each identity, merge all turnaround views and detail crops into one body plan. Match the reference tail count, including zero. For a single unbranched tail, trace one continuous path from one root to one tip. Preserve intentional multiple tails and branching exactly as shown. A hidden segment, reflection or motion trail never adds a tail.');
  lines.push(WING_PLACEMENT);
@@ -1607,6 +1664,14 @@ function warnings(){
 }
 function normalizeConfig(raw){
  if(!raw||raw.schema!=='narrative-hallucinations'||!['4.1','4.0','3.0','2f'].includes(raw.version)||!raw.values||typeof raw.values!=='object')throw Error('Unsupported configuration');
+ if(Array.isArray(raw.values)||!defs.some(([key])=>Object.hasOwn(raw.values,key)))throw Error('No recognized configuration values');
+ for(const key of ['expansion','locks','moods']){
+  if(Object.hasOwn(raw,key)&&(!raw[key]||typeof raw[key]!=='object'||Array.isArray(raw[key])))throw Error('Invalid '+key);
+ }
+ for(const key of ['scene','identity']){
+  const note=raw.expansion?.[key];
+  if(note!==undefined&&(typeof note!=='string'||note.length>2400))throw Error('Invalid or oversized '+key);
+ }
  const nv={},nl={};
  for(const [k,l,t,opts,def,locked] of defs){const x=raw.values[k];let value=clone(def);
   if(t==='range'&&Number.isInteger(x)&&x>=opts[0]&&x<=opts[1])value=x;
@@ -1631,6 +1696,10 @@ function normalizeConfig(raw){
  }
  const ns=defaults(),e=raw.expansion||{};
   ns.compositionEnabled=e.compositionEnabled!==false;
+ for(const [key,pool] of Object.entries(autoPools)){
+  const value=e.autoComposition?.[key];
+  if(pool.includes(value))ns.autoComposition[key]=value;
+ }
  ns.randomEvent=choice(e.randomEvent,eventNames,ns.randomEvent);
  // Older files have no additional cues until the next roll.
  ns.cues={};
@@ -1671,7 +1740,17 @@ function normalizeConfig(raw){
  return {nv,nl,ns,moods};
 }
 function restore(raw){
- const {nv,nl,ns,moods}=normalizeConfig(raw);vals=nv;locks=nl;state=ns;if(nv.anchorMode==='Random'&&!nv.manualPoints&&nv.castLayout===undefined)setPlacement('Random');loadMoods(moods);render();
+ const {nv,nl,ns,moods}=normalizeConfig(raw);
+ // Check completeness before committing the normalized setup. Earlier versions use migration defaults.
+ const missingBase=defs.some(([k])=>!Object.hasOwn(raw.values,k)||typeof raw.locks?.[k]!=='boolean');
+ const missingNotes=['scene','identity'].some(k=>typeof raw.expansion?.[k]!=='string');
+ const missingModules=['visual','comic'].some(k=>{
+  const value=raw.expansion?.[k];
+  return !value||typeof value!=='object'||Array.isArray(value)||!Object.keys(value).length;
+ });
+ if(raw.version===VERSION&&(missingBase||missingNotes||missingModules||!raw.moods))
+  throw Error('Incomplete 4.1 backup. Use Download JSON for a complete configuration');
+ vals=nv;locks=nl;state=ns;if(nv.anchorMode==='Random'&&!nv.manualPoints&&nv.castLayout===undefined)setPlacement('Random');loadMoods(moods);render();
 }
 function download(name,data,type='text/plain'){const url=URL.createObjectURL(new Blob([data],{type})),a=el('a',{href:url,download:name});a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 function configStatus(message){const n=$('nhConfigStatus');if(n)n.textContent=message}
@@ -2344,7 +2423,7 @@ function renderExpansionContents(previousDetails){
  const openSet=new Set([...details].filter(([,open])=>open).map(([id])=>id));
  // Static preview and export panels must remain attached during the original render/update cycle.
  const preview=$('nhCompositionPreview'),ratioNote=$('nhRatioNote'),generation=$('nhGenerationExport');
-  preview.hidden=!state.compositionEnabled;preview.style.display=state.compositionEnabled?'':'none';ratioNote.textContent=state.compositionEnabled?'The aspect ratio in Composition and camera applies when Manual ratio is selected. A social media preset or custom ratio takes priority.':'Automatic composition: 16:9 canvas. Camera, placement and pose follow the scene.';
+  preview.hidden=!state.compositionEnabled;preview.style.display=state.compositionEnabled?'':'none';ratioNote.textContent=state.compositionEnabled?'The aspect ratio in Composition and camera applies when Manual ratio is selected. A social media preset or custom ratio takes priority.':'Automatic composition · 16:9. New variation changes placement, camera, framing and motion where your scene leaves them open.';
  root.replaceChildren();
  document.body.classList.toggle('nh-beginner',state.ui==='Beginner');
  const quick=el('section',{},[el('h2',{text:'Creative starting point'}),el('div',{class:'nh-option-grid'},[
@@ -2448,7 +2527,7 @@ render=function(){return preserveViewport(()=>{
  tagBasic();
  legacyPanels=new Map([...$('fields').children].map(section=>[section.querySelector('h2')?.textContent||'',section]));
   const composition=legacyPanels.get('Composition and camera');
-  if(composition){const heading=composition.querySelector('h2');for(const child of [...composition.children])if(child!==heading&&!state.compositionEnabled){child.hidden=true;child.style.display='none';}heading.after(el('div',{class:'nh-heading'},[checkbox('nhCompositionEnabled',state.compositionEnabled,v=>{state.compositionEnabled=v;render()}),labelInfo('Enable composition controls','When off, aspect ratio is 16:9 and camera, placement and pose are automatic; saved settings are retained. Anatomy safeguards stay active.','nhCompositionEnabled')]));}
+  if(composition){const heading=composition.querySelector('h2');for(const child of [...composition.children])if(child!==heading&&!state.compositionEnabled){child.hidden=true;child.style.display='none';}heading.after(el('div',{class:'nh-heading'},[checkbox('nhCompositionEnabled',state.compositionEnabled,v=>{state.compositionEnabled=v;if(!v)varyAuto();render()}),labelInfo('Enable composition controls','Off uses automatic 16:9 framing. New variation and Randomize all unlocked vary the composition of standalone artwork. Your manual settings are retained.','nhCompositionEnabled')]));}
   const typography=legacyPanels.get('Typography and relationships');
    if(typography&&vals.textmode==='RANDOM'&&!state.comic.enabled&&!state.scripture.enabled)typography.append(el('div',{class:'nh-row'},[checkbox('nhRandomTextBlocks',state.randomTextBlocks,v=>{state.randomTextBlocks=v;update()}),labelInfo('Random text blocks','Allow the image generator to choose independent text-box counts and multiline captions based on the narrative. Leave off for the single-title default; explicit scene text directions still take priority.','nhRandomTextBlocks')]));
    animeLegacyRows=Array.from(legacyPanels.get('Optional styles')?.children||[]).filter(row=>['v_anime','v_animeStrength','v_animeStyle'].includes(row.querySelector('input[id^=v_],select[id^=v_]')?.id));
@@ -2478,17 +2557,96 @@ rand=function(k){
 };
 block=function(){return isLegacy()?materialSelection():revisedBlock()};
 // The original update calls block as a global. Use the original block internally; exported text is replaced by update().
+// Recover resolved choices from the human-readable selection. Only match known
+// cues, never reinsert imported prompt instructions as application rules.
+function restoreTextChoices(data,next,parsed){
+ const {values,warnings}=parsed;
+ const lines=data.split(/\r?\n/);
+ const start=lines.findIndex(l=>/GENERATION-SPECIFIC SELECTION BLOCK$/i.test(l));
+ const rows=lines.slice(start+1);
+ const stop=rows.findIndex(l=>/^All remaining variable parameters:/i.test(l));
+ if(stop>=0)rows.length=stop;
+ const find=prefix=>rows.find(line=>line.startsWith(prefix))?.slice(prefix.length);
+ const family=values.setting??vals.setting;
+ const world=find('LOCATION (app-selected): ')??
+  find('WORLD DESIGN STARTING POINT (app-randomized within selected setting): ')??
+  find('WORLD DESIGN: Scene direction and explicit settings take priority. Only where unspecified, use this app-selected starting point: ');
+ const indexOfCue=(pool,line)=>pool.findIndex(cue=>line?.startsWith(cue+'.'));
+ if(world){
+  const pool=family==='Independent RANDOM'?concreteWorlds:worldFamilies[family]||[];
+  let index=indexOfCue(pool,world);
+  if(index<0&&family==='Independent RANDOM'){
+   index=indexOfCue(worldFamilies[family],world);
+   next.legacyWorld=index>=0;
+  }
+  if(index>=0)next.worldSeed=index;
+  else warnings.push('Unrecognized location cue');
+ }
+ const scenePose=find('Only if movement is unspecified, consider ')??find('POSE STARTING POINT (app-randomized): ');
+ const pose=scenePose??find('POSE STARTING POINT (independent app-randomized cue): ');
+ if(pose){
+  const index=indexOfCue(scenePose?scenePoseCues:randomPoseCues,pose);
+  if(index>=0)next.poseSeed=index;
+  else warnings.push('Unrecognized pose cue');
+ }
+ const type=values.typeInfluence??vals.typeInfluence;
+ const direction=find('Type-to-World direction: ');
+ if(direction&&(type==='Random'||type==='Hybrid')){
+  const modes=type==='Hybrid'?modePairs:modeNames.map(name=>[name]);
+  const index=modes.findIndex(pair=>direction.startsWith(resolvedTypeDirection(pair)+'.'));
+  if(index>=0)next.typeSeed=index;
+ }
+ const cues=find('VARIATION CUES (honor explicit directions first): ');
+ if(cues!==undefined){
+  const patterns={story:x=>'Ground the event in '+x+'.',material:x=>'Apply the chosen operation to '+x+' in a material',
+   feature:x=>'Transfer '+x+' through the chosen channels',title:x=>'Build the title around '+x+' using'};
+  for(const [key,pool] of Object.entries(cuePools)){
+   const index=pool.findIndex(x=>cues.includes(patterns[key](x)));
+   if(index>=0)next.cues[key]=index;
+  }
+ }
+ const output=find('OUTPUT COMPOSITION: ');
+ const ratio=rows.find(l=>/^aspect ratio:/i.test(l))?.replace(/^aspect ratio:/i,'').trim()??output?.split(/ for |\. Adapt /)[0];
+ if(!ratio)return;
+ const preset=Object.keys(profiles).find(name=>output?.startsWith(ratio+' for '+name+' (design target ')&&profiles[name][0]===ratio);
+ if(preset)next.formatPreset=preset;
+ if(by.ratio[3].includes(ratio)){values.ratio=ratio;return}
+ const dimensions=ratio.match(/^(\d{1,3})\s*:\s*(\d{1,3})$/);
+ if(!dimensions||dimensions.slice(1).some(x=>+x<1||+x>100))throw Error('Unsupported aspect ratio. Use a preset or integer dimensions from 1 to 100');
+ next.formatPreset='Custom ratio';
+ next.ratioWidth=Number(dimensions[1]);
+ next.ratioHeight=Number(dimensions[2]);
+ parsed.warnings=warnings.filter(w=>w!==by.ratio[1]+': '+ratio);
+}
 importSavedPrompt=async function(file){
  const status=$('importStatus');status.hidden=false;
  try{const data=await file.text();if(data.length>2500000)throw Error('Configuration is too large');
  const match=data.match(/^NH_CONFIG_JSON: (.+)$/m);
  if(match||data.trim().startsWith('{')){const raw=JSON.parse(match?match[1]:data);restore(raw);status.textContent='Restored Alpha 4.1 configuration, including locks and creative influences.';return}
  // Alpha 2f prompt migration. Do not import instructions as executable source.
- const parsed=parseSavedPrompt(data);if(!Object.keys(parsed.values).length&&!(parsed.hasMood&&parsed.moodState)){status.textContent='No compatible generation settings found. Current settings were not changed.';return}
- state=defaults();state.comic=parseComic(data);state.visual=parseVisual(data);if(state.comic.enabled)state.visual.sheet=false;
- state.scene=readDirection(data,'Scene direction');
- state.identity=readDirection(data,'Keep these details fixed across scenes');
- state.personalRelationship=parsePersonalRelationship(data);state.randomTextBlocks=/^Random text blocks: Independent RANDOM\s*$/m.test(data);state.compositionEnabled=!/^Composition controls: Off\s*$/mi.test(data);await original.importSavedPrompt(file);if(state.comic.enabled){$('nhAreaComic').open=true;status.textContent+=' Comic Module restored.'}status.textContent+=' Loaded compatible base settings. For all 4.1 settings and locks, import a settings JSON backup.';
+ const scene=readDirection(data,'Scene direction'),identity=readDirection(data,'Keep these details fixed across scenes');
+ const parsed=parseSavedPrompt(data);
+ const next=defaults();
+ // TXT describes a scene. Keep the selected output format when it supports 4.1 prompts.
+ if(!isLegacy()&&state.format!=='JSON configuration'){
+  next.format=state.format;
+  next.language=state.language;
+  next.model=state.model;
+ }
+ restoreTextChoices(data,next,parsed);
+ if(!Object.keys(parsed.values).length&&!(parsed.hasMood&&parsed.moodState)){
+  if(next.formatPreset==='Custom ratio'){
+   Object.assign(state,{compositionEnabled:true,formatPreset:next.formatPreset,ratioWidth:next.ratioWidth,ratioHeight:next.ratioHeight});
+  }else if(!scene&&!identity){status.textContent='No compatible generation settings found. Current settings were not changed.';return}
+  if(scene)state.scene=scene;
+  if(identity)state.identity=identity;
+  render();status.textContent='Loaded supplied directions or custom ratio. Other settings were preserved.';return;
+ }
+ next.comic=parseComic(data);next.visual=parseVisual(data);if(next.comic.enabled)next.visual.sheet=false;
+ next.scene=scene;next.identity=identity;
+ for(const [key,value] of Object.entries(readAuto(data)))if(value)next.autoComposition[key]=value;
+ state=next;
+ state.personalRelationship=parsePersonalRelationship(data);state.randomTextBlocks=/^Random text blocks: Independent RANDOM\s*$/m.test(data);state.compositionEnabled=!/^Composition controls: Off\s*$/mi.test(data);await original.importSavedPrompt({name:file.name,text:async()=>data},parsed);if(state.comic.enabled){$('nhAreaComic').open=true;status.textContent+=' Comic Module restored.'}status.textContent+=' Loaded compatible base settings. For all 4.1 settings and locks, import a settings JSON backup.';
  }catch(e){status.textContent='Unable to load configuration: '+e.message+'. Current settings were not changed.'}
 };
 $('importFile').accept='.txt,.json,text/plain,application/json';
@@ -2502,7 +2660,7 @@ $('all').onclick=()=>{
  if(d.paintOn)rollDirection('paint');
  if(d.drama)rollDrama();
   if(state.personalRelationship.enabled)for(const key of personalRelationshipKeys)rollPersonalRelationship(key);
- if(state.compositionEnabled)rollPlacement();
+ if(state.compositionEnabled)rollPlacement();else varyAuto();
  for(const d of defs){
   const k=d[0];
   if(anchorKey(k)&&vals.anchorMode==='Manual'&&Math.random()>=.5)continue;
