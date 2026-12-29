@@ -58,7 +58,12 @@
     "operation": "Contradict local and global rules",
     "scale": "Intermediate",
     "evidence": "Direct visible effect",
-    "anchorMode": "Manual"
+    "anchorMode": "Manual",
+    "dystopiaForm": "Random",
+    "dystopiaStrength": 65,
+    "dystopiaScope": "Hybrid",
+    "noirLight": "Automatic",
+    "wardrobeStyle": "Automatic"
   },
   "locks": {
     "engine": true,
@@ -109,7 +114,12 @@
     "domain": false,
     "operation": false,
     "scale": false,
-    "evidence": false
+    "evidence": false,
+    "dystopiaForm": false,
+    "dystopiaStrength": true,
+    "dystopiaScope": false,
+    "noirLight": false,
+    "wardrobeStyle": false
   },
   "moods": {
     "Condescension": 70,
