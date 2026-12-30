@@ -50,7 +50,7 @@ function checkIntegrity(prompt){
 assert.ok(html.indexOf('src="./prompt-integrity.js')<html.indexOf('<script>'));
 run(source);
 run(fs.readFileSync('catalog.js','utf8'));
-let ext=fs.readFileSync('convergence.js','utf8').replace(/\}\)\(\);\s*$/, 'globalThis.test={muralRole,WING_PLACEMENT,parseVisual,parseComic,mirrorRay,reflectionRepair,studyConfig,densityVariant,output,configuration,restore,addInfluence,applyPreset,state:()=>state,activeInfluences,warnings,referenceContract,selectionExport,optimizedRules,optimizedSelection,revisedBlock,materialSelection,catalog,renderExpansion,worldDirection,worldFamilies,poseDirection};})();');
+let ext=fs.readFileSync('convergence.js','utf8').replace(/\}\)\(\);\s*$/, 'globalThis.test={compactSelection,muralRole,WING_PLACEMENT,parseVisual,parseComic,mirrorRay,reflectionRepair,studyConfig,densityVariant,output,configuration,restore,addInfluence,applyPreset,state:()=>state,activeInfluences,warnings,referenceContract,selectionExport,optimizedRules,optimizedSelection,revisedBlock,materialSelection,catalog,renderExpansion,worldDirection,worldFamilies,poseDirection};})();');
 run(ext);
 const api=ctx.test;
 const get=id=>registry.get(id);
@@ -81,6 +81,9 @@ async function testStreetArt(){
   }
  }
  assert.equal(painters,150);
+ // Keep active wall settings, the selected role and the complete approval gate
+ // together when the master is condensed. The 85% case uses a painter draw.
+ run('vals.cw=85');
  api.state().compositionEnabled=true;
  Object.assign(api.state().theme,{enabled:true,book:'John',passage:'19:30',explicit:true});
  api.state().scripture.enabled=true;
@@ -94,6 +97,8 @@ async function testStreetArt(){
   assert.match(prompt,/Confine biblical scenes to the mural/);
   assert.match(prompt,/SCRIPTURE VERIFICATION FIRST/);
   assert.match(prompt,/actively paint the mural/);
+  assert.ok(Array.from(prompt).length<=32000,format+' exceeds 32,000 with mural and Scripture');
+  assert.match(prompt,/Character \/ World interaction: 85%/);
   assert.doesNotMatch(prompt,/POSE STARTING POINT/);
  }
  api.state().theme.explicit=false;
@@ -106,6 +111,7 @@ async function testStreetArt(){
  row.value=0;
  assert.doesNotMatch(api.output(),/Street Art Substyle:/);
  row.value=95;
+ run('vals.cw=100');
  change('nhStreetSubstyle','Wheatpaste');
  assert.match(api.output(),/Mural Role: Pasting/);
  change('nhStreetSubstyle','Random');
@@ -823,17 +829,40 @@ checkReferenceOverride(api.output(),false);assert.doesNotMatch(api.output(),fall
 api.state().reference=priorReference;api.state().format=priorFormat;api.state().language=priorLanguage;api.state().model=priorModel;
 console.log('PASS: character-reference precedence in every prompt format, language and target model; conditional environment-only fallback and selection export.');
 
+// Seed this setup only. Reproduce a length report with NH_TEST_SEED=<number>.
+// Randomization tests and the application use their normal source of randomness.
+const testSeed=Number(process.env.NH_TEST_SEED??41);
+assert.ok(Number.isSafeInteger(testSeed)&&testSeed>=0&&testSeed<=0xffffffff);
+let draw=testSeed;
+const normalMath=ctx.Math;
+ctx.Math=Object.create(normalMath);
+ctx.Math.random=()=>((draw=(Math.imul(1664525,draw)+1013904223)>>>0)/4294967296);
+try{run('reset();render()')}finally{ctx.Math=normalMath}
+console.log('Prompt length test seed: '+testSeed);
 // Optimized master is additive: detailed safeguards and settings must not disappear.
-run('reset();render()');
 assert.equal(api.state().format,'Optimized master','start with active rules only');
 api.state().format='Full master';
-const baselineFull=api.output();
+// Expert Full master can already be condensed or even fall back to Optimized.
+// Measure the reference archive from the same render, never a second roll.
+const characters=text=>Array.from(text).length;
+function fullExport(){
+ assert.equal(api.state().format,'Full master');
+ assert.equal(api.state().language,'Expert');
+ let archive;
+ const preview=api.output(text=>{archive=text});
+ const original=archive??preview;
+ assert.match(original,/NARRATIVE HALLUCINATIONS — 4.1 CANONICAL RULES/);
+ assert.doesNotMatch(original,/FULL MASTER \(CONDENSED\)|ALPHA 4\.1 \/ OPTIMIZED MASTER/);
+ if(archive!==undefined)assert.ok(characters(archive)>32000);
+ return {original,preview};
+}
+const baselineFull=fullExport();
 api.state().format='Optimized master';
 const baselineOptimized=api.output();
 assert.match(baselineOptimized,/ALPHA 4.1 \/ OPTIMIZED MASTER/);
 assert.equal(baselineOptimized.match(/MANDATORY CHARACTER REFERENCE OVERRIDE — ALWAYS ACTIVE/g).length,1);
-assert.ok(baselineOptimized.length<baselineFull.length*.65,'default optimized prompt should be substantially shorter');
-console.log('Default export characters: full='+baselineFull.length+', optimized='+baselineOptimized.length+', reduction='+Math.round((1-baselineOptimized.length/baselineFull.length)*100)+'%');
+assert.ok(characters(baselineOptimized)<characters(baselineFull.original)*.65,'default optimized prompt should be substantially shorter');
+console.log('Default characters: original='+characters(baselineFull.original)+', preview='+characters(baselineFull.preview)+', optimized='+characters(baselineOptimized)+', reduction='+Math.round((1-characters(baselineOptimized)/characters(baselineFull.original))*100)+'%');
 for(const phrase of [
  'MANDATORY ANATOMICAL INTEGRITY / VISIBILITY LOCK','UNIVERSAL BODY-LOCAL ANCHOR AND MOTION SYSTEM',
  'BILATERAL ROOT INTEGRITY','SCAPULAR / DORSAL UPPER-THORAX ANCHORS','MATERIAL- AND MOMENTUM-DRIVEN MOTION',
@@ -845,12 +874,12 @@ for(const phrase of [
  'AUTOMATIC COMPOSITION / CAMERA / CHARACTER BEHAVIOR','Build a fresh physical layout from the selected setting'
 ])assert.ok(baselineOptimized.includes(phrase),'missing optimized rule: '+phrase);
 assert.doesNotMatch(baselineOptimized,/07A? — |01A — |Small squads|Battlefield squads|EXACT: reproduce/);
-assert.ok(baselineOptimized.length<=32000);
+assert.ok(characters(baselineOptimized)<=32000);
 run('vals.castScale="Battlefield squads (6–12 per faction)"');
 assert.match(api.output(),/CAST SCALE .*Battlefield squads/);
 run('vals.castScale="Individual characters"');
 api.state().format='Full master';
-assert.equal(api.output(),baselineFull,'switching export must not modify Full master');
+assert.deepEqual(fullExport(),baselineFull,'switching export must not modify Full master');
 api.state().format='Optimized master';
 // Each meaningful selection row, including its original whitespace and spelling, must survive the compiler.
 function checkSelectionRows(prompt){
@@ -860,6 +889,7 @@ function checkSelectionRows(prompt){
  assert.equal(removed.length,3);
  assert.ok(removed.every(x=>/^(Universal body-local anchor and motion system|Reference pose decoupling|Equipment contact \/ grip integrity lock): ALWAYS ACTIVE/.test(x)));
  for(const row of compiled)assert.ok(prompt.includes(row),'missing selection row: '+row);
+ assert.ok(prompt.includes(compiled.join('\n')),'selection order, spacing or duplicate count changed');
 }
 checkSelectionRows(baselineOptimized);
 // Preserve explicit text, custom mood, multi-font roles, ratio, art influence and fictional casting.
@@ -884,6 +914,37 @@ assert.match(explicit,/Glyph reference 2 \(Cellion\) → Structural geometry/);
 checkReferenceOverride(explicit);
 const masterSource=run('MASTER');
 
+// Measure every case independently. Report all real overflows after the other
+// checks so the first one cannot hide a lost setting or an export regression.
+const overflows=[];
+function measureExport(prompt,values,mode){
+ const length=characters(prompt);
+ if(length>32000){
+  overflows.push({mode,length,...values});
+  const before=JSON.stringify(api.configuration());
+  run('update()');
+  assert.equal(get('out').value,prompt);
+  assert.ok(get('copy').disabled&&get('save').disabled);
+  assert.ok(get('nhExportLength').textContent.includes((length-32000).toLocaleString('en-US')+' character'));
+  assert.equal(get('nhShorter').hidden,false);
+  get('nhShorter').click();
+  assert.equal(api.state().format,'Model-adaptive');
+  const shorter=get('out').value;
+  assert.ok(characters(shorter)<=32000);
+  assert.ok(!get('copy').disabled&&!get('save').disabled);
+  assert.ok(shorter.includes(api.compactSelection()),'fallback lost selected controls');
+  for(const row of api.optimizedSelection().split('\n')){
+   if(!/^(ALPHA 4.1 — GENERATION-SPECIFIC|These settings are explicit|Mandatory anatomical integrity|All remaining variable parameters)/.test(row)){
+    assert.ok(shorter.includes(row),'missing fallback setting: '+row);
+   }
+  }
+  api.state().format='Optimized master';
+  run('update()');
+  assert.equal(JSON.stringify(api.configuration()),before);
+  assert.equal(get('out').value,prompt);
+ }
+ return length;
+}
 let longest=0,longestAdaptive=0;
 let scenarios=0,fullyEnabled=null;
 for(const engine of ['Narrative symbolic','Conceptual experiment'])
@@ -918,11 +979,10 @@ for(const patriot of ['Off','On']){
  assert.match(prompt,/EXACT: reproduce user wording exactly/);
  assert.doesNotMatch(prompt,/RANDOM: choose one concise/);
  assert.match(prompt,/CAST SCALE .*Small squads/);
- longest=Math.max(longest,Array.from(prompt).length);
- assert.ok(longest<=32000,'oversize '+longest+' for '+JSON.stringify(values));
+ longest=Math.max(longest,measureExport(prompt,values,'EXACT'));
  run('vals.textmode="RANDOM"');api.state().randomTextBlocks=true;
- const adaptive=api.output();longestAdaptive=Math.max(longestAdaptive,Array.from(adaptive).length);
- assert.ok(longestAdaptive<=32000,'adaptive oversize '+longestAdaptive+' for '+JSON.stringify(values));
+ const adaptive=api.output();
+ longestAdaptive=Math.max(longestAdaptive,measureExport(adaptive,values,'RANDOM'));
  assert.match(adaptive,/Random text blocks: Independent RANDOM/);
  checkSelectionRows(adaptive);
  assert.ok(adaptive.includes('visible digit count')&&adaptive.includes(api.WING_PLACEMENT));
@@ -930,12 +990,12 @@ for(const patriot of ['Off','On']){
  assert.equal(prompt.includes('HISTORICAL WARFARE ERA: World War I'),patriot==='On');
  if(patriot==='On')assert.match(prompt,/Homeland cast completion: preserve all supplied identities once/);
  api.state().format='Full master';
- const full=api.output();
- assert.ok(prompt.length<full.length,'optimized should be shorter even with every module enabled');
- if(dystopia==='On'&&noir==='On'&&color==='Selective hue retention'&&wardrobe==='Full'&&anime==='On'&&patriot==='On'&&engine==='Conceptual experiment')fullyEnabled={full:full.length,optimized:prompt.length};
+ const full=fullExport().original;
+ assert.ok(characters(prompt)<characters(full),'optimized should be shorter even with every module enabled');
+ if(dystopia==='On'&&noir==='On'&&color==='Selective hue retention'&&wardrobe==='Full'&&anime==='On'&&patriot==='On'&&engine==='Conceptual experiment')fullyEnabled={full:characters(full),optimized:characters(prompt)};
  scenarios++;
 }
-console.log('All-enabled example characters: full='+fullyEnabled.full+', optimized='+fullyEnabled.optimized+', reduction='+Math.round((1-fullyEnabled.optimized/fullyEnabled.full)*100)+'%');
+console.log('All-enabled example characters: original='+fullyEnabled.full+', optimized='+fullyEnabled.optimized+', reduction='+Math.round((1-fullyEnabled.optimized/fullyEnabled.full)*100)+'%');
 console.log('PASS: '+scenarios+' style/engine combinations preserve active rules, selections and reference safeguards. Maximum length '+longest+'; adaptive text blocks '+longestAdaptive+'.');
 api.state().format='Optimized master';
 run('vals.patriot="On";vals.patriotCast="Scene symbolism only"');
@@ -1263,10 +1323,25 @@ async function testExports(){
  const initial=api.configuration();
  for(const format of ['Full master','Legacy Alpha 2f']){
   api.state().format=format;run('update()');
-  assert.ok(copyButton.disabled&&save.disabled);
+  const reference=format==='Full master'?fullExport():{preview:out.value,original:api.output()};
+  assert.equal(out.value,reference.preview);
+  assert.ok(characters(reference.original)>32000);
   assert.equal(get('nhArchive').hidden,false);
-  assert.match(count.textContent,/over the 32,000 limit/);
-  get('nhShorter').click();
+  file=null;
+  get('nhArchive').click();
+  assert.equal(await file.text(),reference.original);
+  if(characters(out.value)>32000){
+   assert.ok(copyButton.disabled&&save.disabled);
+   assert.match(count.textContent,/over the 32,000 limit/);
+   assert.equal(get('nhShorter').hidden,false);
+   get('nhShorter').click();
+  }else{
+   assert.equal(format,'Full master');
+   assert.match(out.value,/FULL MASTER \(CONDENSED\)|OPTIMIZED MASTER/);
+   assert.equal(get('nhShorter').hidden,true);
+   await checkPreview();
+   get('nhExport').onchange({target:{value:'Optimized master'}});
+  }
   assert.equal(api.state().format,'Optimized master');
   assert.equal(JSON.stringify(api.configuration()),JSON.stringify(initial));
   await checkPreview();
@@ -1515,7 +1590,13 @@ console.log('PASS: Horror catalog, opt-in UI, export formats, independent scope,
  assert.ok(current.includes('Typography screen-space anchor X/Y: '+tx+'% / '+ty+'%'));
  assert.ok(current.includes('X '+cx+'% from the left and Y '+cy+'%'));
  assert.match(current,/Ensemble arrangement: .*Explicit staging, contact and anatomy take priority/);
+ // The archived prompt predates wardrobe occlusion. Verify the addition
+ // verbatim, then compare every other line as before.
+ const wardrobeRule='NATURAL WARDROBE OCCLUSION — Preserve clothing, footwear, accessories and weapons even when hidden. Reference visibility is optional. Let pose, gravity, fabric weight, layers and viewpoint determine coverage. Feet and footwear may be fully concealed. Maintain anatomy, mounts and grips underneath. Never shift limbs, lift or split fabric merely to display an item.';
+ assert.ok(current.split('\n').includes(wardrobeRule));
+ assert.ok(!archived.includes('NATURAL WARDROBE OCCLUSION'));
  const normalizeRules=text=>text
+   .replace(wardrobeRule+'\n','')
    .replace(api.WING_PLACEMENT+'\n','')
    .replace(/^(App-randomized axes:|Ensemble arrangement:).*\n/gm,'')
    .replace(/(screen-space anchor X\/Y: )\d+% \/ \d+%/g,'$1Independent RANDOM / Independent RANDOM')
@@ -1542,4 +1623,9 @@ console.log('PASS: Horror catalog, opt-in UI, export formats, independent scope,
  console.log('PASS: Hall of Illusions share metadata, assets, studio navigation and restored prompt with current Slasher definition.');
 }
 
-testExports().catch(err=>{console.error(err);process.exitCode=1});
+testExports().then(()=>{
+ for(const row of overflows)console.error('Over limit by '+(row.length-32000)+': '+JSON.stringify(row));
+ const largest=overflows.reduce((max,row)=>!max||row.length>max.length?row:max,null);
+ assert.equal(overflows.length,0,overflows.length+' of '+(scenarios*2)+' Optimized master previews exceed 32,000 characters. Largest: '+JSON.stringify(largest));
+ console.log('PASS: all '+(scenarios*2)+' optimized previews fit the 32,000-character limit.');
+}).catch(err=>{console.error(err);process.exitCode=1});
