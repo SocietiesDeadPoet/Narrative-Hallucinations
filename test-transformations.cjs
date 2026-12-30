@@ -109,15 +109,41 @@ async function tests(){
   assert.equal(preset.values.title,'Question');
   assert.equal(preset.expansion.randomTextBlocks,false);
   assert.deepEqual(preset.moods,{Dread:83,Menace:72});
+  assert.equal(preset.expansion.reference,original.expansion.reference);
+  for(const r of preset.expansion.influences)assert(r.enabled&&out.includes(r.name+' '+r.value+'%'),r.name);
   assert.deepEqual(preset.expansion.influences.map(r=>r.value),[96,94,76,89,91,51,96,78,48,80]);
   for(const term of ['Aspect ratio: 3:2','69% / 50%','26% / 40%','FOCAL CLARITY 86%','PAINTERLY TEXTURE 40%',
-   'Material deterioration: 72%','Extreme chiaroscuro 96%','One DaMadHattah','Generate one fresh, short question','empty left wall'])assert(out.includes(term),term);
-  assert(!out.includes('Who is DaMadHattah?'));
+   'Material deterioration: 72%','Extreme chiaroscuro 96%','Display text mode: RANDOM','Random title form: Question',
+   'Default to one fresh title','WORLD DESIGN STARTING POINT','POSE STARTING POINT'])assert(out.includes(term),term);
+  assert(!/DaMadHattah|ruined cellar|empty left wall/.test(out));
+  for(const field of ['story','setting','pose'])assert.equal(preset.values[field],'Independent RANDOM');
+  const blankDirections=()=>{
+   assert.equal(get('nhScene').value,'');
+   assert.equal(get('nhIdentity').value,'');
+   assert.equal(api.state().scene,'');
+   assert.equal(api.state().identity,'');
+  };
+  blankDirections();
   api.restore(preset);
   assert.equal(api.output(),out);
+  blankDirections();
+  get('nhNewVariation').onclick();
+  blankDirections();
+  for(const prefix of ['WORLD DESIGN STARTING POINT','POSE STARTING POINT']){
+   const cue=text=>text.split('\n').find(line=>line.startsWith(prefix));
+   assert(cue(api.output()));
+   assert.notEqual(cue(api.output()),cue(out));
+  }
   change('nhPreset','Cosmic Decay');
   assert.equal(api.state().scene,'');
   assert.equal(api.state().identity,'');
+  for(const field of ['scene','identity']){
+   const partial=backup();
+   partial.expansion[field]='Keep my direction.';
+   api.restore(partial);change('nhPreset','Extreme Chiaroscuro');
+   for(const k of ['scene','identity'])assert.equal(api.state()[k],partial.expansion[k]);
+   api.restore(preset);
+  }
   const custom=backup();
   custom.values.exact=['A saved title'];
   custom.values.textmode='EXACT';
