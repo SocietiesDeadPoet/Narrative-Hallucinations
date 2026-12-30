@@ -50,10 +50,98 @@ function checkIntegrity(prompt){
 assert.ok(html.indexOf('src="./prompt-integrity.js')<html.indexOf('<script>'));
 run(source);
 run(fs.readFileSync('catalog.js','utf8'));
-let ext=fs.readFileSync('convergence.js','utf8').replace(/\}\)\(\);\s*$/, 'globalThis.test={WING_PLACEMENT,parseVisual,parseComic,mirrorRay,reflectionRepair,studyConfig,densityVariant,output,configuration,restore,addInfluence,applyPreset,state:()=>state,activeInfluences,warnings,referenceContract,selectionExport,optimizedRules,optimizedSelection,revisedBlock,materialSelection,catalog,renderExpansion,worldDirection,worldFamilies,poseDirection};})();');
+let ext=fs.readFileSync('convergence.js','utf8').replace(/\}\)\(\);\s*$/, 'globalThis.test={muralRole,WING_PLACEMENT,parseVisual,parseComic,mirrorRay,reflectionRepair,studyConfig,densityVariant,output,configuration,restore,addInfluence,applyPreset,state:()=>state,activeInfluences,warnings,referenceContract,selectionExport,optimizedRules,optimizedSelection,revisedBlock,materialSelection,catalog,renderExpansion,worldDirection,worldFamilies,poseDirection};})();');
 run(ext);
 const api=ctx.test;
 const get=id=>registry.get(id);
+// Run independently with node test-engine.cjs --street-art
+async function testStreetArt(){
+ const id='Art movements/Street Art',change=(name,value)=>get(name).onchange({target:{value}});
+ api.addInfluence(api.catalog.get(id),95);
+ run('render()');
+ const row=api.activeInfluences().find(r=>r.id===id);
+ assert.equal(get('nhStreetSubstyle').value,'Wall Mural');
+ assert.equal(get('nhMuralContent').value,'Combined influences');
+ assert.equal(get('nhStreetSubstyle').children.length,10);
+ assert.equal(get('nhMuralContent').children.length,6);
+ const roles=['Passing by','Observing','Examining','Contributing','Painting'];
+ for(const [n,expected] of [[0,0],[30,1],[50,2],[70,3],[100,4]]){
+  run('vals.cw='+n);
+  assert.ok(api.output().includes('Mural Role: '+roles[expected]+' |'));
+ }
+ let painters=0;
+ for(let i=0;i<200;i++){
+  row.roleRoll=i;
+  let last=0;
+  for(let n=0;n<=100;n++){
+   const role=roles.indexOf(api.muralRole(row,n)[0]);
+   assert.ok(role>=last);
+   if(n===85&&role===4)painters++;
+   last=role;
+  }
+ }
+ assert.equal(painters,150);
+ api.state().compositionEnabled=true;
+ Object.assign(api.state().theme,{enabled:true,book:'John',passage:'19:30',explicit:true});
+ api.state().scripture.enabled=true;
+ change('nhMuralContent','Biblical influence');
+ for(const format of ['Full master','Optimized master','Model-adaptive','Selection only','Modular']){
+  api.state().format=format;
+  const prompt=api.output();
+  assert.equal(prompt,api.output());
+  assert.match(prompt,/Show the physical wall/);
+  assert.match(prompt,/Biblical influence \| depict the approved passage/);
+  assert.match(prompt,/Confine biblical scenes to the mural/);
+  assert.match(prompt,/SCRIPTURE VERIFICATION FIRST/);
+  assert.match(prompt,/actively paint the mural/);
+  assert.doesNotMatch(prompt,/POSE STARTING POINT/);
+ }
+ api.state().theme.explicit=false;
+ assert.match(api.output(),/indirect symbols only/);
+ api.state().scripture.enabled=false;
+ assert.doesNotMatch(api.output(),/SCRIPTURE VERIFICATION FIRST|depict the approved passage/);
+ row.enabled=false;
+ assert.doesNotMatch(api.output(),/Mural Role:|Confine biblical scenes/);
+ row.enabled=true;
+ row.value=0;
+ assert.doesNotMatch(api.output(),/Street Art Substyle:/);
+ row.value=95;
+ change('nhStreetSubstyle','Wheatpaste');
+ assert.match(api.output(),/Mural Role: Pasting/);
+ change('nhStreetSubstyle','Random');
+ change('nhMuralContent','Random');
+ const before=api.configuration();
+ get('nhNewVariation').onclick();
+ assert.notEqual(row.styleDraw,before.expansion.influences[0].styleDraw);
+ assert.notEqual(row.contentDraw,before.expansion.influences[0].contentDraw);
+ row.locked=true;
+ const locked=JSON.stringify(row);
+ get('nhNewVariation').onclick();
+ assert.equal(JSON.stringify(row),locked);
+ api.restore(before);
+ assert.deepEqual(api.activeInfluences()[0],before.expansion.influences[0]);
+ const old=before.expansion.influences[0];
+ delete old.substyle;delete old.roleRoll;old.muralContent='invalid';
+ api.restore(before);
+ assert.equal(api.activeInfluences()[0].substyle,'Wall Mural');
+ assert.equal(api.activeInfluences()[0].muralContent,'Combined influences');
+ api.state().format='Optimized master';
+ change('nhStreetSubstyle','Stencil Art');
+ change('nhMuralContent','Character influence');
+ run('vals.cw=85');
+ const txt=api.output();
+ run('reset();render()');
+ ctx.streetFile={name:'mural.txt',text:async()=>txt};
+ await run('importSavedPrompt(streetFile)');
+ assert.equal(get('nhStreetSubstyle').value,'Stencil Art');
+ assert.equal(get('nhMuralContent').value,'Character influence');
+ assert.equal(api.output().match(/^Mural Role: .+$/m)[0],txt.match(/^Mural Role: .+$/m)[0]);
+ console.log('PASS: Street Art controls, 20,200 interaction draws, exports, variation, locks, scripture, JSON and TXT.');
+}
+if(process.argv.includes('--street-art')){
+ testStreetArt().catch(e=>{console.error(e);process.exitCode=1});
+ return;
+}
 // Run independently with node test-engine.cjs --directions
 async function testDirections(){
  let file;

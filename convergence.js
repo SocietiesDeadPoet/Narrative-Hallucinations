@@ -412,7 +412,9 @@ function themeRule(){
  const active=themeAxes.filter(k=>s.axes[k]);
  if(!s.enabled||!s.strength||!active.length||themeIssue(s))return '';
  const source=themeSources.includes(s.book)?'one random book from '+(s.book===themeSources[0]?'either testament':s.book):[s.book,s.passage.trim()].filter(Boolean).join(' ');
- return 'BIBLICAL INFLUENCE — Visual theme only. Draw meaning from '+source+' at '+s.strength+'% overall strength. Apply only to these aspects at relative strengths: '+active.map(k=>k+' '+s.axes[k]+'%').join(', ')+'. Each aspect scales the overall influence; 100% on an aspect is not 100% of the scene. Express the meaning through the selected world and narrative; do not override setting, mood, dystopia, surrealism, pose, camera, palette, interactions, typography, locked or randomized choices. Do not reenact a Bible scene or replace the selected setting with literal scriptural scenery. '+(s.explicit?'Overt religious imagery is optional.':'Keep the influence implicit. Add no overt religious imagery. Preserve existing reference details.')+' Theme alone authorizes no displayed citation, quote or title. Always render independently authorized wording and approved Scripture, even when it uses the same passage.\n';
+ const street=activeStreet();
+ const biblicalWall=street&&(street.contentDraw||street.muralContent)==='Biblical influence';
+ return 'BIBLICAL INFLUENCE — Visual theme only. Draw meaning from '+source+' at '+s.strength+'% overall strength. Apply only to these aspects at relative strengths: '+active.map(k=>k+' '+s.axes[k]+'%').join(', ')+'. Each aspect scales the overall influence; 100% on an aspect is not 100% of the scene. Express the meaning through the selected world and narrative; do not override setting, mood, dystopia, surrealism, pose, camera, palette, interactions, typography, locked or randomized choices. '+(biblicalWall?'Confine biblical scenes to the mural. Keep the live setting intact. ':'Do not reenact a Bible scene or replace the selected setting with literal scriptural scenery. ')+(s.explicit?'Overt religious imagery is optional.':'Keep the influence implicit. Add no overt religious imagery. Preserve existing reference details.')+' Theme alone authorizes no displayed citation, quote or title. Always render independently authorized wording and approved Scripture, even when it uses the same passage.\n';
 }
 function renderTheme(){
  const s=state.theme;
@@ -648,6 +650,8 @@ function rollStyle(k){
 }
 function rollVariation(){
  const changed=[];
+ const street=activeStreet();
+ if(street&&!street.locked&&(!locks.cw||street.substyle==='Random'||street.muralContent==='Random')){varyStreet(street);changed.push('street art')}
  if(varyAuto())changed.push('automatic composition');
  for(const k of styleKeys)if(active(k)&&!locks[k]&&vals[k]==='Random'){
   rollStyle(k);changed.push(by[k][1].toLowerCase());
@@ -718,7 +722,7 @@ function varyAuto(){
 function autoText(){
  if(!autoActive())return '';
  const a=state.autoComposition;
- return '\nAutomatic composition: '+[a.placement,a.camera,a.framing,a.motion].join(' | ')+
+ return '\nAutomatic composition: '+[a.placement,a.camera,a.framing,activeStreet()?'follow the mural role':a.motion].join(' | ')+
   '\nUse these starting points for focal placement, camera, framing and movement only where unspecified. Explicit scene directions and continuity take priority. Keep lettering clear of faces and important anatomy. If crowded, widen or stagger subjects in depth before compromising contacts or wing clearance.';
 }
 function readAuto(data){
@@ -1350,19 +1354,107 @@ const safeWeight=n=>['inactive','subtle but visible','clear','prominent','extens
 function addInfluence(row,strength=50){
  if(!row||state.influences.some(r=>r.id===row.id))return;
  state.groups[row.group]=true;if(row.group===ANIME_GROUP)vals.anime='On';
- state.influences.push({...row,value:strength,enabled:true,locked:false});
+ state.influences.push({...row,...(row.id===STREET_ID?streetSettings():{}),value:strength,enabled:true,locked:false});
 }
 function groupRandom(g){
  if(g===ANIME_GROUP&&vals.anime!=='On'){if(locks.anime)return;vals.anime='On'}
  if(!state.groups[g])state.groups[g]=true;
  const rows=state.influences.filter(r=>r.group===g);
  if(!rows.length){const pool=NH_CATALOG_ROWS.filter(r=>r.group===g);addInfluence(pick(pool),roll())}
- else rows.forEach(r=>{if(!r.locked&&r.enabled)r.value=roll()});
+ else rows.forEach(r=>{if(!r.locked&&r.enabled){r.value=roll();if(r.id===STREET_ID)varyStreet(r)}});
+}
+const STREET_ID='Art movements/Street Art';
+const streetStyles={
+ 'Wall Mural':'paint directly on the wall, following its texture and perspective',
+ 'Graffiti Writing':'use interlocking spray-painted strokes and only authorized lettering',
+ 'Stencil Art':'layer sharp cutout silhouettes with traces of overspray',
+ 'Photorealistic Mural':'paint lifelike depth and light across textured masonry',
+ 'Trompe-l’œil':'paint an illusion of depth that appears to open the wall',
+ 'Wheatpaste':'paste overlapping illustrated paper with torn edges and visible seams',
+ 'Graffiti Realism':'blend realistic painted subjects with expressive spray work',
+ 'Anamorphic Mural':'align distorted painted forms from the chosen camera angle',
+ 'Mixed Media':'combine paint, paste, torn paper and stencils'
+};
+const muralSources={
+ 'Narrative influence':'depict a key event or symbol from this story',
+ 'Biblical influence':'use biblical imagery',
+ 'Character influence':'draw motifs from character traits and equipment without duplicating the cast',
+ 'Typography influence':'adapt the selected glyph forms without extra text',
+ 'Combined influences':'combine story, character, typography and any active biblical motifs'
+};
+const muralRoles=[
+ ['Passing by','pass the mural without engaging'],
+ ['Observing','pause to look at the mural'],
+ ['Examining','examine the surface closely or touch it'],
+ ['Contributing','help complete a small section of the mural'],
+ ['Painting','actively paint the mural, tool in hand and fresh marks visibly following its motion']
+];
+const streetOptions=Object.keys(streetStyles),muralOptions=Object.keys(muralSources);
+const activeStreet=()=>activeInfluences().find(r=>r.id===STREET_ID);
+function streetSettings(raw={}){
+ const s={substyle:choice(raw.substyle,[...streetOptions,'Random'],streetOptions[0]),
+  muralContent:choice(raw.muralContent,[...muralOptions,'Random'],'Combined influences'),
+  roleRoll:Number.isInteger(raw.roleRoll)&&raw.roleRoll>=0&&raw.roleRoll<200?raw.roleRoll:Math.floor(Math.random()*200)};
+ if(s.substyle==='Random')s.styleDraw=streetOptions.includes(raw.styleDraw)?raw.styleDraw:pick(streetOptions);
+ if(s.muralContent==='Random')s.contentDraw=muralOptions.includes(raw.contentDraw)?raw.contentDraw:pick(muralOptions);
+ return s;
+}
+function varyStreet(row){
+ if(row.locked)return;
+ if(row.substyle==='Random')row.styleDraw=pick(streetOptions.filter(s=>s!==row.styleDraw));
+ if(row.muralContent==='Random')row.contentDraw=pick(muralOptions.filter(s=>s!==row.contentDraw));
+ if(!locks.cw)row.roleRoll=Math.floor(Math.random()*200);
+}
+// Interpolate adjacent roles. Halfway points fall at 20, 40, 60 and 80.
+// One saved draw makes increasing interaction monotonic across preview and export.
+function muralRole(row,n=vals.cw){
+ const position=n<=20?n*5:n<=85?n*10-100:750+Math.floor((n-85)*10/3);
+ const role=muralRoles[Math.floor((position+row.roleRoll)/200)];
+ if(role===muralRoles[4]&&(row.styleDraw||row.substyle)==='Wheatpaste')return ['Pasting','paste the artwork onto the wall, smoothing paper into place'];
+ return role;
+}
+function muralRule(row){
+ const style=row.styleDraw||row.substyle,content=row.contentDraw||row.muralContent;
+ let subject=muralSources[content];
+ if(content==='Biblical influence'){
+  const theme=!!themeRule();
+  subject=state.scripture.enabled?'depict the approved passage':theme?'depict the selected biblical theme':'use biblical symbolism without inventing a quotation';
+  if(theme&&!state.theme.explicit)subject+=' through indirect symbols only';
+ }
+ const role=muralRole(row);
+ return [
+  'Street Art Substyle: '+style+' | '+streetStyles[style]+'. Show the physical wall within the scene.',
+  'Mural Content: '+content+' | '+subject+'. Keep depicted figures flat on the wall, separate from the live cast. No extra text.',
+  'Mural Role: '+role[0]+' | If a character is present and action is unspecified, have the lead '+role[1]+'.'
+ ].join('\n');
+}
+function streetControls(row){
+ const change=(key,value)=>{
+  row[key]=value;
+  delete row[key==='substyle'?'styleDraw':'contentDraw'];
+  Object.assign(row,streetSettings(row));
+  update();
+ };
+ return el('div',{style:'grid-column:1/-1'},[
+  el('div',{class:'nh-option-grid'},[
+   labelSelect('nhStreetSubstyle','Street Art Substyle','Choose how the artwork is made on the wall. Random changes with New variation.',[...streetOptions,'Random'],row.substyle,v=>change('substyle',v)),
+   labelSelect('nhMuralContent','Mural Content','Choose what appears on the wall. Biblical influence uses approved Scripture or the selected theme and respects implicit imagery.',[...muralOptions,'Random'],row.muralContent,v=>change('muralContent',v))
+  ]),
+  el('div',{class:'nh-help',id:'nhMuralStatus','aria-live':'polite'})
+ ]);
+}
+function updateStreetStatus(){
+ const status=$('nhMuralStatus'),row=activeStreet();
+ if(!status)return;
+ if(!row){status.textContent='Street Art is inactive.';return}
+ const role=muralRole(row)[0];
+ const draws=[row.styleDraw,row.contentDraw].filter(Boolean);
+ status.textContent=[...draws,'Character / World '+vals.cw+'%',role].join(' · ')+'. Higher interaction favors creating the mural. At 100% the character creates it. Explicit actions take priority.';
 }
 const SLASHER_ID='Horror/Slasher Horror';
 const OC_SLASHER_RULE='OC Slasher — The OC from the first character sheet in upload order (@image1 when first) is the slasher. A lone OC always takes this role. Skip glyphs and other non-character references. Preserve each identity and leave other roles as directed. Build pursuit tension without inventing a separate slasher';
 function influenceLine(r){
- const description=r.id===SLASHER_ID&&r.ocSlasher?OC_SLASHER_RULE:r.description;
+ const description=r.id===STREET_ID?'wall artwork within the scene':r.id===SLASHER_ID&&r.ocSlasher?OC_SLASHER_RULE:r.description;
  return r.name+' '+r.value+'% ('+safeWeight(r.value)+'): '+description
 }
 const CORE_LOCKS='Preserve each intended character: identity, face, gender presentation, species, intrinsic anatomy and materials, proportions, limb and appendage counts, laterality, and distinguishing equipment. Repeated reference views are the same identity. Ignore reference filenames and sheet layouts. Fix anatomical and mechanical attachment roots in body-local space. Each paired structure has its own left/right root; scapular structures attach at their actual shoulder-blade mounts, not the neck or same side. Body posture and parent motion determine attachment orientation; rigid mounts stay rigid, joints and flexible structures articulate within their limits. Wings, tails, limbs, prostheses and carried equipment remain attached and anatomically supported; allow natural occlusion without duplicating or relocating anatomy. Establish functional grips, support points, hand anatomy, wrist alignment and front/back orientation before composing; hands stay behind a held shield at its rear contact, never through the face. Keep projected items attached to their source without inventing hardware. Preserve natural occlusion and coherent contact. New art influences never override identity, anatomical roots, equipment integrity, explicit exact wording or strict noir color restrictions.';
@@ -1462,7 +1554,8 @@ function expansion(){
  }
  const variation=cueDirections();if(variation)lines.push(variation);
  const eventCue=eventDirection();if(eventCue)lines.push(eventCue);
- const poseCue=poseDirection();if(poseCue)lines.push(poseCue);
+ const street=activeStreet();
+ const poseCue=street?muralRule(street):poseDirection();if(poseCue)lines.push(poseCue);
  if(state.comic.enabled)lines.push(comicSelection(state.comic));
  if(vals.textmode==='RANDOM'&&!state.comic.enabled&&!state.scripture.enabled){
   if(state.randomTextBlocks)lines.push('Random text blocks: Independent RANDOM');
@@ -1553,7 +1646,7 @@ const OPTIMIZED_REWRITES={
     "text": "02B — MANDATORY EQUIPMENT CONTACT / GRIP INTEGRITY LOCK\nBefore staging, map support mode (handheld/ two-handed/ limb-mounted/ body-mounted/ suspended/ independently floating/ magically projected), actual parent, body-local side, handedness, functional grip/strap/socket/emission point, relative orientation and contact surfaces. Use reference support first; if hidden, choose simplest physically/magically coherent reference-compatible support. Only explicitly independent items may float freely; never invent physical hardware on explicitly immaterial projections.\nKINEMATIC CHAIN: Solve torso, shoulder/root, upper limb, elbow, forearm, wrist and digits continuously together with object's relative contact frame before camera, typography or world effects; gear inherits supporting limb translation and rotation. Keep anatomical digits, palm placement, wrist angle, grip axis, contact and force coherent. No floating, intersecting, reversed, duplicate, fused or dislocated hands/items, hands merely near objects, extra hands, or incompatible simultaneous actions from occupied hands. Two-handed items need two valid distinct contacts.\nSHIELDS AND BARRIERS: Determine actual center-grip, forearm strap, arm projection or explicitly independent support. A held shield's outward/distal protective face stays in front of the supporting hand/forearm; grasp/brace stays on its rear face, following wrist and forearm. The center follows the grip/mount/emission origin. Preserve its rim, size, emblem and front/back orientation; no fist through face, unsupported rim grip, reversed shield or detached shield to expose hand. A translucent energy shield shows correct depth with hand behind the luminous plane and coherent local energy emission, never penetration. Projected barriers remain in front of the mapped source as the limb moves unless reference explicitly makes them independent. A lowered, edge-on or extended shield still follows its valid contact frame.\nCONTACT AND OCCLUSION CHECK: Trace item through support to body; verify side, grip/emission, front/back layering, joint angles, visible digit count, orientation, force and assembled silhouette. A shield or other object may naturally hide the grip; show enough rear-side wrist/forearm continuity, overlap or source emission to explain it, not a hand through the face. If action, articulation, camera or positioning conflicts, restage limb and item together then minimally adjust framing/action. Never break grip, change handedness or relocate support to make it visible. Surrealism, randomization, pose decoupling and style are subordinate. No printed maps or checks."
   },
   '00':{source:'934:73e9c740',text:'00 — EXECUTION\nGenerate one unified original cinematic typographic artwork directly. Ask only for missing essential inputs. Only an unknown existing identity needs a character reference. A font specimen is optional. Return only the image, without a preamble, labels, annotations, settings or analysis.'},
-  '01':{source:'1221:2db9f3f2',text:'01 — CREATIVE CONTROLS\nTreat every explicit setting as fixed. Resolve unspecified controls independently, using random sampling when available, otherwise deliberate variation. Never derive unspecified choices from sheet poses, filenames, layout or earlier images unless requested. Percentages give creative emphasis. Maintain unmistakable surrealism even when restrained.'},
+  '01':{source:'1224:cb8550bf',text:'01 — CREATIVE CONTROLS\nTreat every explicit setting as fixed. Resolve unspecified controls independently, using random sampling when available, otherwise deliberate variation. Never derive unspecified choices from sheet poses, filenames, layout or earlier images unless requested. Percentages give creative emphasis. Maintain unmistakable surrealism even when restrained.'},
   '02':{source:'1168:f6b6894a',text:'02 — REFERENCES AND IDENTITY\nKeep species, gender presentation, facial structure, proportions, marks, intrinsic materials, equipment and actual wardrobe unless customization is authorized. Never transfer traits between people. Preserve glyph skeletons, proportions, terminals and signature ornament independently of sheet layout and colors. Without a specimen, create a coherent legible typeface.'},
   '05':{source:'2552:5c386588',text:"05 — PLACEMENT AND CAMERA\nTarget cast center and lettering independently from the left/top (0–100), excluding gear and reflections. Honor both anchors before applying leadership weights. Never recenter automatically. Azimuth: front 0°, side 90°, rear 180°. Negative inclination looks down, positive up. Distance: detail 0 to wide context 100. Set scale, orientation, gaze and activity separately. Leave edge and overlay clearance in the selected ratio."},
   '08':{source:'2440:a972204b',text:'08 — VISUAL QUALITY AND FINAL CHECK\nUse emotionally motivated light and depth. Keep defining features visible. Detail means precision without added clutter. Privately verify identities, anatomy, contact, materials, active styles, camera, placement and typography. Adjust minimally for integrity and legibility. No watermarks or reference panels.'}
@@ -1815,6 +1908,7 @@ function normalizeConfig(raw){
   let d=catalog.get(r.id);
   if(!d&&typeof r.id==='string'&&r.id.startsWith('custom:')&&textValue(r.name)&&textValue(r.description))d={id:textValue(r.id,500),name:textValue(r.name,120),description:textValue(r.description,300),group:r.group,family:'Custom'};
   if(!d||d.group!==r.group||seen.has(d.id))continue;seen.add(d.id);
+  if(d.id===STREET_ID)d={...d,...streetSettings(r)};
   if(d.id===SLASHER_ID&&r.ocSlasher===true)d={...d,ocSlasher:true};
   ns.influences.push({...d,value:clamp(r.value),enabled:r.enabled!==false,locked:r.locked===true})
  }}
@@ -1955,10 +2049,11 @@ function renderInfluence(row){
  const label=labelInfo(name,row.id===SLASHER_ID?'Enable OC Slasher to cast the first supplied character. Otherwise, '+row.description:row.description,id);
  const out=el('output',{text:row.value+'%'});
  const slider=range(id,row.value,0,100,v=>{row.value=v;out.textContent=v+'%';update()});
- const dice=btn('🎲',()=>{if(!row.locked){row.value=roll();renderExpansion();update()}},'Randomize '+name+' intensity');dice.disabled=row.locked;
+ const dice=btn('🎲',()=>{if(!row.locked){row.value=roll();if(row.id===STREET_ID)varyStreet(row);renderExpansion();update()}},row.id===STREET_ID?'Randomize Street Art intensity and unlocked choices':'Randomize '+name+' intensity');dice.disabled=row.locked;
  const lock=btn(row.locked?'🔒':'🔓',()=>{row.locked=!row.locked;renderExpansion();update()},(row.locked?'Unlock ':'Lock ')+name);
  const remove=btn('Remove',()=>{state.influences=state.influences.filter(r=>r!==row);renderExpansion();update()},'Remove '+name);remove.className='nh-remove';
  box.append(tick,label,slider,out,dice,lock,remove);
+ if(row.id===STREET_ID)box.append(streetControls(row));
  if(row.id===SLASHER_ID){
   const oc=checkbox('nhOcSlasher',row.ocSlasher===true,v=>{row.ocSlasher=v;update()});
   box.append(el('div',{class:'nh-row',style:'grid-column:1/-1'},[
@@ -2666,6 +2761,7 @@ update=function(){
    target?'Using '+target+'. Other influences keep their strengths.':'Choose a medium or art style below to activate the transformation.';
  }
  const fallbackRow=animeLegacyRows.find(row=>row.querySelector('input[id^=v_],select[id^=v_]')?.id==='v_animeStyle');if(fallbackRow)fallbackRow.hidden=hasAnimeTypes();
+  updateStreetStatus();
   const count=$('nhActiveCount');if(count)count.textContent=activeInfluences().length+' active influences';
  for(const[g,i]of Object.keys(NH_CATALOG).map((g,i)=>[g,i])){const n=$('nhGroup'+i+'Count');if(n)n.textContent=groupCount(g)?groupCount(g)+' active':groupEnabled(g)?'On':'Off'}
  const w=warnings(),v=$('nhValidation');if(v){v.hidden=!w.length;v.textContent=w.map(m=>'• '+m).join('\n')}
@@ -2737,6 +2833,20 @@ function restoreTextChoices(data,next,parsed){
     next.influences.push({...row,value:+parts[2],enabled:true,locked:false});
     next.groups[group]=true;
    }
+  }
+ }
+ // TXT carries resolved choices. Accept only catalog names, never imported instructions.
+ const streetMatch=find('ART MOVEMENTS: ')?.match(/(?:^|; )Street Art (\d{1,3})% \(/);
+ if(streetMatch&&+streetMatch[1]<=100){
+  const base=catalog.get(STREET_ID);
+  let row=next.influences.find(r=>r.id===STREET_ID);
+  if(!row){row={...base,value:+streetMatch[1],enabled:true,locked:false};next.influences.push(row)}
+  next.groups[base.group]=true;
+  Object.assign(row,streetSettings({substyle:find('Street Art Substyle: ')?.split(' | ')[0],muralContent:find('Mural Content: ')?.split(' | ')[0]}));
+  // Recover a compatible draw for the printed action. JSON keeps the exact draw.
+  const role=find('Mural Role: ')?.split(' | ')[0];
+  if(role&&Number.isInteger(values.cw)&&muralRole(row,values.cw)[0]!==role){
+   for(const roleRoll of [0,199])if(muralRole({...row,roleRoll},values.cw)[0]===role)row.roleRoll=roleRoll;
   }
  }
  const family=values.setting??vals.setting;

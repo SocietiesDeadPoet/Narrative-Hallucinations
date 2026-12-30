@@ -8,6 +8,9 @@ Narrative Hallucinations is a free, browser-side creative prompt designer. Combi
 
 ## Alpha 4.1
 
+- Add **Street Art** under **Art movements**. **Street Art Substyle** defaults to **Wall Mural** and **Mural Content** defaults to **Combined influences**. Select **Biblical influence** to put the approved passage or visual theme on the wall. Scripture approval and restrictions on visible wording still apply.
+- **Character / World interaction** shifts the lead from passing by to observing, examining, contributing and creating. At 85% the prompt assigns the artist role in 75% of draws. At 100% the lead creates the work unless explicitly directed otherwise. Wheatpaste uses a pasting action. The role never adds a character. Use **New variation** for a fresh unlocked draw. JSON preserves random settings and their draws. A prompt TXT restores the displayed mural choices.
+
 - Choose **Starter preset → Extreme Chiaroscuro** for a 3:2 portrait with dramatic lighting and one fresh question on the left. All ten style influences work with any character or without a sheet. Leave **Scene direction** and **Fixed details across scenes** blank for a random scene, or enter your own directions. The preset preserves both fields. **New variation** rerolls the unlocked setting and pose while keeping the lighting and layout.
 
 - Choose **Gilded Ink Gothic** or **Cosmic Decay** under **Starter preset** to load a coordinated set of adjustable influences. Both retain scene directions, camera, palette restrictions, locked styles and existing visual effects. For just the style, add it under **Art movements**. Find the separate finishes, textures and palettes in **Media and techniques → Ink, pigment and surface**.
