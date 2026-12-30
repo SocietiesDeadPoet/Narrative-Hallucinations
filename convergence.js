@@ -1396,6 +1396,7 @@ const TURNAROUND_CHECK=[
  "After effects, trace each visible wing segment to one wing and its original owner and mounts. Never count visible fragments as separate wings. Preserve natural occlusion.",
  "SEQUENTIAL METAMORPHOSIS — TEMPORAL PROGRESSION (explicit opt-in only): Only an explicit physical transformation sequence permits multiple stages of that identity within one scene. Show ordered, embodied stages in one continuous environment, never visions, portals, reflections, separate panels or reference lineups. Keep stage count, identity, authorized anatomy, materials and contact. Full start-to-finish sequences require 16:9 or 3:1; ask before changing an incompatible ratio. Partial sequences and single intermediate forms allow any ratio. One isolated form stays one body. A reference sheet alone never triggers this exception."
 ].join(' ');
+const WARDROBE_OCCLUSION='NATURAL WARDROBE OCCLUSION — Preserve clothing, footwear, accessories and weapons even when hidden. Reference visibility is optional. Let pose, gravity, fabric weight, layers and viewpoint determine coverage. Feet and footwear may be fully concealed. Maintain anatomy, mounts and grips underneath. Never shift limbs, lift or split fabric merely to display an item.';
 function imagePrompt(body){
  if(body.endsWith(PROMPT_FOOTER))body=body.slice(0,-PROMPT_FOOTER.length);
  if(state.scripture.enabled)body=scriptureReviewRule(state.scripture)+'\n\n'+body;
@@ -1420,7 +1421,7 @@ function imagePrompt(body){
    .replace('fresh articulation verified, reference pose decoupling and body-local silhouette contrast checked','directed poses and compatible articulation verified');
   body=poseLine.test(body)?body.replace(poseLine,()=>policy):body+'\n\n'+policy;
  }
- const suffix='\n\n'+themeRule()+verseRule()+scopeCheck+cast+' '+poseCheck()+'\n'+check;
+ const suffix='\n\n'+themeRule()+verseRule()+scopeCheck+cast+' '+poseCheck()+'\n'+WARDROBE_OCCLUSION+'\n'+check;
  return signedPrompt(body.endsWith(suffix)?body:body+suffix);
 }
 function referenceContract(standalone=true){
