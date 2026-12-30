@@ -8,6 +8,8 @@ Narrative Hallucinations is a free, browser-side creative prompt designer. Combi
 
 ## Alpha 4.1
 
+- Optional modules start off on a fresh project and after **Reset**. A blank mood slot starts unchecked. Choosing a mood activates it. Saved setups and presets can explicitly enable modules. Core identity, anatomy, visual quality and typography anti-repetition safeguards remain in place.
+
 - Add **Street Art** under **Art movements**. **Street Art Substyle** defaults to **Wall Mural** and **Mural Content** defaults to **Combined influences**. Select **Biblical influence** to put the approved passage or visual theme on the wall. Scripture approval and restrictions on visible wording still apply.
 - **Character / World interaction** shifts the lead from passing by to observing, examining, contributing and creating. At 85% the prompt assigns the artist role in 75% of draws. At 100% the lead creates the work unless explicitly directed otherwise. Wheatpaste uses a pasting action. The role never adds a character. Use **New variation** for a fresh unlocked draw. JSON preserves random settings and their draws. A prompt TXT restores the displayed mural choices.
 
@@ -90,6 +92,8 @@ These are improvements to the prompt compiler and application behavior. An exter
 **Optimized master** is the default. It combines selected values with the applicable rules for the chosen engine, title mode, cast, mood, color mode, wardrobe, anime and homeland settings. Explicit Off values stay visible. Identity, materials, anatomy, body-local motion, camera, typography and equipment safeguards remain active. Re-export after changing controls. If a source section changes, the compiler keeps its original wording until the condensed rule is reviewed.
 
 **Prompt Integrity Protocol V1.0** is always included in every generated prompt, including all export formats, reference contracts, isolated repair prompts, image analysis instructions, and Character Genesis full/selection exports. It preserves fixed styles, identities, parameters and app-randomized values while leaving delegated choices open. Only an explicit user instruction may override a restriction; the affected restriction is disclosed and unrelated settings remain intact. This is a prompt-level instruction, not an enforcement mechanism for external AI systems. Settings JSON remains unmodified.
+
+If the brief version of Optimized master still exceeds 32,000 characters, NH makes one more pass over built-in creative, world, camera and typography guidance. This also applies when Expert Full master falls back to Optimized master. The pass leaves the selection block, user text, character contract, anatomy, grip, Scripture and visual quality checks intact. If the result is still too long, the export controls stay disabled. The full reference archive remains unchanged.
 
 **Copy prompt** and **Download prompt TXT** use exactly the preview. The counter checks each prompt against 32,000 Unicode characters. If a prompt is too long, both actions pause and the editor shows how much to remove. It never cuts the prompt or changes formats automatically to fit the limit. Select a shorter format or edit the inputs. Other tools may impose different limits. In multi-platform collections, use one section at a time.
 

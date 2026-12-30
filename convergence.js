@@ -1719,7 +1719,17 @@ const briefRules={
  '01':'01 — CREATIVE CONTROLS\nHonor explicit controls. Vary unspecified choices independently of reference poses, layout, filenames and earlier art. Scale emphasis by percentage. Keep surrealism perceptible.',
  '08':'08 — VISUAL QUALITY AND FINAL CHECK\nUse expressive light, depth and precise detail. Verify identity, anatomy, contacts, materials, styles, camera, placement and legibility. No watermarks or reference panels.'
 };
-function optimizedRules(source=MASTER,values=vals,brief=false){
+// Last resort after the brief export still exceeds the limit. Only shorten
+// reviewed built-in prose, inside the same source checks as the normal rules.
+// Selection rows, free text, reference contracts and final checks stay intact.
+const conciseRules={
+ '01':'01 — CREATIVE CONTROLS\nHonor controls and percentages. Vary other choices independently of prior art and reference poses. Keep surrealism visible.',
+ '04':'04 — INDEPENDENT WORLD DESIGN / DIVERSITY\nKeep the setting across genres. Vary layout, scale, materials, light, rhythm and story from the given starting point. Never copy scenery or repeat literal symbols.',
+ '05':'05 — PLACEMENT AND CAMERA\nHonor separate cast-center and type anchors (0–100 from left/top) before leadership weights. Exclude gear and reflections. No auto-centering. Azimuth 0° front, 90° side, 180° rear. Negative tilt looks down, positive up. Distance 0 detail to 100 wide. Set scale, orientation, gaze and activity separately.'
+};
+const conciseType='Integrate type physically or symbolically. World-to-Type shapes letters, Type-to-World the scene. Keep interaction independent of authority. Type follows or leads staging within anchors. Preserve glyphs, shared light, depth and legibility. Avoid default overlays or oversized blocks.';
+function optimizedRules(source=MASTER,values=vals,detail='normal'){
+ const concise=detail==='concise',brief=concise||detail==='brief';
  const end=/\nEND ALPHA 2f\s*$/;
  if(!end.test(source))return null;
  const pieces=source.replace(end,'').split(/\n(?=\d{2}[A-Z]? — )/);
@@ -1730,19 +1740,24 @@ function optimizedRules(source=MASTER,values=vals,brief=false){
  if(ids.join('|')!==expected.join('|'))return null;
  return pieces.map((raw,i)=>{
   const section=raw.trim(),id=ids[i],fingerprint=sourceFingerprint(section);
-  if(id==='05'&&!state.compositionEnabled)return '05 — AUTOMATIC COMPOSITION / CAMERA / CHARACTER BEHAVIOR\nSelect camera, placement, pose, scale and gaze from the narrative within a 16:9 canvas. Preserve readable typography, anatomical integrity, visibility, identity and equipment contact. No forced framing or anchors.';
-   const rewrite=OPTIMIZED_REWRITES[id];
+  const rewrite=OPTIMIZED_REWRITES[id];
+  if(id==='05'&&!state.compositionEnabled){
+   if(concise&&fingerprint===rewrite.source)return '05 — AUTOMATIC COMPOSITION / CAMERA / CHARACTER BEHAVIOR\nDerive camera, placement, pose, gaze and scale freely from the story in 16:9. Keep type legible.';
+   return '05 — AUTOMATIC COMPOSITION / CAMERA / CHARACTER BEHAVIOR\nSelect camera, placement, pose, scale and gaze from the narrative within a 16:9 canvas. Preserve readable typography, anatomical integrity, visibility, identity and equipment contact. No forced framing or anchors.';
+  }
   // A compressed anatomy section must retain these safeguards or use the original.
   if(rewrite){
    if(fingerprint!==rewrite.source)return section;
    if(id==='02A'&&!['BILATERAL ROOT INTEGRITY','SCAPULAR / DORSAL UPPER-THORAX ANCHORS','VISIBILITY AND STAGING'].every(key=>rewrite.text.includes(key)))return section;
    if(id==='02B'&&!['KINEMATIC CHAIN','CONTACT AND OCCLUSION CHECK','visible digit count','handedness','SHIELDS AND BARRIERS'].every(key=>rewrite.text.includes(key)))return section;
+   if(concise&&conciseRules[id])return conciseRules[id];
    return (brief&&briefRules[id])||rewrite.text;
   }
   if(OPTIMIZED_CONDITIONAL_SOURCES[id]!==fingerprint)return section;
   const lines=section.split('\n').filter(Boolean);
   // Unknown controls or changed source retain the canonical section.
   const known=(...keys)=>keys.every(k=>by[k][3].includes(values[k]));
+  if(id==='04'&&concise)return conciseRules[id];
   if(id==='04'&&fingerprint==='1291:d94ab3bf')return brief?'04 — INDEPENDENT WORLD DESIGN / DIVERSITY\nBuild a fresh physical layout from the selected setting and starting point. Vary scale, material, light, rhythm and story mechanism. Preserve setting across genres. Derive identity and glyph geometry from references, never copy scenery or repeat literal symbols.':WORLD_RULE;
   if(id==='01A')return Object.values(moodProfile()).some(n=>n>0)?
    '01A — MOOD STABILIZER\nUse independent 0–100 intensities. Zero has no effect. Custom moods guide emotion only. Blend opposing emotions without changing identity or explicit controls.':'';
@@ -1753,15 +1768,15 @@ function optimizedRules(source=MASTER,values=vals,brief=false){
   if(id==='03'&&known('engine'))return [lines[0],values.engine==='Narrative symbolic'?lines[1]:lines[2]].join('\n');
   if(id==='06'&&known('textmode')){
    const wording=comicWords()?'Follow the comic text mode and panel assignments exactly.':values.textmode==='EXACT'?'EXACT: reproduce user wording exactly as specified in the selection block.':'RANDOM: Follow the selected text roles and form. Ground wording in a specific consequence of the scene. Avoid generic templates, sheet labels, names and epithets. In generated titles, never render the word RANDOM.';
-   return [lines[0],wording,'Integrate the type physically or symbolically in the event. World-to-Type governs how the world shapes lettering. Type-to-World governs how letter construction shapes the world. Keep interaction strengths independent of authority ratios. Character-led placement makes type respond to staging, type-led placement lets it guide staging within explicit anchors. Maintain glyph fidelity, shared light, depth and legibility. Avoid default overlays or oversized blocks.'].join('\n');
+   return [lines[0],wording,concise?conciseType:'Integrate the type physically or symbolically in the event. World-to-Type governs how the world shapes lettering. Type-to-World governs how letter construction shapes the world. Keep interaction strengths independent of authority ratios. Character-led placement makes type respond to staging, type-led placement lets it guide staging within explicit anchors. Maintain glyph fidelity, shared light, depth and legibility. Avoid default overlays or oversized blocks.'].join('\n');
   }
   if(id==='07'&&known('dystopia','noir','color','wardrobe','anime'))return styleRules(values);
   if(id==='07A'&&known('patriot','patriotCast'))return values.patriot==='On'?homelandRules(values):'';
   return section;
  }).filter(Boolean).join('\n\n');
 }
-function optimizedMaster(selection,contract,brief=false){
- const rules=optimizedRules(MASTER,vals,brief);
+function optimizedMaster(selection,contract,detail){
+ const rules=optimizedRules(MASTER,vals,detail);
  if(rules===null)return null;
  return 'NARRATIVE HALLUCINATIONS — ALPHA 4.1 / OPTIMIZED MASTER\n'+contract+'\n\n'+optimizedSelection(selection)+'\n\n'+rules+'\nEND ALPHA 4.1 — OPTIMIZED MASTER';
 }
@@ -1789,8 +1804,12 @@ function output(archive){
   if(!normal)return imagePrompt('NARRATIVE HALLUCINATIONS — ALPHA 4.1 / CREATIVE CONVERGENCE\n'+contract+'\n'+CORE_LOCKS+'\n\n'+selection+'\n\n'+masterForExport());
   const prompt=imagePrompt(normal);
   if(prompt.length<=PROMPT_LIMIT||Array.from(prompt).length<=PROMPT_LIMIT)return prompt;
-  const brief=optimizedMaster(selection,contract,true);
-  return brief?imagePrompt(brief):prompt;
+  const brief=optimizedMaster(selection,contract,'brief');
+  if(!brief)return prompt;
+  const shortened=imagePrompt(brief);
+  if(!overLimit(shortened))return shortened;
+  const concise=optimizedMaster(selection,contract,'concise');
+  return concise?imagePrompt(concise):shortened;
  }
  return imagePrompt(compilePrompt());
 }

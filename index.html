@@ -236,7 +236,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSettingHelp()})
 window.addEventListener('scroll',closeSettingHelp,{passive:true,capture:true});
 window.addEventListener('resize',closeSettingHelp);
 
-function newMood(){return {choice:'',custom:'',intensity:50,enabled:true}}
+function newMood(){return {choice:'',custom:'',intensity:50,enabled:false}}
 function resetMoods(){moodSlots=[newMood()]}
 function moodName(slot){return (slot.choice===CUSTOM_MOOD?slot.custom:slot.choice).trim()}
 function selectedMoods(){return moodSlots.filter(slot=>slot.enabled&&moodName(slot))}
@@ -305,7 +305,7 @@ function renderMoodEditor(){
   const remove=document.createElement('button');remove.type='button';remove.className='mood-remove';remove.textContent='− Remove';remove.setAttribute('aria-label','Remove mood '+(i+1));remove.onclick=()=>{moodSlots.splice(i,1);if(!moodSlots.length)resetMoods();render()};
   const dice=document.createElement('button');dice.type='button';dice.className='mood-dice';dice.textContent='🎲 Mood';dice.setAttribute('aria-label','Randomize mood '+(i+1));dice.onclick=()=>{chooseRandomMood(slot);render()};
   check.onchange=()=>{slot.enabled=check.checked;slider.disabled=!slot.enabled||!moodName(slot);row.className='mood-row'+(slot.enabled?'':' inactive');update()};
-  select.onchange=()=>{slot.choice=select.value;slot.enabled=true;render();if(slot.choice===CUSTOM_MOOD)$('mood_custom_'+i).focus()};
+  select.onchange=()=>{slot.choice=select.value;slot.enabled=!!slot.choice;render();if(slot.choice===CUSTOM_MOOD)$('mood_custom_'+i).focus()};
   slider.oninput=()=>{slot.intensity=Number(slider.value);o.textContent=slot.intensity+'%';update()};
   row.append(check,select,slider,o,dice,remove);
   if(slot.choice===CUSTOM_MOOD){
@@ -428,7 +428,7 @@ try {
  localStorage.removeItem('nh_sdp_904b831_seen');
  localStorage.removeItem('nh_sdp_904b831_off');
 } catch {}
-</script><script src="./convergence.js?v=4.1-street-art1"></script>
+</script><script src="./convergence.js?v=4.1-street-art2"></script>
 <script data-goatcounter="https://narrativehallucinations.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </html>
 

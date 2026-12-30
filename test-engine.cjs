@@ -50,10 +50,55 @@ function checkIntegrity(prompt){
 assert.ok(html.indexOf('src="./prompt-integrity.js')<html.indexOf('<script>'));
 run(source);
 run(fs.readFileSync('catalog.js','utf8'));
-let ext=fs.readFileSync('convergence.js','utf8').replace(/\}\)\(\);\s*$/, 'globalThis.test={compactSelection,muralRole,WING_PLACEMENT,parseVisual,parseComic,mirrorRay,reflectionRepair,studyConfig,densityVariant,output,configuration,restore,addInfluence,applyPreset,state:()=>state,activeInfluences,warnings,referenceContract,selectionExport,optimizedRules,optimizedSelection,revisedBlock,materialSelection,catalog,renderExpansion,worldDirection,worldFamilies,poseDirection};})();');
+let ext=fs.readFileSync('convergence.js','utf8').replace(/\}\)\(\);\s*$/, 'globalThis.test={imagePrompt,optimizedMaster,compactSelection,muralRole,WING_PLACEMENT,parseVisual,parseComic,mirrorRay,reflectionRepair,studyConfig,densityVariant,output,configuration,restore,addInfluence,applyPreset,state:()=>state,activeInfluences,warnings,referenceContract,selectionExport,optimizedRules,optimizedSelection,revisedBlock,materialSelection,catalog,renderExpansion,worldDirection,worldFamilies,poseDirection};})();');
 run(ext);
 const api=ctx.test;
 const get=id=>registry.get(id);
+// An empty project and Reset must both be free of optional modules. Keep
+// quality safeguards separate from creative choices and explicit imports.
+function checkFreshProject(){
+ const {values,expansion:e,moods}=api.configuration();
+ for(const key of ['dystopia','noir','wardrobe','anime','patriot']){
+  assert.equal(values[key],'Off',key);
+  assert.equal(get('v_'+key).value,'Off',key);
+ }
+ for(const [group,on] of Object.entries(e.groups))assert.equal(on,false,group);
+ for(const key of ['comic','theme','scripture','personalRelationship','visual'])assert.equal(e[key].enabled,false,key);
+ for(const key of ['sheet','wearOn','depthOn'])assert.equal(api.state().visual[key],false,key);
+ for(const key of ['focusOn','paintOn','drama','angleOn','onlySubject'])assert.equal(e.direction[key],false,key);
+ for(const key of ['compositionEnabled','transformStyle','faithful','continuity','randomTextBlocks'])assert.equal(e[key],false,key);
+ assert.equal(e.direction.material,'Follow reference');
+ assert.equal(e.influences.length,0);
+ assert.equal(e.preset,'');
+ assert.equal(get('mood_on_0').checked,false);
+ assert.equal(Object.keys(moods).length,0);
+ const prompt=api.output();
+ assert.doesNotMatch(prompt,/Mural Role:|^COMIC SELECTION|^BIBLICAL INFLUENCE|^SCRIPTURE VERIFICATION FIRST|^Visual diffusion:|^Material deterioration:|^Transformation sheet:|^07A? — /m);
+ for(const rule of ['ANATOMICAL INTEGRITY — ABSOLUTE PRIORITY',api.WING_PLACEMENT,'KINEMATIC CHAIN','08 — VISUAL QUALITY AND FINAL CHECK'])assert.ok(prompt.includes(rule));
+}
+checkFreshProject();
+{
+ const mode=get('mood_choice_0');
+ mode.value='Joy';mode.onchange();
+ assert.ok(get('mood_on_0').checked);
+ api.addInfluence(api.catalog.get('Art movements/Street Art'),95);
+ const s=api.state();
+ s.compositionEnabled=s.theme.enabled=s.scripture.enabled=s.visual.enabled=s.comic.enabled=true;
+ run('vals.noir="On";vals.anime="On";render()');
+ const saved=api.configuration();
+ get('reset').click();
+ checkFreshProject();
+ api.restore(saved);
+ assert.equal(api.activeInfluences()[0].name,'Street Art');
+ assert.equal(api.state().theme.enabled,true);
+ assert.equal(api.state().visual.enabled,true);
+ assert.equal(get('mood_on_0').checked,true);
+ assert.equal(get('v_noir').value,'On');
+ get('reset').click();
+ checkFreshProject();
+ console.log('PASS: optional modules off on load and Reset, saved choices restored, core safeguards active.');
+}
+
 // Run independently with node test-engine.cjs --street-art
 async function testStreetArt(){
  const id='Art movements/Street Art',change=(name,value)=>get(name).onchange({target:{value}});
@@ -1012,6 +1057,10 @@ assert.match(api.optimizedRules(altered),/FUTURE UNIQUE ANATOMY RULE/);
 const alteredOptional=masterSource.replace('NOIR (only when selected):','NOIR (only when selected): FUTURE UNIQUE COLOR RULE.');
 assert.match(api.optimizedRules(alteredOptional),/FUTURE UNIQUE COLOR RULE/);
 assert.equal(api.optimizedRules(masterSource.replace('02A —','NEW SECTION —')),null);
+for(const id of ['01','04','05','06','08']){
+ const changed=masterSource.replace('\n'+id+' — ','\n'+id+' — NEW RULE TO KEEP. ');
+ assert.match(api.optimizedRules(changed,undefined,'concise'),/NEW RULE TO KEEP/);
+}
 console.log('PASS: optimized export preserves full master, explicit text, mood, anchors, font roles, creative influences, source-drift fallback and saved configuration.');
 
 console.log('PASS: original and extension scripts executed, core/legacy output, presets, module toggle, aspect, era, warning, JSON roundtrip, legacy parse, accessible and modular exports, multi-font roles, grouped layout, open-state persistence, scroll/focus restoration.');
@@ -1359,7 +1408,25 @@ async function testExports(){
  assert.ok(extra>0,'brief creative rules recover space without cutting the exact text');
  run('vals.exact[0]+="c".repeat('+extra+');update()');
  assert.match(count.textContent,/32,000 \/ 32,000/);await checkPreview();
+ // At exactly 32,000 even the previous brief output must stay byte-identical.
+ const renderTier=detail=>api.imagePrompt(api.optimizedMaster(api.revisedBlock(),api.referenceContract(false),detail));
+ assert.equal(out.value,renderTier('brief'));
  run('vals.exact[0]+="d";update()');
+ const previous=renderTier('brief');
+ assert.equal(characters(previous),32001);
+ assert.equal(out.value,renderTier('concise'));
+ assert.ok(out.value.includes(run('vals.exact[0]')));
+ checkSelectionRows(out.value);
+ // Compare intact reference, selection, anatomy, grip, style and final checks.
+ const unchanged=text=>text.split(/\n(?=\d{2}[A-Z]? — |END ALPHA )/).filter(x=>!/^(01|04|05|06) — /.test(x));
+ assert.deepEqual(unchanged(out.value),unchanged(previous));
+ const recovered=characters(previous)-characters(out.value);
+ assert.ok(recovered>=400&&recovered<=600,'unexpected additional savings: '+recovered);
+ await checkPreview();
+ run('vals.exact[0]+="e".repeat('+(recovered-1)+');update()');
+ assert.equal(characters(out.value),32000);await checkPreview();
+ run('vals.exact[0]+="f";update()');
+ assert.equal(characters(out.value),32001);
  assert.ok(out.value.includes(run('vals.exact[0]')));
  assert.ok(copyButton.disabled&&save.disabled);
  assert.match(count.textContent,/32,001/);
