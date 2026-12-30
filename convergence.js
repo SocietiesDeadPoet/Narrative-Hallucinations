@@ -1510,9 +1510,9 @@ function refreshExportControls(){
   state.format+' · '+count+' / 32,000 characters · '+(over?limitMessage(text):(PROMPT_LIMIT-length).toLocaleString('en-US')+' remaining');
  if(selectionOver)label.textContent+=' Selection alone exceeds 32,000 characters.';
  label.style.color=over||selectionOver?'#ffbc91':'';
- $('nhLimitActions').hidden=!over;
+ $('nhLimitActions').hidden=!over&&!displayedArchive;
  const reference=state.format==='Full master'||isLegacy();
- $('nhArchive').hidden=!over||!reference;
+ $('nhArchive').hidden=(!over&&!displayedArchive)||!reference;
  $('nhShorter').hidden=!over||(!reference&&state.format!=='Optimized master');
  $('nhShorter').textContent=reference?'Use Optimized master':'Use Model-adaptive';
  // Original update already checked required inputs for copy, save and selection.
@@ -1673,12 +1673,25 @@ function optimizedMaster(selection,contract,brief=false){
  return 'NARRATIVE HALLUCINATIONS — ALPHA 4.1 / OPTIMIZED MASTER\n'+contract+'\n\n'+optimizedSelection(selection)+'\n\n'+rules+'\nEND ALPHA 4.1 — OPTIMIZED MASTER';
 }
 
-function output(){
+let displayedArchive='';
+function output(archive){
  if(state.format==='JSON configuration')return JSON.stringify(configuration(),null,2);
  if(state.format==='Selection only')return selectionExport();
- if(state.format==='Optimized master'){
+ const full=state.format==='Full master'&&state.language==='Expert';
+ if(full||state.format==='Optimized master'){
   // Reuse the same selection and contract on both paths. Never reroll a scene to fit.
   const selection=revisedBlock(),contract=referenceContract(false);
+  let original;
+  if(full){
+   original=imagePrompt(compilePrompt(contract,selection));
+   if(!overLimit(original))return original;
+   if(archive)archive(original);
+   // Preserve every selection row first. Only condense known master rules.
+   const rules=optimizedRules(MASTER,vals);
+   if(!rules)return original;
+   const condensed=imagePrompt(['NARRATIVE HALLUCINATIONS — ALPHA 4.1 / FULL MASTER (CONDENSED)',contract,selection,rules,'END ALPHA 4.1'].join('\n\n'));
+   if(!overLimit(condensed))return condensed;
+  }
   const normal=optimizedMaster(selection,contract);
   if(!normal)return imagePrompt('NARRATIVE HALLUCINATIONS — ALPHA 4.1 / CREATIVE CONVERGENCE\n'+contract+'\n'+CORE_LOCKS+'\n\n'+selection+'\n\n'+masterForExport());
   const prompt=imagePrompt(normal);
@@ -1689,11 +1702,11 @@ function output(){
  return imagePrompt(compilePrompt());
 }
 function masterForExport(){let master=modernWorldSection(MASTER).replace(CHARACTER_REFERENCE_OVERRIDE+'\n\n','').replace(/^2\.0 ALPHA 2f — NARRATIVE HALLUCINATIONS/,'NARRATIVE HALLUCINATIONS — 4.1 CANONICAL RULES').replace(/END ALPHA 2f$/,'END ALPHA 4.1');if(!state.compositionEnabled)master=master.replace(/05 — PLACEMENT FIRST \/ CAMERA \/ CHARACTER BEHAVIOR[\s\S]*?(?=\n06 —)/,'05 — AUTOMATIC COMPOSITION / CAMERA / CHARACTER BEHAVIOR\nSelect camera, placement, pose, scale and gaze from the narrative within a 16:9 canvas. Preserve readable typography, anatomical integrity, visibility, identity and equipment contact. No forced framing or anchors.\n\n');return hasAnimeTypes()?master.replace(/^ANIME STYLE: .*$/m,'ANIME STYLE: Use only the selected anime/comic type blend at its relative weights within overall Anime influence. Do not add a separate fallback or random anime style.'):master}
- function compilePrompt(){
+ function compilePrompt(savedContract,savedSelection){
  if(isLegacy())return WING_PLACEMENT+'\n\n'+materialSelection()+'\n\n'+MASTER;
  const locksText=state.language==='Accessible'?ACCESS_LOCKS:CORE_LOCKS;
- const contract=referenceContract(false);
- const selection=revisedBlock();
+ const contract=savedContract??referenceContract(false);
+ const selection=savedSelection??revisedBlock();
  if(state.format==='Selection only')return selectionExport();
  const preamble='NARRATIVE HALLUCINATIONS — ALPHA 4.1 / CREATIVE CONVERGENCE\nCreate one original unified image. Generate directly when essential inputs are available. Do not print settings or analysis in the art.\n'+contract+'\n'+locksText;
  if(state.format==='Full master'&&state.language==='Expert'){
@@ -1735,7 +1748,7 @@ function warnings(){
  if(vals.noir==='On'&&activeInfluences().some(r=>/Chromatic|Fauvism|Pop Art|Psychedelic/.test(r.name)))w.push('Strict/selective noir color takes priority over color-rich artistic influences.');
  if(state.compositionEnabled&&state.formatPreset==='Custom ratio'&&(!Number.isInteger(state.ratioWidth)||!Number.isInteger(state.ratioHeight)||state.ratioWidth<1||state.ratioHeight<1))w.push('Choose positive integer custom ratio values.');
  if(isLegacy()&&(activeInfluences().length||state.formatPreset!=='Manual ratio'||state.era!==eras[0]||state.fontMode!==fontModes[0]))w.push('Legacy Alpha 2f export deliberately omits 4.1 additions.');
- if(state.format==='Full master'&&state.language==='Expert')w.push('Full master contains all modules for reference. Choose Optimized master to export active rules only.');
+ if(state.format==='Full master'&&state.language==='Expert')w.push('Full master condenses redundant rules above 32,000 characters. The original remains downloadable.');
  return w;
 }
 function normalizeConfig(raw){
@@ -2583,8 +2596,8 @@ function renderExpansionContents(previousDetails){
  const exports=el('section',{},[el('h2',{text:'Export & compatibility'}),el('div',{class:'nh-option-grid'},[
  labelSelect('nhModel','Target model','Select a qualitative instruction format and reference guidance. Adapters are experimental and do not guarantee model compliance.',models,state.model,v=>set('model',v)),
  labelSelect('nhLanguage','Prompt language','Accessible uses clear compressed anatomy instructions; Expert retains detailed terminology. Neither removes the critical safeguards. Optimized master uses one consolidated comprehensive wording in both languages.',['Accessible','Expert'],state.language,v=>set('language',v)),
- labelSelect('nhExport','Export structure','Full master keeps the long original rules in Expert language. Optimized master consolidates repeated rules and includes applicable modules while preserving all selected settings and detailed safeguards. Model-adaptive and Modular are compact. Selection and JSON are configuration exports. Every prompt export includes the shared user-authority protocol; JSON remains settings data.',formats,state.format,v=>set('format',v))
- ]),el('p',{class:'nh-help',text:'Optimized master includes active rules and selected settings. The 32,000 character check applies to each prompt. Full master in Expert mode remains a reference archive; older Alpha 2f releases remain in GitHub history.'})]);
+ labelSelect('nhExport','Export structure','Expert Full master automatically condenses oversized prompts. Optimized master consolidates repeated rules and includes applicable modules while preserving all selected settings and detailed safeguards. Model-adaptive and Modular are compact. Selection and JSON are configuration exports. Every prompt export includes the shared user-authority protocol; JSON remains settings data.',formats,state.format,v=>set('format',v))
+ ]),el('p',{class:'nh-help',text:'Optimized master includes active rules and selected settings. The 32,000 character check applies to each prompt. The full reference archive remains available after compression; older Alpha 2f releases remain in GitHub history.'})]);
  renderScripture();
  renderTheme();
  root.append(quick,$('nhTheme'),$('nhScripture'));
@@ -2643,7 +2656,8 @@ update=function(){
   repair.value=reflectionRepair();
   $('nhFixStatus').textContent='';
  }
- $('out').value=output();updatePreview();
+ displayedArchive='';
+ $('out').value=output(text=>{displayedArchive=text});updatePreview();
  const status=$('nhTransformStatus');
  if(status){
   const target=transformationTarget();
@@ -2837,7 +2851,7 @@ $('save').onclick=()=>{
  download('Narrative_Hallucinations_4.1_Prompt.txt',$('out').value);
 };
 $('nhBackup').onclick=backupSettings;
-$('nhArchive').onclick=()=>download('NH_Reference_Archive.txt',$('out').value);
+$('nhArchive').onclick=()=>download('NH_Reference_Archive.txt',displayedArchive||$('out').value);
 $('nhShorter').onclick=()=>{
  state.format=state.format==='Optimized master'?'Model-adaptive':'Optimized master';
  $('nhExport').value=state.format;
