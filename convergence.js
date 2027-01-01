@@ -2836,21 +2836,40 @@ function restoreTextChoices(data,next,parsed){
  const stop=rows.findIndex(l=>/^All remaining variable parameters:/i.test(l));
  if(stop>=0)rows.length=stop;
  const find=prefix=>rows.find(line=>line.startsWith(prefix))?.slice(prefix.length);
- // Recover only trusted catalog rows for transformation TXT exports.
- // Ignore descriptions in files, keeping settings imports inert.
+ // Restore catalog IDs and numbers only. Always use the installed descriptions.
+ // A saved prompt records the choices that reached the generator. Do not fill in
+ // missing optional variation cues or assign an unrequested surreal event.
+ const exported=rows.some(l=>/^ALPHA (?:3\.0|4\.[01]) — CREATIVE CONVERGENCE \/ /.test(l));
+ if(exported){
+  next.cues={};
+  if(values.engine==='Narrative symbolic'&&find('Surreal manifestation: ')===undefined)
+   values.surrealEvent='Generator choice';
+  for(const [title,key] of [['FOCAL CLARITY','focus'],['PAINTERLY TEXTURE','paint']]){
+   const n=find(title+' ')?.match(/^(\d{1,3})%: /)?.[1];
+   if(+n>=5&&+n<=100){next.direction[key+'On']=true;next.direction[key]=+n}
+  }
+  next.faithful=rows.some(l=>l.startsWith('Respect the requested meaning, emotional tone, symbols, flags and faction assignments.'));
+  next.continuity=rows.some(l=>l.startsWith('Before rendering, compare each identity, costume, physical attachment, prop hand, faction, placement, palette and exact title'));
+  next.transformStyle=rows.some(l=>l.startsWith('COMPLETE ARTISTIC STYLE TRANSFORMATION — '));
+ }
  const structural=Object.hasOwn(structuralEvents,values.surrealEvent);
- if(structural||find('Diffusion target: ')||find('Structural transformation depth: ')){
-  for(const group of ['Art movements','Media and techniques']){
-   const list=find(group.toUpperCase()+': ');
-   if(!list)continue;
-   for(const entry of list.split('; ')){
-    const parts=entry.match(/^(.+?) (\d{1,3})% \([^)]*\): /);
-    if(!parts||+parts[2]>100)continue;
-    const row=catalog.get(group+'/'+parts[1]);
-    if(!row||next.influences.some(v=>v.id===row.id))continue;
-    next.influences.push({...row,value:+parts[2],enabled:true,locked:false});
-    next.groups[group]=true;
-   }
+ const groups=exported?Object.keys(NH_CATALOG):
+  (structural||find('Diffusion target: ')||find('Structural transformation depth: '))?['Art movements','Media and techniques']:[];
+ const seen=new Set();
+ for(const group of groups){
+  let list=find(group.toUpperCase()+': ');
+  if(!list)continue;
+  if(group===ANIME_GROUP)list=list.replace(/^Relative type mix within the overall Anime influence; no additional anime style\. Rendering only\. /,'');
+  for(const entry of list.split('; ')){
+   const parts=entry.match(/^(.{1,160}?) (\d{1,3})% \([^)]*\): (.*)$/);
+   if(!parts)continue;
+   const row=catalog.get(group+'/'+parts[1]),value=+parts[2];
+   if(!row||value<1||value>100||seen.has(row.id))continue;
+   seen.add(row.id);
+   const item={...row,value,enabled:true,locked:false};
+   if(row.id===SLASHER_ID&&parts[3].startsWith('OC Slasher — '))item.ocSlasher=true;
+   next.influences.push(item);
+   next.groups[group]=true;
   }
  }
  // TXT carries resolved choices. Accept only catalog names, never imported instructions.

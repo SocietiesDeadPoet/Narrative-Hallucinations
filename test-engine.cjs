@@ -340,7 +340,7 @@ if(process.argv.includes('--directions')){
  toggle('nhComicRandomCaptions',true);assert(api.parseComic(api.output()).randomCaptions);
  change('nhComicMode','None');assert.doesNotMatch(api.output(),/Caption boxes per panel|one fresh title per panel/);
  change('v_noir','On');change('v_wardrobe','Full');assert.match(api.output(),/NOIR PALETTE LOCK/);
- change('v_noir','Off');assert.doesNotMatch(api.output(),/NOIR PALETTE LOCK/);assert.match(api.output(),/PROHIBITION WARDROBE LOCK/);
+ change('v_noir','Off');assert.doesNotMatch(api.output(),/NOIR PALETTE LOCK/);assert.match(api.output(),/NOIR WARDROBE LOCK/);
  assert.equal(api.catalog.size,run('NH_CATALOG_ROWS.length'));
  api.restore(saved);
  console.log('PASS: 4.1 visual diffusion, transformation sheets, caption controls, style toggles and 4.0 migration.');
@@ -1014,7 +1014,7 @@ for(const patriot of ['Off','On']){
  assert.equal(prompt.includes('NOIR COLOR MODE — STRICT MONOCHROME'),noir==='On'&&color==='Strict monochrome');
  assert.equal(prompt.includes('NOIR COLOR MODE — SELECTIVE HUE RETENTION'),noir==='On'&&color==='Selective hue retention');
  assert.equal(prompt.includes('WARDROBE TRANSLATION:'),wardrobe!=='Off');
- assert.equal(prompt.includes('Rebuild the complete outfit'),wardrobe==='Full');
+ assert.equal(prompt.includes('Rebuild the entire outfit'),wardrobe==='Full');
  assert.equal(prompt.includes('Adapt selected garments'),wardrobe==='Partial');
  assert.equal(prompt.includes('ANIME MODULE:'),anime==='On');
  assert.equal(prompt.includes('07A — PATRIOTIC MODULE'),patriot==='On');
@@ -1663,6 +1663,7 @@ console.log('PASS: Horror catalog, opt-in UI, export formats, independent scope,
  assert.ok(current.split('\n').includes(wardrobeRule));
  assert.ok(!archived.includes('NATURAL WARDROBE OCCLUSION'));
  const normalizeRules=text=>text
+   .replace('Prohibition wardrobe translation: ', 'Noir wardrobe: ')
    .replace(wardrobeRule+'\n','')
    .replace(api.WING_PLACEMENT+'\n','')
    .replace(/^(App-randomized axes:|Ensemble arrangement:).*\n/gm,'')
