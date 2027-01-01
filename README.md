@@ -78,7 +78,8 @@ These are improvements to the prompt compiler and application behavior. An exter
 ## Creative Convergence
 
 - 249 catalog entries across art movements, media, techniques, surrealism interpretations, fantasy, science fiction, cultural fusion, anime/comics and typography; searchable and expandable with custom entries.
-- Independent influence strength, module toggles, individual randomization and locks. Strength is scoped: 100% is maximum within its own category, not authority over other controls. Artistic rendering cannot replace selected story, setting, composition, identity, active genre modules or typography interactions. The modern exports include a final scope check; external image-model adherence is not guaranteed.
+- Effect sliders work independently. Hover over a style slider to see its strength. At 0% the effect is off. From 1–25% it is subtle but visible, 26–50% clear, 51–75% prominent, 76–90% major, 91–99% dominant within its scope and 100% at full strength within its scope.
+- From 76% up, the prompt asks for a visible consequence. For example, strong dystopian pressure should limit a choice or access, and strong horror should show what is at risk. Rendering styles shape detail within their assigned area. Camera coordinates, balances, mix ratios, character identity and approved wording retain their own rules. Image generators may still miss instructions.
 - Five distinct surrealism interpretations, plus a descriptive biomechanical nightmare subgenre. Symbolic atmospheric surrealism is a starter preset inspired by cross-platform experimentation.
 - Historical warfare eras and fictional faction/cast completion for the optional patriotic module.
 - Per-font roles, reciprocal typography direction and glyph property transfer. Existing Alpha 2f constraints remain in force.

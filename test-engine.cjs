@@ -1065,6 +1065,42 @@ console.log('PASS: optimized export preserves full master, explicit text, mood, 
 
 console.log('PASS: original and extension scripts executed, core/legacy output, presets, module toggle, aspect, era, warning, JSON roundtrip, legacy parse, accessible and modular exports, multi-font roles, grouped layout, open-state persistence, scroll/focus restoration.');
 
+// Strength bands must agree in the slider, the selection and the final prompt.
+{
+ const saved=api.configuration();
+ run('reset()');
+ api.addInfluence(api.catalog.get('Art movements/Social Realism'),80);
+ api.addInfluence(api.catalog.get('Horror/Survival Horror'),80);
+ api.addInfluence(api.catalog.get('Horror/Psychological Horror'),75);
+ run('Object.assign(vals,{dystopia:"On",dystopiaStrength:85,cw:85,tw:85,ct:40,cc:40,action:35,world:90});render()');
+ for(const [value,weight] of [[0,'off'],[1,'subtle but visible'],[25,'subtle but visible'],[26,'clear'],[50,'clear'],[51,'prominent'],[75,'prominent'],[76,'major'],[90,'major'],[91,'dominant within scope'],[99,'dominant within scope'],[100,'maximum within scope']]){
+  const slider=get('nhStyle0');
+  slider.oninput({target:{value}});
+  assert.equal(slider.getAttribute('aria-valuetext'),value+'% · '+weight);
+  const prompt=get('out').value;
+  if(value)assert.ok(prompt.includes('Social Realism '+value+'% ('+weight+')'));
+  else assert.doesNotMatch(prompt,/Social Realism/);
+  assert.match(prompt,/Survival Horror 80% \(major\).*Psychological Horror 75% \(prominent\)/);
+  assert.match(prompt,/World-to-Type \/ Type-to-World: 90% \/ 10%/);
+ }
+ for(const format of ['Optimized master','Full master','Selection only','Model-adaptive','Modular']){
+  api.state().format=format;
+  const p=api.output();
+  for(const phrase of ['show cause and consequence together','what it puts at risk','Show the constraint','Proximity alone fails','make its form visibly depend'])assert.ok(p.includes(phrase),format+' '+phrase);
+  assert.doesNotMatch(p,/reciprocal responses that affect|Show the force of the action/);
+  assert.equal(api.output(),p);
+ }
+ api.state().influences[1].value=75;
+ run('Object.assign(vals,{dystopiaStrength:75,cw:75,tw:75,ct:76,cc:76,action:76})');
+ const lower=api.output();
+ assert.doesNotMatch(lower,/what it puts at risk|Show the constraint|Proximity alone fails|make its form visibly depend/);
+ for(const phrase of ['connect the character and lettering','reciprocal responses that affect','Show the force of the action'])assert.ok(lower.includes(phrase));
+ run('vals.dystopiaStrength=0');
+ assert.doesNotMatch(api.output(),/Show the selected pressure/);
+ api.restore(saved);
+}
+console.log('PASS: effect bands, independent horror and interaction cues, disabled settings and five exports.');
+
 // Stress-test 100% anime + 90% paint + 65% biblical influence at 100% per axis.
 {
  const initial=api.configuration();
@@ -1081,7 +1117,7 @@ console.log('PASS: original and extension scripts executed, core/legacy output, 
   assert.equal(prompt.split('SCOPE LOCK —').length,2,'exactly one scope lock');
   assert.equal(prompt.split('FINAL INFLUENCE CHECK —').length,2,'exactly one final scope check');
   assert.match(prompt,/100% is maximum local emphasis, never global precedence/);
-  assert.match(prompt,/Retro 1980s anime 100% \(very strong within scope\)/);
+  assert.match(prompt,/Retro 1980s anime 100% \(maximum within scope\)/);
   assert.match(prompt,/PAINTERLY TEXTURE 90%/);
   assert.match(prompt,/Anime influence: 65%/);
   assert.match(prompt,/BIBLICAL INFLUENCE.*65% overall strength.*Environment 100%/);
@@ -1662,6 +1698,8 @@ console.log('PASS: Horror catalog, opt-in UI, export formats, independent scope,
  const wardrobeRule='NATURAL WARDROBE OCCLUSION — Preserve clothing, footwear, accessories and weapons even when hidden. Reference visibility is optional. Let pose, gravity, fabric weight, layers and viewpoint determine coverage. Feet and footwear may be fully concealed. Maintain anatomy, mounts and grips underneath. Never shift limbs, lift or split fabric merely to display an item.';
  assert.ok(current.split('\n').includes(wardrobeRule));
  assert.ok(!archived.includes('NATURAL WARDROBE OCCLUSION'));
+ assert.match(current,/^HORROR: Apocalyptic Horror 90% \(major\).*Slasher Horror 95% \(dominant within scope\)/m);
+ assert.match(current,/^HORROR SCOPE — .*what it puts at risk/m);
  const normalizeRules=text=>text
    .replace('Prohibition wardrobe translation: ', 'Noir wardrobe: ')
    .replace(wardrobeRule+'\n','')
@@ -1678,7 +1716,9 @@ console.log('PASS: Horror catalog, opt-in UI, export formats, independent scope,
    .replace(/^05 — [\s\S]*?(?=^06 — )/m,'')
    .replace(/^WORLD DESIGN STARTING POINT (.*?\. ).*$/m,'WORLD DESIGN STARTING POINT $1')
    .replace(/^(?:For each identity, merge all turnaround views|Typography influence mode:|Typography anti-repetition:|Type-to-World direction:|Vary the glyph feature and its interpretation|SCOPE LOCK —|FINAL INFLUENCE CHECK —).*\n/gm,'')
-   .replace(/^(HORROR: .*)$/m,line=>line.replace(/(90|95)% \(very strong within scope\)/g,'$1% (extensive)'))
+   // The saved 4.0 artwork predates the new strength bands and evidence requirement.
+   .replace(/^HORROR SCOPE — .*\n/m,'')
+   .replace(/^(HORROR: .*)$/m,line=>line.replace(/(90|95)% \((?:very strong within scope|major|dominant within scope)\)/g,'$1%'))
    .split('\n').map(line=>line.replace(/^(MANDATORY CHARACTER REFERENCE OVERRIDE|Reference contract|Typography content safeguard|ORIGINAL TITLE|REFERENCE POSE DECOUPLING|Respect fictional alignment|RANDOM:|FINAL CAST CHECK).*/, '$1')).join('\n');
  assert.equal(normalizeRules(current),normalizeRules(archived.replace("build fictional pursuit tension through asymmetrical framing, obstructed visibility, ominous silhouettes and environmental evidence of danger",api.catalog.get('Horror/Slasher Horror').description)),'gallery settings must reproduce all unchanged prompt lines');
  const exhibit=fs.readFileSync(directory+'index.html','utf8');

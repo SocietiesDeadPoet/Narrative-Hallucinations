@@ -132,8 +132,14 @@ function rollDirection(key){
 }
 function directionRules(){
  const d=state.direction,rows=[];
- if(d.focusOn)rows.push('FOCAL CLARITY '+d.focus+'%: '+(d.focus>=70?'Separate the subject with sharp key edges, local contrast, controlled highlights and quieter depth planes.':d.focus>=35?'Keep clear visual hierarchy with moderate edge transitions across depth.':'Blend edges across planes and diffuse the contrast while retaining required details.')+' Keep the selected visual density and readable lettering.');
- if(d.paintOn)rows.push('PAINTERLY TEXTURE '+d.paint+'%: '+(d.paint>=70?'Visible directional brushwork, broken color, layered pigment and raised strokes model the forms.':d.paint>=35?'Interleave selective brush marks with smooth modeled transitions.':'Use smooth surfaces with fine traces of paint in transitions.')+' Surface treatment only; preserve all other controls, composition, palette, material response and legible letterforms.');
+ if(d.focusOn&&d.focus>0){
+  const focus=['','Use a slight contrast shift at the focal edge.','Separate the subject with clear local contrast.','Use crisp focal edges against softer depth planes.','Shape depth around sharp key edges, controlled highlights and quiet surroundings.','Let focal contrast govern nearly every edge and depth transition.','Give the focal subject maximum separation across all depth planes.'];
+  rows.push('FOCAL CLARITY '+d.focus+'%: '+focus[strengthBand(d.focus)]+' Keep the selected visual density and readable lettering.');
+ }
+ if(d.paintOn&&d.paint>0){
+  const paint=['','Leave fine pigment traces in transitions.','Interleave visible brush marks with smooth modeling.','Use directional brushwork to model the main forms.','Build focal forms and surrounding planes with layered pigment and broken color.','Let layered strokes and pigment ridges define nearly every eligible surface.','Model every eligible surface with fully developed, directional brushwork.'];
+  rows.push('PAINTERLY TEXTURE '+d.paint+'%: '+paint[strengthBand(d.paint)]+' Surface treatment only. Preserve composition, palette, material response and legible letterforms.');
+ }
  if(d.drama){
   const pair=d.motif==='Paired masks';
   const values=eligibleDrama(d).filter(k=>k!=='polarity').map(k=>{
@@ -1271,20 +1277,20 @@ function visualRules(){
    'EXPLICIT SEQUENTIAL METAMORPHOSIS: Show exactly '+f.stages+' progressive stages from left to right across one continuous wide environment. Show the initial form, '+(f.stages-2)+' distinct intermediate forms and the final form. Use the supplied transition or derive it from scene direction and references. One body per transforming identity per stage. Preserve facial landmarks, intrinsic materials, rooted anatomy, proportions and equipment except where explicitly evolving. No extra copies, panels or printed stage labels. Anchor the sequence as a whole.');
  }
  if(f.wearOn&&f.wearIntensity){
-  const degree=['','a few fine traces','distinct local patches','prominent connected marks','extensive weathering','maximum surface wear with the underlying form intact'][strengthBand(f.wearIntensity)];
+  const degree=['','a few fine traces','distinct local patches','prominent connected marks','extensive weathering','weathering across nearly the entire eligible finish','maximum surface wear with the underlying form intact'][strengthBand(f.wearIntensity)];
   rows.push('Material deterioration: '+f.wearIntensity+'% | '+f.wearType+' | '+f.wearScope,
    'On '+wearScopes[f.wearScope]+', '+wearTypes[f.wearType]+'. Show '+degree+'. Affect the surface finish only. Preserve identity, anatomy, underlying materials, required reflections, palette and legible text. Keep any diffusion transition independent.');
  }
  if(f.depthOn)rows.push(depthRule(f.depth));
  if(!f.enabled||!f.intensity)return rows;
  const meaning={Random:'Choose one coherent transition logic.',Narrative:'Connect cause and consequence through shared details.',Environmental:'Blend the subject with surrounding terrain, weather and atmosphere.',Temporal:'Show time passing through the same surfaces without cloning bodies.',Material:'Grade one substance into the next through continuous texture.',Emotional:'Let shifts in feeling alter contours, light and texture.',Hybrid:'Interweave compatible kinds of change along one continuous transition.'};
- const extent=['','a small local transition','a clearly bounded region','a substantial connected region','a broad continuous transition across eligible surfaces','the full eligible transition area'][strengthBand(f.intensity)];
+ const extent=['','a small local transition','a clearly bounded region','a substantial connected region','a broad continuous transition across eligible surfaces','a transition across nearly all eligible surfaces','the full eligible transition area'][strengthBand(f.intensity)];
  const evidence=item=>{
   const band=strengthBand(item.influence);
   if(Object.hasOwn(transformations,item.name))return transformations[item.name]+' Use '+safeWeight(item.influence)+' emphasis within the selected depth.';
   if(Object.hasOwn(bleedEffects,item.name))return 'Across the transition, '+bleedEffects[item.name]+' with '+safeWeight(item.influence)+' spread.';
-  if(item.name==='Particle Dispersion')return 'Show '+['','a few grains lifting from a solid edge','visible edge erosion and short fragment trails','distinct bands of eroding material feeding directional volumetric particle trails','dense volumetric trails breaking away from multiple eroding edges','fully developed breakup from solid core through eroding edges into deep directional particle clouds'][band]+'. Trace particles back to their source. Ambient specks alone are insufficient.';
-  if(item.name==='Dematerialization')return 'Show '+['','a faint edge losing opacity','clear translucent patches becoming light','recognizable areas dissolving into luminous particles','broad surfaces losing solidity into energy','the fullest loss of surface solidity into energy consistent with a recognizable silhouette'][band]+'.';
+  if(item.name==='Particle Dispersion')return 'Show '+['','a few grains lifting from a solid edge','visible edge erosion and short fragment trails','distinct bands of eroding material feeding directional volumetric particle trails','dense volumetric trails breaking away from multiple eroding edges','connected streams of fragments dominating the affected edges','fully developed breakup from solid core through eroding edges into deep directional particle clouds'][band]+'. Trace particles back to their source. Ambient specks alone are insufficient.';
+  if(item.name==='Dematerialization')return 'Show '+['','a faint edge losing opacity','clear translucent patches becoming light','recognizable areas dissolving into luminous particles','broad surfaces losing solidity into energy','only a thin coherent structure remaining within the luminous area','the fullest loss of surface solidity into energy consistent with a recognizable silhouette'][band]+'.';
   return 'Blend connected forms across soft, continuous boundaries.';
  };
  const active=k=>f.stacks[k].filter(x=>x.influence>0);
@@ -1470,8 +1476,15 @@ const currentRatio=()=>!state.compositionEnabled?'16:9':state.formatPreset==='Cu
 const isLegacy=()=>state.format==='Legacy Alpha 2f';
 const selectedRatioOptions=[...new Set([...by.ratio[3],...Object.values(profiles).map(x=>x[0])])];
 by.ratio[3].splice(0,by.ratio[3].length,...selectedRatioOptions);
-const strengthBand=n=>n<=0?0:n<=25?1:n<=50?2:n<=75?3:n<100?4:5;
-const safeWeight=n=>['inactive','subtle but visible','clear','prominent','extensive','very strong within scope'][strengthBand(n)];
+// Apply only to effect strengths. Positions, balances, depth and mix ratios keep their own semantics.
+const strengthBand=n=>n<=0?0:n<=25?1:n<=50?2:n<=75?3:n<=90?4:n<100?5:6;
+const strengthLabels=['off','subtle but visible','clear','prominent','major','dominant within scope','maximum within scope'];
+const safeWeight=n=>strengthLabels[strengthBand(n)];
+const strengthScope=[
+ 'SCOPE LOCK — 100% is maximum local emphasis, never global precedence. Effect strengths only: 0% off, 1–25% subtle but visible, 26–50% clear, 51–75% prominent, 76–90% major, 91–99% dominant within scope, 100% maximum within scope.',
+ 'Scale independently within bands. Never dilute. Keep positions, camera, ratios, balances and relative mixes exact.',
+ 'Give each active effect distinct visible evidence. At 76%+ make each story effect change behavior or conditions: show cause and consequence together. High rendering strengths must shape focal detail and surroundings within the selected target. Preserve all explicit directions and locks.'
+].join(' ');
 function addInfluence(row,strength=50){
  if(!row||state.influences.some(r=>r.id===row.id))return;
  state.groups[row.group]=true;if(row.group===ANIME_GROUP)vals.anime='On';
@@ -1610,6 +1623,21 @@ const TURNAROUND_CHECK=[
  "SEQUENTIAL METAMORPHOSIS — TEMPORAL PROGRESSION (explicit opt-in only): Only an explicit physical transformation sequence permits multiple stages of that identity within one scene. Show ordered, embodied stages in one continuous environment, never visions, portals, reflections, separate panels or reference lineups. Keep stage count, identity, authorized anatomy, materials and contact. Full start-to-finish sequences require 16:9 or 3:1; ask before changing an incompatible ratio. Partial sequences and single intermediate forms allow any ratio. One isolated form stays one body. A reference sheet alone never triggers this exception."
 ].join(' ');
 const WARDROBE_OCCLUSION='NATURAL WARDROBE OCCLUSION — Preserve clothing, footwear, accessories and weapons even when hidden. Reference visibility is optional. Let pose, gravity, fabric weight, layers and viewpoint determine coverage. Feet and footwear may be fully concealed. Maintain anatomy, mounts and grips underneath. Never shift limbs, lift or split fabric merely to display an item.';
+// Use resolved selections only. Never draw again or supply a story, object or line of text.
+function influenceCheck(){
+ const cues=['FINAL INFLUENCE CHECK — Verify each strength separately. If its removal is invisible, strengthen it locally.'];
+ if(vals.dystopia==='On'&&vals.dystopiaStrength>0){
+  cues.push('Show the selected pressure through its own materials on site. No added bystanders.');
+  if(vals.dystopiaStrength>=76)cues.push('Show the constraint and the choice or access it limits. Emptiness alone fails.');
+ }
+ if(vals.cw>=76)cues.push('For existing characters show how the setting affects their action or vice versa. Proximity alone fails.');
+ if(vals.tw>=76)cues.push('For authorized lettering, make its form visibly depend on this event within the selected transfer rules.');
+ if(vals.ct>=76)cues.push('Where both appear, connect the character and lettering through readable action or response.');
+ if(vals.cc>=76)cues.push('Within an existing ensemble, show reciprocal responses that affect the outcome.');
+ if(vals.action>=76)cues.push('Show the force of the action through movement and its visible impact.');
+ if(state.scripture.enabled)cues.push('Render the entire approved quotation as well as title, reference and translation; reserve sufficient readable space.');
+ return cues.join(' ')+' Do not print this check.\n';
+}
 function imagePrompt(body){
  if(body.endsWith(PROMPT_FOOTER))body=body.slice(0,-PROMPT_FOOTER.length);
  if(state.scripture.enabled)body=scriptureReviewRule(state.scripture)+'\n\n'+body;
@@ -1618,7 +1646,7 @@ function imagePrompt(body){
  const center=cx===50&&cy===50?' Center the subject directly on the intersection of the horizontal and vertical midlines, with equal space on opposite sides.':'';
  const edge=(tx!==null&&(tx<10||tx>90))||(ty!==null&&(ty<15||ty>85))?' At the typography anchor, move the wording inward only as far as necessary to keep every glyph visible.':'';
  const frame=!state.compositionEnabled?'FRAME CHECK — Compose the scene freely within 16:9; select camera, pose and placements from the narrative, preserving required anatomy, identity, equipment and text visibility.':`FRAME CHECK — If characters are present, place the visible center of the character or cast at X ${anchorLabel('cx')} from the left and Y ${anchorLabel('cy')} from the top of the full canvas.${center} Measure the body independently of equipment, reflections, scenery and text. Keep the typography at its own anchor. Adjust framing before rendering.${edge}${vals.anchorMode==='Center'?' Both character and typography target X/Y 50% / 50%; preserve readability and identity through layering.':''}`;
- const scopeCheck=isLegacy()?'':'FINAL INFLUENCE CHECK — Verify each strength against visible evidence. Restore weak effects locally through staging, lighting or material response. '+(vals.dystopia==='On'&&vals.dystopiaStrength>0?'Check the location first. Show the selected pressure through its own materials and the existing cast. Do not add bystanders to illustrate the treatment. ':'')+(state.scripture.enabled?'Render the entire approved quotation as well as title, reference and translation; reserve sufficient readable space. ':'')+'Do not print this check.\n';
+ const scopeCheck=isLegacy()?'':influenceCheck();
  const comic=state.comic.enabled&&body.includes('[COMIC SELECTION]');
  const compactSingle=state.format==='Optimized master'&&!comic&&!state.visual.sheet&&vals.castScale==='Individual characters'&&vals.patriot==='Off';
  const cast=comic?TURNAROUND_CHECK.replace('Default to one scene.','Use the comic panel count. Honor explicit visibility exceptions in the comic selection.'):TURNAROUND_CHECK+(compactSingle?' For one identity, stage a solitary figure. Keep background and foreground clear of additional figures unless the story explicitly requires them.':'');
@@ -1657,12 +1685,14 @@ function referenceContract(standalone=true){
 }
 function expansion(){
  const lines=['ALPHA 4.1 — CREATIVE CONVERGENCE / INDEPENDENT INFLUENCE SCOPE',
-  'SCOPE LOCK — 100% is maximum local emphasis, never global precedence. Honor each value independently. Effect strengths only: 0% off, 1–25% subtle but visible, 26–50% clear, 51–75% prominent, 76–99% extensive, 100% maximum within scope. Scale continuously within bands. Preserve actual positions, ratios, camera, balances and relative mixes. Resolve story, setting, pose and framing first. Styles govern rendering, themes enrich the world. Stage distinct visible evidence for each active influence and interaction. Never average, normalize, replace or weaken one to fit another. Preserve explicit directions, identity, anatomy, equipment and wording.'];
+  strengthScope];
  for(const g of Object.keys(NH_CATALOG)){const list=activeInfluences().filter(r=>r.group===g);if(!list.length)continue;
  lines.push(g.toUpperCase()+': '+(g===ANIME_GROUP?'Relative type mix within the overall Anime influence; no additional anime style. Rendering only. ':'')+list.map(influenceLine).join('; ')+'.');
  if(g===NH_SURREAL_GROUP)lines.push('The cinematic/surreal balance remains the overall creative balance. The selected interpretations determine how surrealism manifests, rather than automatically increasing structural impossibility.');
  if(g===NH_TYPE_GROUP)lines.push('The reciprocal World-to-Type / Type-to-World controls still set directional authority; these settings select which properties are eligible for transfer. Preserve readable exact text and identity; no unwanted motifs from filenames.');
- if(g==='Horror')lines.push('HORROR SCOPE — Apply the selected subgenres through scene-specific tension, atmosphere, symbolism and visual relationships. Preserve explicit narrative roles, reference identity, locked anatomy and materials, setting, palette, wardrobe, camera, typography and surreal balance. Do not force a new horror creature, costume, injury, ruined setting, darkness, recurring skulls or other stereotyped motifs simply because horror is active.');
+ if(g==='Horror')lines.push('HORROR SCOPE — Apply each subgenre through scene-specific tension, symbolism and visual relationships. '+
+  (list.some(r=>r.value>=76)?'For each at 76%+, show a specific sign of danger or uncertainty and what it puts at risk. Atmosphere alone fails. ':'')+
+  'Preserve roles, identity, anatomy, materials, setting, palette, wardrobe, camera, lettering and surreal balance. Avoid automatic creatures, injuries, ruins, darkness or stock motifs.');
  if(g==='Cultural fusion')lines.push('Blend selected cultures through material, setting, craft and original design coherently, not a collage of stereotypes. Specific cultures are not fictional allies or enemies by default. Avoid sacred or restricted motifs unless appropriate to explicit context.');
  }
  if(state.fontMode==='Individual font roles'&&state.fonts.length){lines.push('MULTIPLE GLYPH REFERENCES: '+state.fonts.map((f,i)=>'Glyph reference '+(i+1)+(f.label?' ('+f.label+')':'')+' → '+f.role).join('; ')+'. Assign sheets in supplied order or explicit role; keep each reference’s specified contribution distinct, integrate them coherently, and never require a missing optional sheet.')}
@@ -2190,7 +2220,14 @@ function renderInfluence(row){
  const tick=checkbox(id+'Enabled',row.enabled,n=>{row.enabled=n;update()});tick.setAttribute('aria-label','Enable '+name);
  const label=labelInfo(name,row.id===SLASHER_ID?'Enable OC Slasher to cast the first supplied character. Otherwise, '+row.description:row.description,id);
  const out=el('output',{text:row.value+'%'});
- const slider=range(id,row.value,0,100,v=>{row.value=v;out.textContent=v+'%';update()});
+ const slider=range(id,row.value,0,100,v=>{row.value=v;describeStrength();update()});
+ function describeStrength(){
+  out.textContent=row.value+'%';
+  const label=out.textContent+' · '+safeWeight(row.value);
+  slider.title=out.title=label;
+  slider.setAttribute('aria-valuetext',label);
+ }
+ describeStrength();
  const dice=btn('🎲',()=>{if(!row.locked){row.value=roll();if(row.id===STREET_ID)varyStreet(row);renderExpansion();update()}},row.id===STREET_ID?'Randomize Street Art intensity and unlocked choices':'Randomize '+name+' intensity');dice.disabled=row.locked;
  const lock=btn(row.locked?'🔒':'🔓',()=>{row.locked=!row.locked;renderExpansion();update()},(row.locked?'Unlock ':'Lock ')+name);
  const remove=btn('Remove',()=>{state.influences=state.influences.filter(r=>r!==row);renderExpansion();update()},'Remove '+name);remove.className='nh-remove';
