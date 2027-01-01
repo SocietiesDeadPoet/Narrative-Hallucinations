@@ -462,7 +462,9 @@ function expandedTextPanel(){
 function materialSelection(){
  let base=original.block(state.scripture.enabled,resolvedTypeDirection());const direction=surfaceDirection();
   if(!state.compositionEnabled)base=base.split('\n').filter(line=>!/^(App-randomized axes:|Character screen-space anchor X\/Y:|Typography screen-space anchor X\/Y:|Anchor placement mode:|Character-led \/ Typography-led positioning:|Camera azimuth:|Camera inclination:|Camera distance:|Pose \/ activity:)/.test(line)).join('\n').replace(/^Aspect ratio: .*$/m,'Aspect ratio: 16:9');
-  base=base.replace('These settings are explicit user overrides. Do not resample them. Resolve other variables independently.',match=>match+'\nComposition controls: '+(state.compositionEnabled?'On':'Off\nAutomatically resolve placement, camera, pose and framing from the scene, without fixed screen anchors or camera values. Use the 16:9 canvas; retain identity, visibility and all anatomy safeguards.'+autoText()));
+ const composition=state.compositionEnabled?'On':'Off'+(autoText()||
+  '\nAutomatically resolve placement, camera, pose and framing from the scene, without fixed screen anchors or camera values. Use the 16:9 canvas; retain identity, visibility and all anatomy safeguards.');
+ base=base.replace('These settings are explicit user overrides. Do not resample them. Resolve other variables independently.',match=>match+'\nComposition controls: '+composition);
  if(vals.dystopia==='On'&&vals.dystopiaStrength>0){
   base=base.replace(/^Setting family: (.*)$/m,(_,family)=>
    (family==='Independent RANDOM'?'Setting family roll: App-selected':'Setting family: '+family)+'\n'+dystopianWorld());
@@ -846,12 +848,24 @@ function varyAuto(){
  state.autoComposition=autoChoices(state.autoComposition);
  return true;
 }
+// Keep the importable row and the final check on the same draw.
+function autoPlan(){
+ const a=state.autoComposition;
+ return [a.placement,a.camera,a.framing,activeStreet()?'follow the mural role':a.motion].join(' | ');
+}
 function autoText(){
  if(!autoActive())return '';
- const a=state.autoComposition;
- return '\nAutomatic composition: '+[a.placement,a.camera,a.framing,activeStreet()?'follow the mural role':a.motion].join(' | ')+
-  '\nUse these starting points for focal placement, camera, framing and movement only where unspecified. Explicit scene directions and continuity take priority. Keep lettering clear of faces and important anatomy. If crowded, widen or stagger subjects in depth before compromising contacts or wing clearance.';
+ return '\nAutomatic composition: '+autoPlan()+
+  '\nManual framing is off. Keep all four automatic choices in 16:9 unless explicit direction, continuity or anatomy requires a change. Keep type clear of faces and essential contacts.';
 }
+function autoFrameCheck(){
+ const a=state.autoComposition;
+ let check='FRAME CHECK — 16:9. Keep '+autoPlan()+'.';
+ if(a.camera==='high diagonal view')check+=' Look down from above at an oblique angle.';
+ if(a.framing==='full subject with breathing room')check+=' Leave space between the whole subject and every frame edge. Allow natural occlusion.';
+ return check+' Honor explicit direction, continuity, anatomy and contacts first.';
+}
+const autoRule='05 — AUTOMATIC COMPOSITION / CAMERA / CHARACTER BEHAVIOR\nFollow the resolved composition. Choose only missing details within that frame. Preserve anatomy, contacts and legibility.';
 function readAuto(data){
  const parts=data.match(/^Automatic composition: (.+)$/m)?.[1].split(' | ')||[];
  return Object.fromEntries(Object.entries(autoPools).map(([key,pool],i)=>[key,pool.includes(parts[i])?parts[i]:undefined]));
@@ -873,6 +887,18 @@ function drawEvent(previous){
 function selectedEvent(){
  return vals.surrealEvent==='Independent RANDOM'?state.randomEvent:vals.surrealEvent;
 }
+// Balance controls narrative emphasis. Intensity stays a separate user selection.
+function narrativeBalance(){
+ const share=100-vals.balance;
+ const emphasis=share<=15?'Cinematic action leads. Give the impossible a small visible role.':
+  share<40?'Let the cinematic action lead. The impossible event supports it.':
+  share<50?'Give cinematic action and the surreal event nearly equal focus, with the action leading slightly.':
+  share===50?'Give cinematic action and the impossible event equal focus.':
+  share<=60?'Give cinematic action and the surreal event nearly equal focus, with the event leading slightly.':
+  share<85?'Let the impossible event drive the cinematic action.':
+  'Build the moment around the impossible. Retain cinematic detail.';
+ return 'Narrative balance — '+emphasis;
+}
 function eventDirection(){
  if(!active('surrealEvent'))return '';
  const name=selectedEvent();
@@ -881,7 +907,8 @@ function eventDirection(){
  const sequence=c.enabled&&c.progression==='Sequential'&&c.continuity!=='Independent'&&(c.random||c.count>1);
  const heading='Surreal manifestation: '+name+'\n'+surrealEvents[name]+
   (Object.hasOwn(structuralEvents,name)?' Derive the form and its meaning from this story. Preserve the host silhouette, anatomy and supports. Avoid pasted imagery and arbitrary portals.':'');
- if(!sequence)return heading+' Honor explicit directions first.';
+ if(!sequence)return heading+(name==='Scale Distortion'?
+  ' Show both scales and the connected transition. Perspective or separate copies alone fail.':'')+' Honor explicit directions first.';
  const follow=' For a multi-panel sequence, establish the affected element early. Stage the final beat around a visible change in that same element, within the established action. Use only places and landmarks already established in earlier panels unless the user directs otherwise.'+(c.cliff?' End mid-consequence. The unfinished action itself must pose the question. Reveal no new destination as a shortcut to suspense.':'');
  return heading+' Choose a specific element already present in this setting. Make its change the central impossibility and show how it affects the story.'+follow+' Explicit scene, continuity, transformation, panel and reveal directions take priority. Preserve anatomy, materials of the referenced cast, and all selected influence levels. Keep this instruction out of the lettering.';
 }
@@ -1626,12 +1653,21 @@ const WARDROBE_OCCLUSION='NATURAL WARDROBE OCCLUSION — Preserve clothing, foot
 // Use resolved selections only. Never draw again or supply a story, object or line of text.
 function influenceCheck(){
  const cues=['FINAL INFLUENCE CHECK — Verify each strength separately. If its removal is invisible, strengthen it locally.'];
+ const single=!state.comic.enabled&&!state.visual.sheet;
+ const event=single&&active('surrealEvent')?selectedEvent():'Generator choice';
+ const linked=event!=='Generator choice'&&vals.cw>=76;
+ if(event!=='Generator choice')cues.push(linked?
+  'Show how '+event+' affects what existing characters do or vice versa. Proximity alone fails.':
+  'Show a consequence of '+event+' in this setting.');
  if(vals.dystopia==='On'&&vals.dystopiaStrength>0){
   cues.push('Show the selected pressure through its own materials on site. No added bystanders.');
   if(vals.dystopiaStrength>=76)cues.push('Show the constraint and the choice or access it limits. Emptiness alone fails.');
  }
- if(vals.cw>=76)cues.push('For existing characters show how the setting affects their action or vice versa. Proximity alone fails.');
- if(vals.tw>=76)cues.push('For authorized lettering, make its form visibly depend on this event within the selected transfer rules.');
+ if(vals.cw>=76&&!linked)cues.push('For existing characters show how the setting affects their action or vice versa. Proximity alone fails.');
+ if(vals.tw>=76)cues.push(single&&vals.world>=76?
+  'For authorized type, make its form visibly depend on the event through its strokes. Respect transfer and glyph rules.'+
+   (vals.typeVariety==='On'?' Avoid repeating glyph motifs across the setting.':''):
+  'For authorized lettering, make its form visibly depend on this event within the selected transfer rules.');
  if(vals.ct>=76)cues.push('Where both appear, connect the character and lettering through readable action or response.');
  if(vals.cc>=76)cues.push('Within an existing ensemble, show reciprocal responses that affect the outcome.');
  if(vals.action>=76)cues.push('Show the force of the action through movement and its visible impact.');
@@ -1645,7 +1681,7 @@ function imagePrompt(body){
  
  const center=cx===50&&cy===50?' Center the subject directly on the intersection of the horizontal and vertical midlines, with equal space on opposite sides.':'';
  const edge=(tx!==null&&(tx<10||tx>90))||(ty!==null&&(ty<15||ty>85))?' At the typography anchor, move the wording inward only as far as necessary to keep every glyph visible.':'';
- const frame=!state.compositionEnabled?'FRAME CHECK — Compose the scene freely within 16:9; select camera, pose and placements from the narrative, preserving required anatomy, identity, equipment and text visibility.':`FRAME CHECK — If characters are present, place the visible center of the character or cast at X ${anchorLabel('cx')} from the left and Y ${anchorLabel('cy')} from the top of the full canvas.${center} Measure the body independently of equipment, reflections, scenery and text. Keep the typography at its own anchor. Adjust framing before rendering.${edge}${vals.anchorMode==='Center'?' Both character and typography target X/Y 50% / 50%; preserve readability and identity through layering.':''}`;
+ const frame=autoActive()?autoFrameCheck():!state.compositionEnabled?'FRAME CHECK — Compose the scene freely within 16:9; select camera, pose and placements from the narrative, preserving required anatomy, identity, equipment and text visibility.':`FRAME CHECK — If characters are present, place the visible center of the character or cast at X ${anchorLabel('cx')} from the left and Y ${anchorLabel('cy')} from the top of the full canvas.${center} Measure the body independently of equipment, reflections, scenery and text. Keep the typography at its own anchor. Adjust framing before rendering.${edge}${vals.anchorMode==='Center'?' Both character and typography target X/Y 50% / 50%; preserve readability and identity through layering.':''}`;
  const scopeCheck=isLegacy()?'':influenceCheck();
  const comic=state.comic.enabled&&body.includes('[COMIC SELECTION]');
  const compactSingle=state.format==='Optimized master'&&!comic&&!state.visual.sheet&&vals.castScale==='Individual characters'&&vals.patriot==='Off';
@@ -1704,6 +1740,7 @@ function expansion(){
   lines.push('Ensemble arrangement: '+castLayouts[vals.castLayout]+'. Only for multiple distinct characters already present. Keep the combined cast at its assigned anchor. Explicit staging, contact and anatomy take priority. Never add characters.');
  }
  const variation=cueDirections();if(variation)lines.push(variation);
+ if(vals.engine==='Narrative symbolic')lines.push(narrativeBalance());
  const eventCue=eventDirection();if(eventCue)lines.push(eventCue);
  const street=activeStreet();
  const poseCue=street?muralRule(street):poseDirection();if(poseCue)lines.push(poseCue);
@@ -1879,6 +1916,11 @@ const conciseRules={
  '05':'05 — PLACEMENT AND CAMERA\nHonor separate cast-center and type anchors (0–100 from left/top) before leadership weights. Exclude gear and reflections. No auto-centering. Azimuth 0° front, 90° side, 180° rear. Negative tilt looks down, positive up. Distance 0 detail to 100 wide. Set scale, orientation, gaze and activity separately.'
 };
 const conciseType='Integrate type physically or symbolically. World-to-Type shapes letters, Type-to-World the scene. Keep interaction independent of authority. Type follows or leads staging within anchors. Preserve glyphs, shared light, depth and legibility. Avoid default overlays or oversized blocks.';
+// Refine only known built-in prose, never matching against user directions.
+function selectedStory(text){
+ return text.replace('Independently choose an emotional or narrative situation, character motivation, moment in time and an environment capable of expressing it.',
+  'Keep the selected setting and situation. Choose only unspecified story details within them.');
+}
 function optimizedRules(source=MASTER,values=vals,detail='normal'){
  const concise=detail==='concise',brief=concise||detail==='brief';
  const end=/\nEND ALPHA 2f\s*$/;
@@ -1893,6 +1935,8 @@ function optimizedRules(source=MASTER,values=vals,detail='normal'){
   const section=raw.trim(),id=ids[i],fingerprint=sourceFingerprint(section);
   const rewrite=OPTIMIZED_REWRITES[id];
   if(id==='05'&&!state.compositionEnabled){
+   if(autoActive())return concise&&fingerprint===rewrite.source?
+    '05 — AUTOMATIC COMPOSITION\nKeep the resolved framing and contacts.':autoRule;
    if(concise&&fingerprint===rewrite.source)return '05 — AUTOMATIC COMPOSITION / CAMERA / CHARACTER BEHAVIOR\nDerive camera, placement, pose, gaze and scale freely from the story in 16:9. Keep type legible.';
    return '05 — AUTOMATIC COMPOSITION / CAMERA / CHARACTER BEHAVIOR\nSelect camera, placement, pose, scale and gaze from the narrative within a 16:9 canvas. Preserve readable typography, anatomical integrity, visibility, identity and equipment contact. No forced framing or anchors.';
   }
@@ -1914,9 +1958,9 @@ function optimizedRules(source=MASTER,values=vals,detail='normal'){
    '01A — MOOD STABILIZER\nUse independent 0–100 intensities. Zero has no effect. Custom moods guide emotion only. Blend opposing emotions without changing identity or explicit controls.':'';
   if(id==='02C'&&known('castScale','patriot','patriotCast'))return castRules(values);
   if(brief&&id==='03'&&known('engine'))return lines[0]+'\n'+(values.engine==='Narrative symbolic'?
-   'Default engine: NARRATIVE SYMBOLIC. Choose motivation, moment, emotion and setting independently. Express them through one coherent dream logic with meaningful impossible consequences. Use visual poetry, ambiguity and tactile cinematic depth. Lighting, decoration, text or unusual physics alone are insufficient. No required forensic explanation. Preserve anatomy.':
+   'Default engine: NARRATIVE SYMBOLIC. Honor the selected setting and story. Choose only missing details. Express them through one coherent dream logic with meaningful impossible consequences. Use visual poetry, ambiguity and tactile cinematic depth. Lighting, decoration, text or unusual physics alone are insufficient. No required forensic explanation. Preserve anatomy.':
    'Alternative engine: CONCEPTUAL EXPERIMENT (only if explicitly selected). Use supplied or independently chosen domain, operation, observation scale and evidence mode to show an emotionally meaningful impossible relationship and consequences. Treat axes as starting points, never mandatory scenery.');
-  if(id==='03'&&known('engine'))return [lines[0],values.engine==='Narrative symbolic'?lines[1]:lines[2]].join('\n');
+  if(id==='03'&&known('engine'))return [lines[0],values.engine==='Narrative symbolic'?selectedStory(lines[1]):lines[2]].join('\n');
   if(id==='06'&&known('textmode')){
    const wording=comicWords()?'Follow the comic text mode and panel assignments exactly.':values.textmode==='EXACT'?'EXACT: reproduce user wording exactly as specified in the selection block.':'RANDOM: Follow the selected text roles and form. Ground wording in a specific consequence of the scene. Avoid generic templates, sheet labels, names and epithets. In generated titles, never render the word RANDOM.';
    return [lines[0],wording,concise?conciseType:'Integrate the type physically or symbolically in the event. World-to-Type governs how the world shapes lettering. Type-to-World governs how letter construction shapes the world. Keep interaction strengths independent of authority ratios. Character-led placement makes type respond to staging, type-led placement lets it guide staging within explicit anchors. Maintain glyph fidelity, shared light, depth and legibility. Avoid default overlays or oversized blocks.'].join('\n');
@@ -1964,7 +2008,7 @@ function output(archive){
  }
  return imagePrompt(compilePrompt());
 }
-function masterForExport(){let master=modernWorldSection(MASTER).replace(CHARACTER_REFERENCE_OVERRIDE+'\n\n','').replace(/^2\.0 ALPHA 2f — NARRATIVE HALLUCINATIONS/,'NARRATIVE HALLUCINATIONS — 4.1 CANONICAL RULES').replace(/END ALPHA 2f$/,'END ALPHA 4.1');if(!state.compositionEnabled)master=master.replace(/05 — PLACEMENT FIRST \/ CAMERA \/ CHARACTER BEHAVIOR[\s\S]*?(?=\n06 —)/,'05 — AUTOMATIC COMPOSITION / CAMERA / CHARACTER BEHAVIOR\nSelect camera, placement, pose, scale and gaze from the narrative within a 16:9 canvas. Preserve readable typography, anatomical integrity, visibility, identity and equipment contact. No forced framing or anchors.\n\n');return hasAnimeTypes()?master.replace(/^ANIME STYLE: .*$/m,'ANIME STYLE: Use only the selected anime/comic type blend at its relative weights within overall Anime influence. Do not add a separate fallback or random anime style.'):master}
+function masterForExport(){let master=selectedStory(modernWorldSection(MASTER)).replace(CHARACTER_REFERENCE_OVERRIDE+'\n\n','').replace(/^2\.0 ALPHA 2f — NARRATIVE HALLUCINATIONS/,'NARRATIVE HALLUCINATIONS — 4.1 CANONICAL RULES').replace(/END ALPHA 2f$/,'END ALPHA 4.1');if(!state.compositionEnabled)master=master.replace(/05 — PLACEMENT FIRST \/ CAMERA \/ CHARACTER BEHAVIOR[\s\S]*?(?=\n06 —)/,autoActive()?autoRule+'\n\n':'05 — AUTOMATIC COMPOSITION / CAMERA / CHARACTER BEHAVIOR\nSelect camera, placement, pose, scale and gaze from the narrative within a 16:9 canvas. Preserve readable typography, anatomical integrity, visibility, identity and equipment contact. No forced framing or anchors.\n\n');return hasAnimeTypes()?master.replace(/^ANIME STYLE: .*$/m,'ANIME STYLE: Use only the selected anime/comic type blend at its relative weights within overall Anime influence. Do not add a separate fallback or random anime style.'):master}
  function compilePrompt(savedContract,savedSelection){
  if(isLegacy())return WING_PLACEMENT+'\n\n'+materialSelection()+'\n\n'+MASTER;
  const locksText=state.language==='Accessible'?ACCESS_LOCKS:CORE_LOCKS;

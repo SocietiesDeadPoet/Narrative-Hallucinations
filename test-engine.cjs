@@ -1479,6 +1479,45 @@ async function testExports(){
  api.state().format='JSON configuration';run('update()');await checkPreview();
  run('reset();render()');await checkPreview();
  console.log('PASS: preview, copy, TXT, separate JSON, recovery, legacy archives, required values and Unicode length boundaries.');
+// Keep the automatic draw consistent from selection through the final frame check.
+{
+ const saved=api.configuration();
+ run('reset()');
+ const state=api.state();
+ state.compositionEnabled=false;
+ Object.assign(state.autoComposition,{placement:'right of center',camera:'high diagonal view',framing:'full subject with breathing room'});
+ run('Object.assign(vals,{engine:"Narrative symbolic",surrealEvent:"Scale Distortion",balance:55,intensity:"Moderate",cw:85,tw:85,world:90,typeVariety:"On"})');
+ for(const format of ['Optimized master','Full master','Selection only','Model-adaptive','Modular']){
+  state.format=format;
+  const p=api.output();
+  const draw=p.match(/^Automatic composition: (.*)$/m)[1];
+  assert.ok(p.includes('FRAME CHECK — 16:9. Keep '+draw+'.'));
+  assert.match(p,/Look down from above.*whole subject and every frame edge/);
+  assert.doesNotMatch(p,/Compose the scene freely|No forced framing|starting points for focal placement|Derive camera, placement/);
+  assert.match(p,/nearly equal focus, with the action leading slightly/);
+  assert.match(p,/both scales and the connected transition/);
+  assert.match(p,/Scale Distortion affects.*Proximity alone fails/);
+  assert.match(p,/through its strokes/);
+  assert.equal(api.output(),p);
+ }
+ state.format='Optimized master';
+ const at45=api.output();
+ await run('importSavedPrompt({name:"test.txt",text:async()=>'+JSON.stringify(at45)+'})');
+ assert.equal(api.output(),at45);
+ run('vals.balance=70');
+ assert.match(api.output(),/Narrative balance — Let the cinematic action lead/);
+ assert.match(api.output(),/Surreal intensity: Moderate/);
+ run('vals.surrealEvent="Generator choice"');
+ assert.doesNotMatch(api.output(),/consequence of Generator choice|both scales and the connected transition/);
+ run('vals.engine="Conceptual experiment"');
+ assert.doesNotMatch(api.output(),/Narrative balance —|Scale Distortion affects/);
+ api.state().compositionEnabled=true;
+ assert.doesNotMatch(api.output(),/Automatic composition:|FRAME CHECK — 16:9. Keep/);
+ assert.match(api.output(),/Camera inclination:/);
+ api.restore(saved);
+}
+console.log('PASS: resolved framing, balance, manifestation and interaction requirements across five exports and TXT reload.');
+
 }
 // Genesis: execute its actual prompt compiler without constructing the page UI.
 const genesis=fs.readFileSync('genesis.html','utf8');
@@ -1700,7 +1739,12 @@ console.log('PASS: Horror catalog, opt-in UI, export formats, independent scope,
  assert.ok(!archived.includes('NATURAL WARDROBE OCCLUSION'));
  assert.match(current,/^HORROR: Apocalyptic Horror 90% \(major\).*Slasher Horror 95% \(dominant within scope\)/m);
  assert.match(current,/^HORROR SCOPE — .*what it puts at risk/m);
+ // Check the new resolved story and balance before comparing legacy wording.
+ assert.match(current,/^Narrative balance — Let the cinematic action lead\./m);
+ assert.ok(current.includes('Keep the selected setting and situation. Choose only unspecified story details within them.'));
  const normalizeRules=text=>text
+   .replace(/^Narrative balance — .*\n/m,'')
+   .replace('Independently choose an emotional or narrative situation, character motivation, moment in time and an environment capable of expressing it.', 'Keep the selected setting and situation. Choose only unspecified story details within them.')
    .replace('Prohibition wardrobe translation: ', 'Noir wardrobe: ')
    .replace(wardrobeRule+'\n','')
    .replace(api.WING_PLACEMENT+'\n','')

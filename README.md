@@ -46,6 +46,8 @@ Hover, focus or tap the gold information icons for guidance.
 
 In Artistic movements, media & rendering, Anime and Comics uses one master switch, an overall strength, and weighted specific types. The default style applies only when no specific types are active. Off disables the whole module without deleting its selections. Older separately enabled anime catalog settings migrate to the unified switch.
 
+With manual composition off, NH chooses placement, camera, framing and motion for a single scene. The final frame check repeats these choices. Explicit directions, continuity and anatomy take priority. Use New variation to change the automatic choices.
+
 In Composition and camera, enable Random Placement to delegate each unlocked X/Y axis independently, or Center All to temporarily set both anchor pairs to 50/50. The toggles are mutually exclusive. Turn either off to restore your manual positions; 50% is exact center in manual mode. JSON settings preserve both the mode and the underlying sliders and locks.
 
 The creative workspace groups the original controls with their corresponding 3.0 additions: creative direction and surrealism; character/camera/composition; typography and font interactions; art/media/rendering; fantasy and science fiction; cultural fusion, patriotism, factions and historical eras; and export/configuration. Each area can be collapsed or reached from the section navigation. Grouping does not change prompt rules or saved settings.
@@ -78,6 +80,7 @@ These are improvements to the prompt compiler and application behavior. An exter
 ## Creative Convergence
 
 - 249 catalog entries across art movements, media, techniques, surrealism interpretations, fantasy, science fiction, cultural fusion, anime/comics and typography; searchable and expandable with custom entries.
+- In Narrative symbolic mode, Cinematic / Surreal sets the relative emphasis of the action and the impossible event. At 70/30 the event supports the action. At 55/45 they have nearly equal emphasis. Surreal intensity stays independent. Scale Distortion asks for two scales joined by a continuous change on one form.
 - Effect sliders work independently. Hover over a style slider to see its strength. At 0% the effect is off. From 1–25% it is subtle but visible, 26–50% clear, 51–75% prominent, 76–90% major, 91–99% dominant within its scope and 100% at full strength within its scope.
 - From 76% up, the prompt asks for a visible consequence. For example, strong dystopian pressure should limit a choice or access, and strong horror should show what is at risk. Rendering styles shape detail within their assigned area. Camera coordinates, balances, mix ratios, character identity and approved wording retain their own rules. Image generators may still miss instructions.
 - Five distinct surrealism interpretations, plus a descriptive biomechanical nightmare subgenre. Symbolic atmospheric surrealism is a starter preset inspired by cross-platform experimentation.
