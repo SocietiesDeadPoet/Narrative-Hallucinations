@@ -465,10 +465,8 @@ function materialSelection(){
  const composition=state.compositionEnabled?'On':'Off'+(autoText()||
   '\nAutomatically resolve placement, camera, pose and framing from the scene, without fixed screen anchors or camera values. Use the 16:9 canvas; retain identity, visibility and all anatomy safeguards.');
  base=base.replace('These settings are explicit user overrides. Do not resample them. Resolve other variables independently.',match=>match+'\nComposition controls: '+composition);
- if(vals.dystopia==='On'&&vals.dystopiaStrength>0){
-  base=base.replace(/^Setting family: (.*)$/m,(_,family)=>
-   (family==='Independent RANDOM'?'Setting family roll: App-selected':'Setting family: '+family)+'\n'+dystopianWorld());
- }
+ // Keep the family and its generation rule together in every export.
+ base=base.replace(/^Setting family: .*$/m,line=>line+'\n'+worldDirection());
  if(expandedTextActive())base=base.replace(/^Random title form: .*\n/m,'');
  if(comicWords()){
   base=base.split('\n').filter(line=>!/^(Random title form:|Exact display blocks:|Render every supplied nonblank text block)/.test(line)).join('\n')
@@ -688,20 +686,8 @@ function renderScripture(){
  const old=$('nhScripture');
  if(old)old.replaceWith(panel);else document.querySelector('main > header').after(panel);
 }
-// One app-selected world seed per configuration; export and preview are pure reads.
-const freshWorldSeed=()=>Math.floor(Math.random()*0x100000000)>>>0;
-const worldFamilies={
- 'Independent RANDOM':['a shallow horizontal field with widely separated forms','an open volume of layered translucent planes','a dense perimeter and a clear central interval','irregular islands of material surrounded by negative space','a single uninterrupted textured surface','an asymmetric enclosure of flexible surfaces','a broad diagonal flow through sparse objects','many small elements arranged in a low, radial pattern'],
- 'Natural open space':['a vast salt flat with crystalline surface detail','a low meadow of wind-bent grasses','a floodplain with shallow branching channels','a wide snowfield marked by wind ripples','a tidal shore with exposed sediment bands','a deep open sky above a flat sand basin','a plain of soft organic growth'],
- 'Natural enclosed space':['a compact grove with a low intertwined canopy','a hollow of layered translucent mineral sheets','an enclosed reed bed at water level','a deep root chamber of soil and fine fibers','a chamber of soft moss and damp earth','a dense canopy of oversized leaves','a porous ice chamber'],
- 'Domestic interior':['a low room framed by fabric partitions and practical furnishings','a simple plaster room with warm woven floor coverings','a circular domestic gathering room with low seating','a compact kitchen-like workspace made of wood and ceramics','an intimate enclosed room with paper screens','an airy room with exposed timber and soft textiles','a plain room built around a single communal table'],
- 'Public interior':['a broad communal hall with a low continuous ceiling','a spacious workshop of movable work surfaces','a gallery of freestanding flat display planes','an expansive indoor market with suspended textile dividers','a quiet reading room with long horizontal surfaces','a public assembly room with radial seating','a transit-like concourse with simple parallel bands'],
- 'Industrial environment':['a flat production floor punctuated by freestanding machinery','a cable and textile processing room with large suspended reels','an open utility yard of low modular equipment','a spacious storage hall with a grid of movable containers','a network of broad tanks and conduits on level ground','a materials sorting area organized in horizontal bays','an expansive fabrication workshop with work platforms at ground level'],
- 'Nonarchitectural abstract space':['a field of suspended pigment membranes','a continuous folding textile-like volume','a gradient of floating mineral particles','a vast fluid plane with expressive material boundaries','a space of expanding concentric ripples','a suspended sheet of paperlike folds','a soft volume of layered shadow and light'],
- 'Built outdoor space':['a level communal square with temporary fabric canopies','a broad paved gathering space defined by low seating and planting','an outdoor working yard with horizontal work surfaces','a district of low modular pavilions and open gaps','an open garden court defined by patterned surfaces and foliage','a wide open-air market with freestanding stalls','a flat public promenade formed by long continuous surface bands','a sheltered open-sided gathering area made of timber and textiles'],
- 'Unfamiliar hybrid environment':['a fluid landscape joined to flexible constructed membranes','an open field of organic pods and engineered surfaces','a chamber where woven material becomes landscape','an exposed habitat made of layered translucent skins','a flat liquid surface supporting discrete modular forms','a sheltered field of soft mineral and textile forms','an open organic landscape with isolated kinetic objects']
-};
-// Keep pose direction independent of the world seed; use anatomy-compatible staging, never a reference gesture.
+// Only pose and typography use persistent seeds. The image generator chooses the location.
+const freshSeed=()=>Math.floor(Math.random()*0x100000000)>>>0;
 const randomPoseCues=['attention directed down toward the event, body in a three-quarter turn','attention toward an off-center event, posture turned obliquely away from camera','lateral movement with attention angled across the scene','a low, balanced pause with asymmetric body carriage','a measured pivot toward the environment, gaze following the motion','a relaxed stance facing across the event with attention directed outward','a deliberate interaction with the world at the subject’s natural reach','a rear-quarter orientation with attention on the unfolding event',
  'a grounded side profile leaning forward to inspect something below, limbs close to the body',
  'a backward weight shift away from a disturbance, gaze fixed low across the scene',
@@ -768,10 +754,6 @@ function cueDirections(){
  if(title)rows.push('Build the title around '+title+' using the selected form and scene-specific wording.');
  return rows.length?'VARIATION CUES (honor explicit directions first): '+rows.join(' '):'';
 }
-const concreteWorlds=Object.keys(worldFamilies).filter(k=>k!=='Independent RANDOM').flatMap(k=>worldFamilies[k]);
-function worldPool(){
- return vals.setting==='Independent RANDOM'&&!state.legacyWorld?concreteWorlds:worldFamilies[vals.setting]||worldFamilies['Independent RANDOM'];
-}
 function rollStyle(k){
  const choices=Object.keys(styleChoices[k]);
  vals.styleDraws[k]=choices[variedIndex(k,choices,choices.indexOf(vals.styleDraws[k]))];
@@ -785,11 +767,6 @@ function rollVariation(){
   rollStyle(k);changed.push(by[k][1].toLowerCase());
  }
  if(state.compositionEnabled&&rollPlacement())changed.push('placement');
- if(!locks.setting){
-   state.legacyWorld=false;
-   state.worldSeed=variedIndex('world',worldPool(),state.worldSeed);
-   changed.push('setting');
-  }
  if(state.compositionEnabled&&!locks.pose&&vals.pose==='Independent RANDOM'){
    state.poseSeed=variedIndex('pose',randomPoseCues,state.poseSeed);
    changed.push('pose');
@@ -808,7 +785,7 @@ function rollVariation(){
  varyCues(changed);
  return changed;
 }
-function freshPoseSeed(){return freshWorldSeed()}
+
 const scenePoseCues=[
  "weight transferring into the action",
  "torso winding up before the gesture",
@@ -912,22 +889,11 @@ function eventDirection(){
  const follow=' For a multi-panel sequence, establish the affected element early. Stage the final beat around a visible change in that same element, within the established action. Use only places and landmarks already established in earlier panels unless the user directs otherwise.'+(c.cliff?' End mid-consequence. The unfinished action itself must pose the question. Reveal no new destination as a shortcut to suspense.':'');
  return heading+' Choose a specific element already present in this setting. Make its change the central impossibility and show how it affects the story.'+follow+' Explicit scene, continuity, transformation, panel and reveal directions take priority. Preserve anatomy, materials of the referenced cast, and all selected influence levels. Keep this instruction out of the lettering.';
 }
-function dystopianWorld(){
- const pool=worldPool();
- const cue=pool[(state.worldSeed>>>0)%pool.length];
- return 'LOCATION (app-selected): '+cue+'. Establish this place across foreground, middle distance and background. Keep its spatial structure and two distinctive local materials legible. Show the requested events happening here. A mood, threat or disaster by itself does not select a different location. Explicit locations, continuity, required landmarks and scene directions always take priority. Where those specify a different place, discard incompatible details.';
-}
 function worldDirection(){
- if(state.scene.trim()){
-  const pool=worldPool();
-  const cue=pool[(state.worldSeed>>>0)%pool.length];
-  return 'WORLD DESIGN: Scene direction and explicit settings take priority. Only where unspecified, use this app-selected starting point: '+cue+'. If the location is already defined, use only compatible spatial or material details. Discard conflicting cues. Keep the requested action, cast and setting intact. Do not import reference sheet layouts.';
- }
- const pool=worldPool();
- const seed=state.worldSeed>>>0;
- return 'WORLD DESIGN STARTING POINT (app-randomized within selected setting): '+pool[seed%pool.length]+'. Adapt its construction and materials to the selected era, narrative and styles; preserve its overall spatial grammar unless explicit scene direction requires otherwise. Derive environmental colors from the setting and active palette independently of jewelry and lettering. Derive the event and any generated title from a distinctive local detail. Use the setting for layout. Keep reference ornament local. Honor explicit directions first.';
+ const scope=vals.setting==='Independent RANDOM'?'freely':'within the selected setting family';
+ return 'WORLD DESIGN: Preserve explicit locations, landmarks, scene directions and required continuity first. For each generation, invent any unspecified location '+scope+'. Vary its function, geography, scale, layout and materials independently. Ground the action there. Let genre and mood affect the place without choosing it.';
 }
-const WORLD_RULE='04 — INDEPENDENT WORLD DESIGN / DIVERSITY\nBuild a fresh physical layout from the selected setting and world starting point, then resolve material, scale, spatial rhythm, light and story consequence independently. Let active genres enrich this layout without replacing it. Reference imagery supplies identity and type, not scenery. Transfer glyph proportions and construction into non-linguistic forms rather than repeated literal symbols. If prior art is actually supplied, vary the underlying mechanism, composition and dominant material rather than rearranging the same scene. Keep motifs sparse and meaningful.';
+const WORLD_RULE='04 — INDEPENDENT WORLD DESIGN / DIVERSITY\nBuild a fresh physical layout from the selected setting, then resolve material, scale, spatial rhythm, light and story consequence independently. Let active genres enrich this layout without replacing it. Reference imagery supplies identity and type, not scenery. Transfer glyph proportions and construction into non-linguistic forms rather than repeated literal symbols. If prior art is actually supplied, vary the underlying mechanism, composition and dominant material rather than rearranging the same scene. Keep motifs sparse and meaningful.';
 function modernWorldSection(master){return master.replace(/04 — INDEPENDENT WORLD DESIGN \/ DIVERSITY[\s\S]*?(?=\n\n05 —)/,WORLD_RULE);}
 // Comics describe the page, independently of anime rendering and camera settings.
 const comicOptions={
@@ -1476,7 +1442,7 @@ function sheetIssue(){
  return w*9===h*16||w===3*h?'':'Transformation sheets need 16:9 or 3:1. Select a wide canvas or turn off composition controls for 16:9.';
 }
 
-const defaults=()=>({visual:visualSettings(),comic:comicSettings(),theme:themeSettings(),scripture:verseSettings(),direction:directionDefaults(),personalRelationship:personalRelationshipDefaults(),legacyWorld:false,cues:Object.fromEntries(Object.entries(cuePools).map(([k,p])=>[k,Math.floor(Math.random()*p.length)])),typeSeed:freshWorldSeed(),worldSeed:freshWorldSeed(),poseSeed:freshPoseSeed(),randomEvent:drawEvent(),preset:'',scene:'',identity:'',expandedText:textSettings(),randomTextBlocks:false,faithful:false,continuity:false,transformStyle:false,groups:Object.fromEntries(Object.keys(NH_CATALOG).map(g=>[g,false])),influences:[],ui:'Expert',language:'Expert',model:'Universal',format:'Optimized master',reference:referenceModes[0],fontMode:fontModes[0],fonts:[],era:eras[0],eraMode:interpretations[0],accuracy:85,eraLocked:false,compositionEnabled:false,autoComposition:autoChoices(),formatPreset:'Manual ratio',ratioWidth:4,ratioHeight:5,formatLocked:true});
+const defaults=()=>({visual:visualSettings(),comic:comicSettings(),theme:themeSettings(),scripture:verseSettings(),direction:directionDefaults(),personalRelationship:personalRelationshipDefaults(),cues:Object.fromEntries(Object.entries(cuePools).map(([k,p])=>[k,Math.floor(Math.random()*p.length)])),typeSeed:freshSeed(),poseSeed:freshSeed(),randomEvent:drawEvent(),preset:'',scene:'',identity:'',expandedText:textSettings(),randomTextBlocks:false,faithful:false,continuity:false,transformStyle:false,groups:Object.fromEntries(Object.keys(NH_CATALOG).map(g=>[g,false])),influences:[],ui:'Expert',language:'Expert',model:'Universal',format:'Optimized master',reference:referenceModes[0],fontMode:fontModes[0],fonts:[],era:eras[0],eraMode:interpretations[0],accuracy:85,eraLocked:false,compositionEnabled:false,autoComposition:autoChoices(),formatPreset:'Manual ratio',ratioWidth:4,ratioHeight:5,formatLocked:true});
 let state=defaults();
  active=function(k){if(k==='surrealEvent')return vals.engine==='Narrative symbolic'&&!isLegacy();return (!compositionKeys.has(k)||state.compositionEnabled)&&original.active(k)};
 const clone=x=>JSON.parse(JSON.stringify(x));
@@ -1735,7 +1701,6 @@ function expansion(){
  if(vals.patriot==='On'&&state.era!==eras[0]){
  lines.push('HISTORICAL WARFARE ERA: '+state.era+'; interpretation: '+state.eraMode+'; historical accuracy target: '+state.accuracy+'% ('+(state.accuracy>=85?'very high':state.accuracy>=65?'high':state.accuracy>=40?'moderate':'low')+'). '+(vals.wardrobe==='Off'?'Translate wardrobe, architecture':'Keep the selected Noir wardrobe. Translate architecture')+', equipment appearance and faction symbols to the appropriate historical cultures and era, preserving identity-bearing materials and anatomical roots. Do not insert modern flags into an older era unless explicitly requested. Authorize distinct fictional era-appropriate participants where needed; no real-world hostility inferred from homelands. Depict fictional narrative scenes, not operational instructions.');
  }
- if(vals.dystopia!=='On'||!vals.dystopiaStrength)lines.push(worldDirection());
  if(state.compositionEnabled&&!state.comic.enabled&&!state.visual.sheet&&(randomAxis('cx')||randomAxis('cy'))&&castLayouts[vals.castLayout]){
   lines.push('Ensemble arrangement: '+castLayouts[vals.castLayout]+'. Only for multiple distinct characters already present. Keep the combined cast at its assigned anchor. Explicit staging, contact and anatomy take priority. Never add characters.');
  }
@@ -1912,7 +1877,7 @@ const briefRules={
 // Selection rows, free text, reference contracts and final checks stay intact.
 const conciseRules={
  '01':'01 — CREATIVE CONTROLS\nHonor controls and percentages. Vary other choices independently of prior art and reference poses. Keep surrealism visible.',
- '04':'04 — INDEPENDENT WORLD DESIGN / DIVERSITY\nKeep the setting across genres. Vary layout, scale, materials, light, rhythm and story from the given starting point. Never copy scenery or repeat literal symbols.',
+ '04':'04 — INDEPENDENT WORLD DESIGN / DIVERSITY\nKeep the setting across genres. Vary layout, scale, materials, light, rhythm and story. Never copy scenery or repeat literal symbols.',
  '05':'05 — PLACEMENT AND CAMERA\nHonor separate cast-center and type anchors (0–100 from left/top) before leadership weights. Exclude gear and reflections. No auto-centering. Azimuth 0° front, 90° side, 180° rear. Negative tilt looks down, positive up. Distance 0 detail to 100 wide. Set scale, orientation, gaze and activity separately.'
 };
 const conciseType='Integrate type physically or symbolically. World-to-Type shapes letters, Type-to-World the scene. Keep interaction independent of authority. Type follows or leads staging within anchors. Preserve glyphs, shared light, depth and legibility. Avoid default overlays or oversized blocks.';
@@ -1953,7 +1918,7 @@ function optimizedRules(source=MASTER,values=vals,detail='normal'){
   // Unknown controls or changed source retain the canonical section.
   const known=(...keys)=>keys.every(k=>by[k][3].includes(values[k]));
   if(id==='04'&&concise)return conciseRules[id];
-  if(id==='04'&&fingerprint==='1291:d94ab3bf')return brief?'04 — INDEPENDENT WORLD DESIGN / DIVERSITY\nBuild a fresh physical layout from the selected setting and starting point. Vary scale, material, light, rhythm and story mechanism. Preserve setting across genres. Derive identity and glyph geometry from references, never copy scenery or repeat literal symbols.':WORLD_RULE;
+  if(id==='04'&&fingerprint==='1291:d94ab3bf')return brief?'04 — INDEPENDENT WORLD DESIGN / DIVERSITY\nBuild a fresh physical layout from the selected setting. Vary scale, material, light, rhythm and story mechanism. Preserve setting across genres. Derive identity and glyph geometry from references, never copy scenery or repeat literal symbols.':WORLD_RULE;
   if(id==='01A')return Object.values(moodProfile()).some(n=>n>0)?
    '01A — MOOD STABILIZER\nUse independent 0–100 intensities. Zero has no effect. Custom moods guide emotion only. Blend opposing emotions without changing identity or explicit controls.':'';
   if(id==='02C'&&known('castScale','patriot','patriotCast'))return castRules(values);
@@ -2034,7 +1999,7 @@ function masterForExport(){let master=selectedStory(modernWorldSection(MASTER)).
   Ideogram:'Prioritize legible exact display wording and integrated letterform design while following the scene and identity description.'
  }[state.model];
  let compact=compactSelection();
- if(['FLUX','Midjourney','Stable Diffusion','Ideogram'].includes(state.model)){const rows=compact.split('\n');const visual=rows.filter(x=>/^(Surrealism engine|Cinematic \/ Surreal|Surreal intensity|Narrative situation|Setting family|Visual density|Character screen-space anchor|Typography screen-space anchor|Character-led|Camera |Pose \/ activity|Appendage articulation|Paired appendage coordination|Aspect ratio|World-to-Type|Character \/ World|Typography \/ World|Character \/ Typography|Character \/ Character|Action intensity|Cast scale):/.test(x));compact='Visual direction: '+visual.map(x=>x.replace(/: /, ' — ')).join('; ')+'.\n'+rows.filter(x=>!visual.includes(x)).join('\n')}
+ if(['FLUX','Midjourney','Stable Diffusion','Ideogram'].includes(state.model)){const rows=compact.split('\n');const visual=rows.filter(x=>/^(Surrealism engine|Cinematic \/ Surreal|Surreal intensity|Narrative situation|Visual density|Character screen-space anchor|Typography screen-space anchor|Character-led|Camera |Pose \/ activity|Appendage articulation|Paired appendage coordination|Aspect ratio|World-to-Type|Character \/ World|Typography \/ World|Character \/ Typography|Character \/ Character|Action intensity|Cast scale):/.test(x));compact='Visual direction: '+visual.map(x=>x.replace(/: /, ' — ')).join('; ')+'.\n'+rows.filter(x=>!visual.includes(x)).join('\n')}
  return preamble+'\n\n'+adapter+'\n'+compact+'\n\nFinal check: preserve identity, authentic attachment roots and counts, paired laterality, supported grips, correct clothing and exact text; keep all required fictional participants visible. Unite the scene; do not render control labels. Other unspecified choices may vary independently.'
 }
 function warnings(){
@@ -2103,10 +2068,9 @@ function normalizeConfig(raw){
   const index=e.cues?.[key];
   if(Number.isInteger(index)&&index>=0&&index<pool.length)ns.cues[key]=index;
  }
- ns.legacyWorld=e.legacyWorld===true||(!Object.hasOwn(e,'typeSeed')&&Number.isInteger(e.worldSeed));
+ // Ignore obsolete location seeds. The saved family and explicit directions are authoritative.
  ns.typeSeed=Number.isInteger(e.typeSeed)&&e.typeSeed>=0&&e.typeSeed<=0xffffffff?e.typeSeed:ns.typeSeed;
- ns.worldSeed=Number.isInteger(e.worldSeed)&&e.worldSeed>=0&&e.worldSeed<=0xffffffff?e.worldSeed:freshWorldSeed();
- ns.poseSeed=Number.isInteger(e.poseSeed)&&e.poseSeed>=0&&e.poseSeed<=0xffffffff?e.poseSeed:freshPoseSeed();
+ ns.poseSeed=Number.isInteger(e.poseSeed)&&e.poseSeed>=0&&e.poseSeed<=0xffffffff?e.poseSeed:freshSeed();
  if(!Object.hasOwn(e,'typeSeed')&&Number.isInteger(e.poseSeed))ns.poseSeed%=8;
  ns.preset=Object.hasOwn(presetRows,e.preset)?e.preset:'';
  ns.theme=themeSettings(e.theme);
@@ -3038,7 +3002,10 @@ rand=function(k){
   return;
  }
  const previous=vals[k];baseRand(k);
- if(vals[k]!==previous&&['setting','pose'].includes(k)){const key=k==='setting'?'worldSeed':'poseSeed';let next=freshWorldSeed();if(k==='setting')state.legacyWorld=false;const n=k==='setting'?worldPool().length:randomPoseCues.length;if(next%n===state[key]%n)next=nextChoice(state[key],n);state[key]=next;}
+ if(k==='pose'&&vals[k]!==previous){
+  const next=freshSeed(),n=randomPoseCues.length;
+  state.poseSeed=next%n===state.poseSeed%n?nextChoice(state.poseSeed,n):next;
+ }
 };
 block=function(){return isLegacy()?materialSelection():revisedBlock()};
 // The original update calls block as a global. Use the original block internally; exported text is replaced by update().
@@ -3103,21 +3070,8 @@ function restoreTextChoices(data,next,parsed){
    for(const roleRoll of [0,199])if(muralRole({...row,roleRoll},values.cw)[0]===role)row.roleRoll=roleRoll;
   }
  }
- const family=values.setting??vals.setting;
- const world=find('LOCATION (app-selected): ')??
-  find('WORLD DESIGN STARTING POINT (app-randomized within selected setting): ')??
-  find('WORLD DESIGN: Scene direction and explicit settings take priority. Only where unspecified, use this app-selected starting point: ');
+ // Old TXT location cues are intentionally ignored. Restore independent pose and type cues.
  const indexOfCue=(pool,line)=>pool.findIndex(cue=>line?.startsWith(cue+'.'));
- if(world){
-  const pool=family==='Independent RANDOM'?concreteWorlds:worldFamilies[family]||[];
-  let index=indexOfCue(pool,world);
-  if(index<0&&family==='Independent RANDOM'){
-   index=indexOfCue(worldFamilies[family],world);
-   next.legacyWorld=index>=0;
-  }
-  if(index>=0)next.worldSeed=index;
-  else warnings.push('Unrecognized location cue');
- }
  const scenePose=find('Only if movement is unspecified, consider ')??find('POSE STARTING POINT (app-randomized): ');
  const pose=scenePose??find('POSE STARTING POINT (independent app-randomized cue): ');
  if(pose){

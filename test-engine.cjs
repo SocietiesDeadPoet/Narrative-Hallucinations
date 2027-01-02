@@ -50,7 +50,7 @@ function checkIntegrity(prompt){
 assert.ok(html.indexOf('src="./prompt-integrity.js')<html.indexOf('<script>'));
 run(source);
 run(fs.readFileSync('catalog.js','utf8'));
-let ext=fs.readFileSync('convergence.js','utf8').replace(/\}\)\(\);\s*$/, 'globalThis.test={imagePrompt,optimizedMaster,compactSelection,muralRole,WING_PLACEMENT,parseVisual,parseComic,mirrorRay,reflectionRepair,studyConfig,densityVariant,output,configuration,restore,addInfluence,applyPreset,state:()=>state,activeInfluences,warnings,referenceContract,selectionExport,optimizedRules,optimizedSelection,revisedBlock,materialSelection,catalog,renderExpansion,worldDirection,worldFamilies,poseDirection};})();');
+let ext=fs.readFileSync('convergence.js','utf8').replace(/\}\)\(\);\s*$/, 'globalThis.test={imagePrompt,optimizedMaster,compactSelection,muralRole,WING_PLACEMENT,parseVisual,parseComic,mirrorRay,reflectionRepair,studyConfig,densityVariant,output,configuration,restore,addInfluence,applyPreset,state:()=>state,activeInfluences,warnings,referenceContract,selectionExport,optimizedRules,optimizedSelection,revisedBlock,materialSelection,catalog,renderExpansion,worldDirection,poseDirection};})();');
 run(ext);
 const api=ctx.test;
 const get=id=>registry.get(id);
@@ -1349,7 +1349,62 @@ assert.doesNotMatch(api.reflectionRepair(),/stone arcade|60° left|studio bands/
 console.log('PASS: optical angles, occlusion, separate materials, paired mask conditions, transparent visor and matte repair.');
 
 // Exercise the export controls, not just the compiler. Intercept browser writes in memory.
+async function testLocations(){
+ const saved=api.configuration();
+ run('reset();render()');
+ const stale=/LOCATION \\(app-selected\\)|Setting family roll:|WORLD DESIGN STARTING POINT|app-selected starting point|transit-like concourse|worldSeed|legacyWorld/;
+ const scene='Keep the performers in the old boathouse.';
+ const fixed='Preserve the lighthouse on the north bank.';
+ api.state().scene=scene;
+ api.state().identity=fixed;
+ for(const family of run('by.setting[3]')){
+  ctx.familyForTest=family;
+  for(const dystopia of ['Off','On']){
+   run('vals.setting=familyForTest;vals.dystopia="'+dystopia+'";vals.dystopiaStrength=85');
+   for(const format of ['Optimized master','Full master','Model-adaptive','Modular','Selection only']){
+    api.state().format=format;
+    api.state().model=format==='Model-adaptive'?'FLUX':'Universal';
+    const text=api.output();
+    assert.doesNotMatch(text,stale);
+    assert.equal(text.match(/^WORLD DESIGN: /gm)?.length,1);
+    assert.ok(text.includes('Setting family: '+family+'\n'));
+    assert.ok(text.includes(family==='Independent RANDOM'?'invent any unspecified location freely.':'invent any unspecified location within the selected setting family.'));
+    assert.ok(text.includes(scene)&&text.includes(fixed));
+    assert.equal(text.includes('Show this pressure through details native to it.'),dystopia==='On');
+    assert.equal(api.output(),text);
+   }
+  }
+ }
+ api.state().format='Optimized master';
+ const old=api.configuration();
+ old.expansion.worldSeed=27;old.expansion.legacyWorld=true;old.locks.setting=true;
+ api.restore(old);
+ assert.equal(run('vals.setting'),old.values.setting);
+ assert.equal(run('locks.setting'),true);
+ assert.doesNotMatch(JSON.stringify(api.configuration()),stale);
+ for(const cue of [
+  'Setting family roll: App-selected\nLOCATION (app-selected): a transit-like concourse with simple parallel bands.',
+  'Setting family: Public interior\nWORLD DESIGN STARTING POINT (app-randomized within selected setting): a transit-like concourse with simple parallel bands.',
+  'Setting family: Public interior\nWORLD DESIGN: Scene direction and explicit settings take priority. Only where unspecified, use this app-selected starting point: a transit-like concourse with simple parallel bands.',
+  'Visual direction: Narrative situation — Independent RANDOM; Setting family — Public interior; Visual density — Rich.'
+ ]){
+  const legacy=api.output().replace(/^Setting family: .*\nWORLD DESIGN: .*$/m,cue);
+  run('reset();vals.setting="Domestic interior"');
+  ctx.oldLocationFile={name:'old.txt',text:async()=>legacy};
+  await run('importSavedPrompt(oldLocationFile)');
+  assert.equal(run('vals.setting'),cue.startsWith('Setting family roll')?'Independent RANDOM':'Public interior');
+  assert.equal(api.state().scene,scene);
+  assert.equal(api.state().identity,fixed);
+  assert.doesNotMatch(api.output(),stale);
+  assert.doesNotMatch(JSON.stringify(api.configuration()),stale);
+ }
+ api.state().scene='Meet in a transit-like concourse with simple parallel bands.';
+ assert.ok(api.output().includes(api.state().scene),'a manually specified location must survive');
+ api.restore(saved);
+ console.log('PASS: all 9 setting choices across 5 formats with Dystopian on/off, explicit locations and legacy TXT/JSON migration.');
+}
 async function testExports(){
+ await testLocations();
  run('reset();render()');
  const out=get('out'),count=get('nhExportLength'),save=get('save'),copyButton=get('copy');
  let clipboard='',file;
@@ -1584,24 +1639,19 @@ console.log('PASS: shared integrity protocol in all prompt formats, repair, refe
 }
 console.log('PASS: surreal manifestations, independent rolls, locks, text and JSON imports, comic endings and older settings.');
 
-// 4.0 regression: world seed stays stable, family drives structural diversity, title is
-// not sourced from identity labels, modern export never contains the old motif inventory.
+// Generation-time location choice, explicit family, lock and scene authority.
 {
  const saved=api.configuration();
  run('reset()');api.state().compositionEnabled=true;run('render();vals.setting="Built outdoor space";render()');
  const modern=['Optimized master','Full master','Model-adaptive','Modular','Selection only'];
- const hints=new Set();
- for(let i=0;i<api.worldFamilies['Built outdoor space'].length;i++){
-  api.state().worldSeed=i;
-  hints.add(api.worldDirection());
- }
- assert.equal(hints.size,api.worldFamilies['Built outdoor space'].length);
- api.state().worldSeed=3;api.state().poseSeed=0;
+ api.state().poseSeed=0;
  for(const format of modern){
   api.state().format=format;
   const before=JSON.stringify(api.configuration());
   const text=api.output();
-  assert.match(text,/WORLD DESIGN STARTING POINT .*district of low modular pavilions/);
+  assert.match(text,/^Setting family: Built outdoor space$/m);
+  assert.match(text,/^WORLD DESIGN: .*within the selected setting family\./m);
+  assert.doesNotMatch(text,/WORLD DESIGN STARTING POINT|LOCATION \(app-selected\)/);
   assert.match(text,/ORIGINAL TITLE:.*epithets/);
   assert.match(text,/POSE STARTING POINT .*attention directed down/);
   assert.match(text,/reference[d]? familiars/);
@@ -1615,13 +1665,12 @@ console.log('PASS: surreal manifestations, independent rolls, locks, text and JS
  api.restore(config);
  assert.equal(api.output(),stable);
  run('locks.setting=true;rand("setting")');
- assert.equal(api.state().worldSeed,3);
+ assert.ok(!Object.hasOwn(api.state(),'worldSeed'));
  assert.equal(run('vals.setting'),'Built outdoor space');
  assert.equal(api.state().poseSeed,0);
  run('locks.setting=false;rand("setting")');
- assert.notEqual(api.state().worldSeed,3);
  assert.notEqual(run('vals.setting'),'Built outdoor space');
- assert.match(api.output(),/WORLD DESIGN STARTING POINT/);
+ assert.ok(api.output().includes('Setting family: '+run('vals.setting')));
  assert.equal(api.state().poseSeed,0,'world randomization must not resample pose cue');
  run('locks.pose=true;rand("pose")');
  assert.equal(api.state().poseSeed,0);
@@ -1631,7 +1680,7 @@ console.log('PASS: surreal manifestations, independent rolls, locks, text and JS
  run('vals.pose="Independent RANDOM"');
  assert.match(api.output(),/POSE STARTING POINT/);
  api.state().scene='Use a single open garden courtyard';
- assert.match(api.output(),/WORLD DESIGN: Scene direction and explicit settings take priority/);
+ assert.match(api.output(),/WORLD DESIGN: Preserve explicit locations, landmarks, scene directions and required continuity first/);
  assert.doesNotMatch(api.output(),/WORLD DESIGN STARTING POINT|POSE STARTING POINT/);
  assert.match(api.output(),/Use a single open garden courtyard/);
  run('vals.textmode="EXACT";vals.exact=["The Ember Warden"]');
@@ -1649,7 +1698,7 @@ console.log('PASS: surreal manifestations, independent rolls, locks, text and JS
  assert.equal(api.state().preset,'Extreme surreal solo');
  api.restore(saved);
 }
-console.log('PASS: 4.0 varied world starting points, deterministic exports, locks, explicit scene and title authority, cast/pose checks, preset display and 3.0 migration.');
+console.log('PASS: generator-selected locations, deterministic exports, locks, explicit scene and title authority, cast/pose checks, preset display and 3.0 migration.');
 // Dedicated horror subgenre regression: UI, explicit opt-in, prompt formats and saved settings.
 {
  const saved=api.configuration();
@@ -1742,6 +1791,8 @@ console.log('PASS: Horror catalog, opt-in UI, export formats, independent scope,
  // Check the new resolved story and balance before comparing legacy wording.
  assert.match(current,/^Narrative balance — Let the cinematic action lead\./m);
  assert.ok(current.includes('Keep the selected setting and situation. Choose only unspecified story details within them.'));
+ assert.ok(current.includes(api.worldDirection()));
+ assert.doesNotMatch(current,/WORLD DESIGN STARTING POINT/);
  const normalizeRules=text=>text
    .replace(/^Narrative balance — .*\n/m,'')
    .replace('Independently choose an emotional or narrative situation, character motivation, moment in time and an environment capable of expressing it.', 'Keep the selected setting and situation. Choose only unspecified story details within them.')
@@ -1758,7 +1809,9 @@ console.log('PASS: Horror catalog, opt-in UI, export formats, independent scope,
    // type seeds, so its generated type cue varies. Check new rules separately.
    .replace(/^02A — [\s\S]*?(?=^03 — )/m,'')
    .replace(/^05 — [\s\S]*?(?=^06 — )/m,'')
-   .replace(/^WORLD DESIGN STARTING POINT (.*?\. ).*$/m,'WORLD DESIGN STARTING POINT $1')
+   .replace(/^WORLD DESIGN STARTING POINT \(app-randomized within selected setting\): .*\n/m,'')
+   .replace(api.worldDirection()+'\n','')
+   .replace('from the selected setting and world starting point,','from the selected setting,')
    .replace(/^(?:For each identity, merge all turnaround views|Typography influence mode:|Typography anti-repetition:|Type-to-World direction:|Vary the glyph feature and its interpretation|SCOPE LOCK —|FINAL INFLUENCE CHECK —).*\n/gm,'')
    // The saved 4.0 artwork predates the new strength bands and evidence requirement.
    .replace(/^HORROR SCOPE — .*\n/m,'')
